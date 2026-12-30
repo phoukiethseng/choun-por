@@ -156,18 +156,26 @@ export function KbachCorner({
 /*  Azure lattice pattern                                              */
 /* ------------------------------------------------------------------ */
 
-export function AzureLattice({ className = '' }: { className?: string }) {
+export function AzureLattice({
+  className = '',
+  colorA = '#A9E9FF',
+  colorB = '#B8EDFF',
+}: {
+  className?: string;
+  colorA?: string;
+  colorB?: string;
+}) {
   const uid = useUid('lattice');
   return (
     <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
       <defs>
         <pattern id={uid} width="132" height="132" patternUnits="userSpaceOnUse">
-          <g fill="none" stroke="#A9E9FF" strokeWidth="1.15" opacity="0.42">
+          <g fill="none" stroke={colorA} strokeWidth="1.15" opacity="0.42">
             <path d="M66 0 L132 66 L66 132 L0 66 Z" />
             <path d="M66 20 L112 66 L66 112 L20 66 Z" opacity="0.7" />
             <path d="M0 0 L18 18 M132 0 L114 18 M0 132 L18 114 M132 132 L114 114" opacity="0.55" />
           </g>
-          <g fill="#B8EDFF" opacity="0.36">
+          <g fill={colorB} opacity="0.36">
             <path d="M66 46 C76 56 76 68 66 78 C56 68 56 56 66 46 Z" />
             <path d="M54 66 C60 56 70 56 78 66 C70 76 60 76 54 66 Z" />
             <path d="M66 54 C72 58 72 64 66 68 C60 64 60 58 66 54 Z" opacity="0.8" />
@@ -180,7 +188,7 @@ export function AzureLattice({ className = '' }: { className?: string }) {
             <circle cx="22" cy="66" r="2.4" />
             <circle cx="110" cy="66" r="2.4" />
           </g>
-          <g fill="none" stroke="#A9E9FF" strokeWidth="1" opacity="0.35">
+          <g fill="none" stroke={colorA} strokeWidth="1" opacity="0.35">
             <path d="M40 40 C48 32 56 34 60 42 M92 40 C84 32 76 34 72 42 M40 92 C48 100 56 98 60 90 M92 92 C84 100 76 98 72 90" />
           </g>
         </pattern>
@@ -194,21 +202,47 @@ export function AzureLattice({ className = '' }: { className?: string }) {
 /*  Emerald silk pattern                                               */
 /* ------------------------------------------------------------------ */
 
-export function EmeraldWeave({ className = '' }: { className?: string }) {
+export function EmeraldWeave({
+  className = '',
+  colorA = '#7FD9C0',
+  colorB = '#E8C77E',
+}: {
+  className?: string;
+  colorA?: string;
+  colorB?: string;
+}) {
   const uid = useUid('weave');
   return (
     <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
       <defs>
         <pattern id={uid} width="92" height="92" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <g fill="none" stroke="#7FD9C0" strokeWidth="0.8" opacity="0.22">
+          <g fill="none" stroke={colorA} strokeWidth="0.8" opacity="0.22">
             <path d="M0 23 H92 M0 69 H92" />
             <path d="M0 0 L92 0 M0 46 L92 46" opacity="0.4" />
           </g>
-          <g fill="#E8C77E" opacity="0.16">
+          <g fill={colorB} opacity="0.16">
             <path d="M46 34 L58 46 L46 58 L34 46 Z" />
             <circle cx="0" cy="46" r="2.2" />
             <circle cx="92" cy="46" r="2.2" />
           </g>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${uid})`} />
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Subtle dotted paper grain                                          */
+/* ------------------------------------------------------------------ */
+
+export function PaperGrain({ className = '', color = '#7A562C' }: { className?: string; color?: string }) {
+  const uid = useUid('paper');
+  return (
+    <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
+      <defs>
+        <pattern id={uid} width="5" height="5" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r="0.7" fill={color} />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${uid})`} />
@@ -593,7 +627,17 @@ export function KbachDivider({ className = '' }: { className?: string }) {
 /*  Ruby sunburst backdrop                                             */
 /* ------------------------------------------------------------------ */
 
-export function RubySunburst({ className = '' }: { className?: string }) {
+export function RubySunburst({
+  className = '',
+  colorA = '#FFD88A',
+  colorB = '#FFE8B0',
+  ringColor = '#F0C46A',
+}: {
+  className?: string;
+  colorA?: string;
+  colorB?: string;
+  ringColor?: string;
+}) {
   const rays = Array.from({ length: 48 }, (_, index) => {
     const angle = (index * 360) / 48;
     const rad = (angle * Math.PI) / 180;
@@ -614,13 +658,13 @@ export function RubySunburst({ className = '' }: { className?: string }) {
           <path
             key={index}
             d={`M0 0 L${ray.x1} ${ray.y1} L${ray.x2} ${ray.y2} Z`}
-            fill={ray.wide ? '#FFD88A' : '#FFE8B0'}
+            fill={ray.wide ? colorA : colorB}
             opacity={ray.wide ? 0.075 : 0.035}
           />
         ))}
-        <circle r="330" fill="none" stroke="#F0C46A" strokeWidth="1.5" opacity="0.16" />
-        <circle r="470" fill="none" stroke="#F0C46A" strokeWidth="1" opacity="0.12" />
-        <circle r="620" fill="none" stroke="#F0C46A" strokeWidth="1" opacity="0.1" strokeDasharray="2 14" strokeLinecap="round" />
+        <circle r="330" fill="none" stroke={ringColor} strokeWidth="1.5" opacity="0.16" />
+        <circle r="470" fill="none" stroke={ringColor} strokeWidth="1" opacity="0.12" />
+        <circle r="620" fill="none" stroke={ringColor} strokeWidth="1" opacity="0.1" strokeDasharray="2 14" strokeLinecap="round" />
       </g>
     </svg>
   );
@@ -727,13 +771,21 @@ export function KbachHalo({ className = '', tone = 'bronze' }: { className?: str
 /*  Signature background motifs for the expanded decorative styles    */
 /* ------------------------------------------------------------------ */
 
-export function SaffronBloom({ className = '' }: { className?: string }) {
+export function SaffronBloom({
+  className = '',
+  colorA = '#FFE3A0',
+  colorB = '#FFF1BE',
+}: {
+  className?: string;
+  colorA?: string;
+  colorB?: string;
+}) {
   const uid = useUid('saffron');
   return (
     <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
       <defs>
         <pattern id={uid} width="150" height="150" patternUnits="userSpaceOnUse">
-          <g fill="none" stroke="#FFE3A0" strokeWidth="1.4" opacity="0.62">
+          <g fill="none" stroke={colorA} strokeWidth="1.4" opacity="0.62">
             <path d="M75 44 C87 55 87 69 75 80 C63 69 63 55 75 44 Z" />
             <path d="M75 106 C87 95 87 81 75 70 C63 81 63 95 75 106 Z" />
             <path d="M44 75 C55 63 69 63 80 75 C69 87 55 87 44 75 Z" />
@@ -741,7 +793,7 @@ export function SaffronBloom({ className = '' }: { className?: string }) {
             <circle cx="75" cy="75" r="9" />
             <path d="M0 0 L18 18 M150 0 L132 18 M0 150 L18 132 M150 150 L132 132" opacity="0.5" />
           </g>
-          <g fill="#FFF1BE" opacity="0.52">
+          <g fill={colorB} opacity="0.52">
             <circle cx="75" cy="75" r="3.2" />
             <circle cx="0" cy="0" r="2.6" />
             <circle cx="150" cy="0" r="2.6" />
@@ -755,19 +807,27 @@ export function SaffronBloom({ className = '' }: { className?: string }) {
   );
 }
 
-export function PeacockStars({ className = '' }: { className?: string }) {
+export function PeacockStars({
+  className = '',
+  colorA = '#9BE0D4',
+  colorB = '#D6F2E8',
+}: {
+  className?: string;
+  colorA?: string;
+  colorB?: string;
+}) {
   const uid = useUid('peacock');
   return (
     <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
       <defs>
         <pattern id={uid} width="160" height="160" patternUnits="userSpaceOnUse">
-          <g fill="none" stroke="#9BE0D4" strokeWidth="1.2" opacity="0.56">
+          <g fill="none" stroke={colorA} strokeWidth="1.2" opacity="0.56">
             <path d="M80 0 L160 80 L80 160 L0 80 Z" />
             <path d="M80 24 L136 80 L80 136 L24 80 Z" opacity="0.55" />
             <path d="M80 58 C85 70 90 75 102 80 C90 85 85 90 80 102 C75 90 70 85 58 80 C70 75 75 70 80 58 Z" />
             <path d="M0 0 L20 20 M160 0 L140 20 M0 160 L20 140 M160 160 L140 140" opacity="0.45" />
           </g>
-          <g fill="#D6F2E8" opacity="0.58">
+          <g fill={colorB} opacity="0.58">
             <circle cx="80" cy="80" r="2.6" />
             <circle cx="0" cy="0" r="2.2" />
             <circle cx="160" cy="0" r="2.2" />
@@ -781,13 +841,21 @@ export function PeacockStars({ className = '' }: { className?: string }) {
   );
 }
 
-export function RoseArches({ className = '' }: { className?: string }) {
+export function RoseArches({
+  className = '',
+  colorA = '#F4C6C1',
+  colorB = '#FFE1D6',
+}: {
+  className?: string;
+  colorA?: string;
+  colorB?: string;
+}) {
   const uid = useUid('rose');
   return (
     <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
       <defs>
         <pattern id={uid} width="180" height="220" patternUnits="userSpaceOnUse">
-          <g fill="none" stroke="#F4C6C1" strokeWidth="1.25" opacity="0.52">
+          <g fill="none" stroke={colorA} strokeWidth="1.25" opacity="0.52">
             <path d="M20 200 V96 C20 48 56 18 90 18 C124 18 160 48 160 96 V200" />
             <path d="M38 200 V98 C38 61 61 37 90 37 C119 37 142 61 142 98 V200" opacity="0.6" />
             <path d="M90 18 C80 35 80 47 90 58 C100 47 100 35 90 18 Z" />
@@ -796,7 +864,7 @@ export function RoseArches({ className = '' }: { className?: string }) {
             <circle cx="90" cy="200" r="4" />
             <path d="M0 18 H12 M168 18 H180 M0 202 H12 M168 202 H180" opacity="0.5" />
           </g>
-          <circle cx="90" cy="18" r="2.4" fill="#FFE1D6" opacity="0.6" />
+          <circle cx="90" cy="18" r="2.4" fill={colorB} opacity="0.6" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${uid})`} />

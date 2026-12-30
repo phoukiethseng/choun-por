@@ -1,15 +1,55 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
-  BODY_FONTS, DEFAULT_STATE, DEFAULT_TEXT_SIZES, DISPLAY_FONTS, LAYOUTS,
-  TEMPLATES, TEXT_ROLE_OPTIONS, type PosterState, type TextRole, type TextSizes,
+  BODY_FONTS,
+  BORDERS,
+  DEFAULT_STATE,
+  DEFAULT_TEXT_ORDER,
+  DEFAULT_TEXT_SIZES,
+  DISPLAY_FONTS,
+  LAYOUTS,
+  PATTERNS,
+  TEMPLATES,
+  TEXT_ROLE_OPTIONS,
+  type BorderId,
+  type PatternId,
+  type PosterState,
+  type TextOrderId,
+  type TextRole,
 } from '../data/presets';
+import {
+  loadWorkspaceFromDb,
+  requestPersistentStorage,
+  saveWorkspaceToDb,
+} from '../lib/workspaceStore';
 
-const STORAGE_KEY = 'chounpor-wishing-studio:v2';
-// Saves made under the app's previous name (Sovann) are adopted automatically.
-const LEGACY_KEYS = ['sovann-wishing-studio:v2', 'sovann-wishing-studio:v1'] as const;
+const STORAGE_KEY = 'chounpor-wishing-studio:v3';
+// Saves made under the app's previous names/schema versions are adopted automatically.
+const LEGACY_KEYS = [
+  'chounpor-wishing-studio:v2',
+  'sovann-wishing-studio:v2',
+  'sovann-wishing-studio:v1',
+] as const;
 const MAX_HISTORY = 50;
 const COALESCE_MS = 700;
 export const MAX_INSTANCES = 24;
+const BACKUP_VERSION = 4;
+
+export interface WorkspaceBackup {
+  app: 'chounpor';
+  version: number;
+  exportedAt: string;
+  activeId: string;
+  instances: PosterInstance[];
+}
+
+function clearLocalStorageCopies() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    for (const key of LEGACY_KEYS) window.localStorage.removeItem(key);
+  } catch {
+    // ignore blocked storage
+  }
+}
 
 export interface PosterInstance {
   id: string;
@@ -36,6 +76,8 @@ type Action =
   | { type: 'redo' }
   | { type: 'reset' }
   | { type: 'add'; instance: PosterInstance }
+  | { type: 'addMany'; instances: PosterInstance[] }
+  | { type: 'hydrate'; workspace: WorkspaceState }
   | { type: 'delete'; id: string }
   | { type: 'rename'; id: string; name: string }
   | { type: 'switch'; id: string };
@@ -49,15 +91,52 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
   return Math.min(max, Math.max(min, value));
 }
 
+const ROLE_IDS: TextRole[] = TEXT_ROLE_OPTIONS.map((role) => role.id);
+const LEGACY_ROLE_MAP: Record<string, TextOrderId> = {
+  kicker: 'opening',
+  opening: 'opening',
+  headline: 'headline',
+  salutation: 'address',
+  address: 'address',
+  name: 'name',
+  role: 'role',
+  message: 'message',
+  footer: 'footer',
+};
+
+function sanitizeTextOrder(raw: unknown): TextOrderId[] {
+  const order: TextOrderId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const mapped = LEGACY_ROLE_MAP[item];
+      if (mapped && !order.includes(mapped)) order.push(mapped);
+    }
+  }
+  for (const role of DEFAULT_TEXT_ORDER) {
+    if (order.includes(role)) continue;
+    const defaultIndex = DEFAULT_TEXT_ORDER.indexOf(role);
+    const insertAt = order.findIndex((existing) => DEFAULT_TEXT_ORDER.indexOf(existing) > defaultIndex);
+    if (insertAt >= 0) order.splice(insertAt, 0, role);
+    else order.push(role);
+  }
+  return order;
+}
+
 function sanitizePoster(raw: unknown): PosterState {
   if (!raw || typeof raw !== 'object') return DEFAULT_STATE;
-  const value = raw as Partial<PosterState>;
-  const template = typeof value.template === 'string' && Object.hasOwn(TEMPLATES, value.template)
-    ? (value.template as PosterState['template'])
-    : 'azure';
-  const ornament = (['full', 'refined', 'minimal'] as const).includes(value.ornament as PosterState['ornament'])
-    ? (value.ornament as PosterState['ornament'])
-    : 'full';
+  const value = raw as Partial<PosterState> & {
+    /** v2 saved the palette id as `template`; an earlier refactor draft used `theme`. */
+    theme?: unknown;
+    /** Earlier refactor draft used `blockScale` before the semantic `textSizes` model. */
+    blockScale?: Record<string, unknown>;
+  };
+  const templateId = typeof value.template === 'string' && Object.hasOwn(TEMPLATES, value.template)
+    ? value.template
+    : typeof value.theme === 'string' && Object.hasOwn(TEMPLATES, value.theme)
+      ? value.theme
+      : 'azure';
+  const template = templateId as PosterState['template'];
   const displayFont = DISPLAY_FONTS.some((font) => font.id === value.displayFont)
     ? (value.displayFont as PosterState['displayFont'])
     : 'moul';
@@ -66,15 +145,38 @@ function sanitizePoster(raw: unknown): PosterState {
     : 'noto-serif';
   const photoZoom = clampNumber(value.photoZoom, 1, 2.4, 1.08);
   const maxPan = Math.max(0, (photoZoom - 1) * 45);
-  const rawSizes = value.textSizes && typeof value.textSizes === 'object' ? value.textSizes : {};
+  const rawSizes: Partial<Record<TextRole, unknown>> =
+    value.textSizes && typeof value.textSizes === 'object'
+      ? (value.textSizes as Partial<Record<TextRole, unknown>>)
+      : value.blockScale && typeof value.blockScale === 'object'
+        ? {
+            opening: value.blockScale.kicker,
+            headline: value.blockScale.headline,
+            address: 1,
+            name: value.blockScale.name,
+            role: value.blockScale.role,
+            message: value.blockScale.message,
+            footer: value.blockScale.footer,
+          }
+        : {};
   const textSizes = { ...DEFAULT_TEXT_SIZES };
   for (const { id } of TEXT_ROLE_OPTIONS) {
-    textSizes[id] = Math.round(clampNumber((rawSizes as Partial<TextSizes>)[id], 0.6, 1.6, DEFAULT_TEXT_SIZES[id]) * 20) / 20;
+    textSizes[id] = Math.round(clampNumber(rawSizes[id], 0.6, 1.6, DEFAULT_TEXT_SIZES[id]) * 20) / 20;
   }
+  const pattern = typeof value.pattern === 'string' && Object.hasOwn(PATTERNS, value.pattern)
+    ? (value.pattern as PatternId)
+    : TEMPLATES[template].pattern;
+  const rawBorderInput: unknown = value.border;
+  const rawBorder = rawBorderInput === 'kbach-dots' ? 'kbach' : rawBorderInput;
+  const border = typeof rawBorder === 'string' && Object.hasOwn(BORDERS, rawBorder)
+    ? (rawBorder as BorderId)
+    : 'kbach';
   return {
     template,
     layout: value.layout && Object.hasOwn(LAYOUTS, value.layout) ? value.layout : TEMPLATES[template].layout,
-    ornament,
+    pattern,
+    patternStrength: clampNumber(value.patternStrength, 0, 1, 1),
+    border,
     displayFont,
     bodyFont,
     kicker: typeof value.kicker === 'string' ? value.kicker : DEFAULT_STATE.kicker,
@@ -93,6 +195,7 @@ function sanitizePoster(raw: unknown): PosterState {
     showLogo: typeof value.showLogo === 'boolean' ? value.showLogo : true,
     textScale: clampNumber(value.textScale, 0.88, 1.14, 1),
     textSizes,
+    textOrder: sanitizeTextOrder(value.textOrder),
     blockGap: clampNumber(value.blockGap, 0, 48, DEFAULT_STATE.blockGap),
     recipientGap: clampNumber(value.recipientGap, 0, 32, DEFAULT_STATE.recipientGap),
     lineHeight: clampNumber(value.lineHeight, 1.5, 2.2, DEFAULT_STATE.lineHeight),
@@ -102,7 +205,16 @@ function sanitizePoster(raw: unknown): PosterState {
 }
 
 function shallowEqual(a: PosterState, b: PosterState) {
-  return (Object.keys(a) as (keyof PosterState)[]).every((key) => a[key] === b[key]);
+  const keys = Object.keys(a) as (keyof PosterState)[];
+  return keys.every((key) => {
+    if (key === 'textSizes') {
+      return ROLE_IDS.every((role) => a.textSizes[role] === b.textSizes[role]);
+    }
+    if (key === 'textOrder') {
+      return a.textOrder.length === b.textOrder.length && a.textOrder.every((id, index) => id === b.textOrder[index]);
+    }
+    return a[key] === b[key];
+  });
 }
 
 function sanitizeName(raw: unknown, fallback: string) {
@@ -329,6 +441,27 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
       };
     }
 
+    case 'addMany': {
+      const room = MAX_INSTANCES - state.instances.length;
+      if (room <= 0) return state;
+      const existingIds = new Set(state.instances.map((instance) => instance.id));
+      const incoming = action.instances
+        .filter((instance) => !existingIds.has(instance.id))
+        .slice(0, room);
+      if (incoming.length === 0) return state;
+      const histories = { ...state.histories };
+      for (const instance of incoming) histories[instance.id] = emptyHistory();
+      return {
+        instances: [...state.instances, ...incoming],
+        activeId: incoming[0].id,
+        histories,
+      };
+    }
+
+    case 'hydrate': {
+      return action.workspace;
+    }
+
     case 'delete': {
       if (state.instances.length <= 1) return state;
       const index = state.instances.findIndex((instance) => instance.id === action.id);
@@ -367,6 +500,30 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Backup helpers                                                     */
+/* ------------------------------------------------------------------ */
+
+export function createWorkspaceBackup(instances: PosterInstance[], activeId: string): WorkspaceBackup {
+  return {
+    app: 'chounpor',
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    activeId,
+    instances,
+  };
+}
+
+/** Parses a project backup file, tolerating older `{ instances }` saves. */
+export function parseWorkspaceBackup(raw: unknown): { instances: PosterInstance[]; activeId?: string } | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const value = raw as { instances?: unknown; activeId?: unknown };
+  if (!Array.isArray(value.instances)) return null;
+  const workspace = sanitizeWorkspace(value);
+  if (!workspace) return null;
+  return { instances: workspace.instances, activeId: workspace.activeId };
+}
+
+/* ------------------------------------------------------------------ */
 /*  Hook                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -376,6 +533,47 @@ export function usePosterWorkspace() {
   const activeId = activeInstance.id;
   const poster = activeInstance.poster;
   const activeHistory = state.histories[activeId];
+  const [hydrated, setHydrated] = useState(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  // Adopt the IndexedDB copy when present. On first run after upgrading from
+  // localStorage, copy the existing workspace into IndexedDB and free the old
+  // (small) localStorage quota.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const stored = await loadWorkspaceFromDb();
+        if (cancelled) return;
+        const parsed = stored ? sanitizeWorkspace(stored) : null;
+        if (parsed) {
+          dispatch({ type: 'hydrate', workspace: parsed });
+        } else {
+          const current = stateRef.current;
+          try {
+            await saveWorkspaceToDb({
+              version: BACKUP_VERSION,
+              activeId: current.activeId,
+              instances: current.instances,
+              savedAt: Date.now(),
+            });
+            clearLocalStorageCopies();
+            void requestPersistentStorage();
+          } catch {
+            // IndexedDB unavailable; autosave falls back to localStorage.
+          }
+        }
+      } catch {
+        // IndexedDB unavailable or blocked; keep the localStorage copy.
+      } finally {
+        if (!cancelled) setHydrated(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const update = useCallback((patch: Partial<PosterState>, key?: string, coalesce = false) => {
     dispatch({ type: 'set', patch, key, coalesce });
@@ -418,11 +616,50 @@ export function usePosterWorkspace() {
   const renameInstance = useCallback((id: string, name: string) => dispatch({ type: 'rename', id, name }), []);
   const switchInstance = useCallback((id: string) => dispatch({ type: 'switch', id }), []);
 
+  const importWorkspace = useCallback(
+    (raw: unknown): { added: number; skipped: number; invalid?: boolean } => {
+      const parsed = parseWorkspaceBackup(raw);
+      if (!parsed) return { added: 0, skipped: 0, invalid: true };
+      const room = MAX_INSTANCES - state.instances.length;
+      if (room <= 0) return { added: 0, skipped: parsed.instances.length };
+
+      const usedNames = new Set(state.instances.map((instance) => instance.name));
+      const usedIds = new Set(state.instances.map((instance) => instance.id));
+      const incoming: PosterInstance[] = [];
+
+      for (const item of parsed.instances) {
+        if (incoming.length >= room) break;
+        let id = makeId();
+        while (usedIds.has(id)) id = makeId();
+        usedIds.add(id);
+
+        let name = sanitizeName(item.name, `Poster ${state.instances.length + incoming.length + 1}`);
+        if (usedNames.has(name)) {
+          const stem = name.slice(0, 48);
+          let suffix = 2;
+          let candidate = `${stem} ${suffix}`;
+          while (usedNames.has(candidate)) {
+            suffix += 1;
+            candidate = `${stem} ${suffix}`;
+          }
+          name = candidate;
+        }
+        usedNames.add(name);
+        incoming.push({ id, name, poster: sanitizePoster(item.poster) });
+      }
+
+      if (incoming.length > 0) dispatch({ type: 'addMany', instances: incoming });
+      return { added: incoming.length, skipped: parsed.instances.length - incoming.length };
+    },
+    [state.instances],
+  );
+
   return {
     instances: state.instances,
     activeId,
     activeInstance,
     poster,
+    hydrated,
     update,
     undo,
     redo,
@@ -434,6 +671,7 @@ export function usePosterWorkspace() {
     deleteInstance,
     renameInstance,
     switchInstance,
+    importWorkspace,
   };
 }
 
@@ -441,29 +679,45 @@ export function usePosterWorkspace() {
 /*  Workspace autosave                                                 */
 /* ------------------------------------------------------------------ */
 
-export function useAutoSave(instances: PosterInstance[], activeId: string) {
+export function useAutoSave(instances: PosterInstance[], activeId: string, hydrated: boolean) {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [saveError, setSaveError] = useState(false);
   const firstRun = useRef(true);
 
   useEffect(() => {
+    if (!hydrated) return;
     if (firstRun.current) {
       firstRun.current = false;
       return;
     }
     setSaveError(false);
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, activeId, instances }));
-        // The new save is safe; drop copies left under the previous app name to free space.
-        for (const key of LEGACY_KEYS) window.localStorage.removeItem(key);
-        setSavedAt(Date.now());
-      } catch {
-        setSaveError(true);
-      }
+      void (async () => {
+        const payload = { version: BACKUP_VERSION, activeId, instances, savedAt: Date.now() };
+        try {
+          await saveWorkspaceToDb(payload);
+          clearLocalStorageCopies();
+          if (!cancelled) setSavedAt(Date.now());
+        } catch {
+          // Fall back to localStorage when IndexedDB is unavailable (private mode, old browser).
+          try {
+            window.localStorage.setItem(
+              STORAGE_KEY,
+              JSON.stringify({ version: 3, activeId, instances }),
+            );
+            if (!cancelled) setSavedAt(Date.now());
+          } catch {
+            if (!cancelled) setSaveError(true);
+          }
+        }
+      })();
     }, 450);
-    return () => window.clearTimeout(timer);
-  }, [instances, activeId]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [instances, activeId, hydrated]);
 
   return { savedAt, saveError };
 }

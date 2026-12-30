@@ -1,10 +1,11 @@
-import { Copy, Pencil, PencilLine, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Copy, Download, Pencil, PencilLine, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useElementSize, MAX_INSTANCES, type PosterInstance } from '../hooks/usePosterWorkspace';
+import { useI18n } from '../lib/i18n';
 import {
   BODY_FONTS,
   DISPLAY_FONTS,
   LAYOUTS,
-  ORNAMENT_LEVELS,
+  PATTERNS,
   TEMPLATES,
   type PosterState,
 } from '../data/presets';
@@ -23,6 +24,8 @@ interface PosterLibraryProps {
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   onNew: () => void;
+  onExportProject: () => void;
+  onImportProject: () => void;
 }
 
 function PosterThumb({ poster }: { poster: PosterState }) {
@@ -54,32 +57,53 @@ export function PosterLibrary({
   onDuplicate,
   onDelete,
   onNew,
+  onExportProject,
+  onImportProject,
 }: PosterLibraryProps) {
+  const { t, isKm } = useI18n();
+
   return (
     <main className="library">
       <div className="library__inner">
         <div className="library__layout">
           <aside className="library__intro">
-            <p className="library__kicker">Khmer wishing studio</p>
-            <h1 className="library__title">Your posters</h1>
+            <p className="library__kicker">{t('Khmer wishing studio')}</p>
+            <h1 className="library__title">{t('Your posters')}</h1>
             <p className="library__khmer" lang="km" aria-hidden="true">ជូនពរ</p>
             <p className="library__sub">
-              Personal words, thoughtfully set. Open a design to refine its message, portrait and ceremonial details.
+              {t('Personal words, thoughtfully set. Open a design to refine its message, portrait and ceremonial details.')}
             </p>
             <button type="button" className="btn btn--primary library__new" onClick={onNew}>
               <Plus size={17} />
-              New poster
+              {t('New poster')}
             </button>
             <div className="library__intro-note">
               <span className="library__intro-rule" aria-hidden="true" />
-              <p>Each design keeps its own words, portrait, typefaces and style.</p>
+              <p>{t('Each design keeps its own words, portrait, typefaces and style.')}</p>
             </div>
           </aside>
 
-          <section className="library__collection" aria-label="Saved posters">
+          <section className="library__collection" aria-label={t('Saved designs')}>
             <div className="library__collection-head">
-              <h2>Saved designs</h2>
-              <span>{instances.length} {instances.length === 1 ? 'poster' : 'posters'}</span>
+              <h2>{t('Saved designs')}</h2>
+              <span>{t(instances.length === 1 ? '{count} poster' : '{count} posters', { count: instances.length })}</span>
+            </div>
+
+            <div className="library__backup">
+              <div className="library__backup-copy">
+                <strong>{t('Project backup')}</strong>
+                <span>{t('Backup all posters as a JSON file, or restore a backup from another device.')}</span>
+              </div>
+              <div className="library__backup-actions">
+                <button type="button" className="btn btn--soft btn--sm" onClick={onExportProject}>
+                  <Download size={14} />
+                  {t('Export project')}
+                </button>
+                <button type="button" className="btn btn--soft btn--sm" onClick={onImportProject}>
+                  <Upload size={14} />
+                  {t('Import project')}
+                </button>
+              </div>
             </div>
 
             <div className="library__grid">
@@ -88,7 +112,6 @@ export function PosterLibrary({
             const template = TEMPLATES[poster.template];
             const displayFont = DISPLAY_FONTS.find((font) => font.id === poster.displayFont)?.name ?? 'Moul';
             const bodyFont = BODY_FONTS.find((font) => font.id === poster.bodyFont)?.name ?? 'Noto Serif Khmer';
-            const ornament = ORNAMENT_LEVELS[poster.ornament].name;
             const isCurrent = instance.id === activeId;
             const isRenaming = renamingId === instance.id;
 
@@ -98,19 +121,19 @@ export function PosterLibrary({
                   type="button"
                   className="poster-card__preview"
                   onClick={() => onOpen(instance.id)}
-                  aria-label={`Edit ${instance.name}`}
+                  aria-label={t('Edit {name}', { name: instance.name })}
                 >
                   <PosterThumb poster={poster} />
                   {isCurrent ? (
                     <span className="poster-card__badge">
                       <span className="dot" />
-                      Current
+                      {t('Current')}
                     </span>
                   ) : null}
                   <span className="poster-card__overlay">
                     <span className="poster-card__open">
                       <Pencil size={13} />
-                      Edit poster
+                      {t('Edit poster')}
                     </span>
                   </span>
                 </button>
@@ -135,7 +158,7 @@ export function PosterLibrary({
                         }}
                         onFocus={(event) => event.currentTarget.select()}
                         maxLength={60}
-                        aria-label="Poster name"
+                        aria-label={t('Poster name')}
                         autoFocus
                       />
                     ) : (
@@ -143,19 +166,19 @@ export function PosterLibrary({
                         {instance.name}
                       </h2>
                     )}
-                    <span className="poster-card__style" title={template.tagline}>
+                    <span className="poster-card__style" title={t(template.tagline)}>
                       <span
                         className="dot"
                         style={{ background: template.swatches[0], outline: `1px solid ${template.swatches[2]}` }}
                       />
-                      {template.name}
+                      {isKm ? template.khmerName : template.name}
                     </span>
                   </div>
 
                   <p className="poster-card__meta">
                     <strong>{displayFont}</strong> + <strong>{bodyFont}</strong>
                     <br />
-                    {LAYOUTS[poster.layout].name} · {ornament} ornament
+                    {t(LAYOUTS[poster.layout].name)} · {t(PATTERNS[poster.pattern].name)}
                   </p>
 
                   <div className="poster-card__actions">
@@ -165,14 +188,14 @@ export function PosterLibrary({
                       onClick={() => onOpen(instance.id)}
                     >
                       <Pencil size={12} />
-                      Edit
+                      {t('Edit')}
                     </button>
                     <span className="poster-card__spacer" />
                     <button
                       type="button"
                       className="icon-btn card-icon"
-                      title="Rename poster"
-                      aria-label={`Rename ${instance.name}`}
+                      title={t('Rename poster')}
+                      aria-label={t('Rename {name}', { name: instance.name })}
                       onClick={() => onStartRename(instance.id)}
                     >
                       <PencilLine size={15} />
@@ -180,8 +203,8 @@ export function PosterLibrary({
                     <button
                       type="button"
                       className="icon-btn card-icon"
-                      title="Duplicate poster"
-                      aria-label={`Duplicate ${instance.name}`}
+                      title={t('Duplicate poster')}
+                      aria-label={t('Duplicate {name}', { name: instance.name })}
                       onClick={() => onDuplicate(instance.id)}
                     >
                       <Copy size={15} />
@@ -189,8 +212,8 @@ export function PosterLibrary({
                     <button
                       type="button"
                       className="icon-btn card-icon card-icon--danger"
-                      title={instances.length <= 1 ? 'Keep at least one poster' : 'Delete poster'}
-                      aria-label={`Delete ${instance.name}`}
+                      title={t(instances.length <= 1 ? 'Keep at least one poster' : 'Delete poster')}
+                      aria-label={t('Delete {name}', { name: instance.name })}
                       onClick={() => onDelete(instance.id)}
                       disabled={instances.length <= 1}
                     >
@@ -203,14 +226,17 @@ export function PosterLibrary({
             })}
               <button type="button" className="library-create" onClick={onNew}>
                 <span className="library-create__icon"><Plus size={22} /></span>
-                <strong>Create another poster</strong>
-                <span>Start with the New Year sample</span>
+                <strong>{t('Create another poster')}</strong>
+                <span>{t('Start with the New Year sample')}</span>
               </button>
             </div>
 
             <p className="library__foot">
               <ShieldCheck size={13} />
-              Saved in this browser · {instances.length} of {MAX_INSTANCES} posters
+              {t('Saved on this device · {count} of {max} posters', {
+                count: instances.length,
+                max: MAX_INSTANCES,
+              })}
             </p>
           </section>
         </div>

@@ -13,12 +13,14 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronUp,
   CircleAlert,
   CircleCheck,
   Download,
+  FileText,
   Image as ImageIcon,
   Info,
-  Layers,
+  Languages,
   Loader2,
   Minus,
   Move,
@@ -26,6 +28,7 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Type,
   Undo2,
@@ -34,24 +37,45 @@ import {
 } from 'lucide-react';
 import {
   BODY_FONTS,
+  BORDERS,
+  BORDER_IDS,
   DEFAULT_TEXT_SIZES,
   DISPLAY_FONTS,
   LAYOUTS,
-  ORNAMENT_LEVELS,
+  PATTERNS,
+  PATTERN_IDS,
   SAMPLE_CONTENT,
   SAMPLE_PHOTO,
   TEMPLATES,
   TEXT_ROLE_OPTIONS,
+  orderBlocks,
   type BodyFontId,
+  type BorderId,
   type DisplayFontId,
   type LayoutId,
-  type OrnamentLevel,
+  type PatternId,
   type PosterState,
   type SampleContent,
   type TemplateId,
+  type TextOrderId,
 } from './data/presets';
-import { MAX_INSTANCES, useAutoSave, useElementSize, useMediaQuery, usePosterWorkspace } from './hooks/usePosterWorkspace';
-import { downloadDataUrl, renderPosterToPng } from './lib/exportPoster';
+import {
+  MAX_INSTANCES,
+  createWorkspaceBackup,
+  useAutoSave,
+  useElementSize,
+  useMediaQuery,
+  usePosterWorkspace,
+} from './hooks/usePosterWorkspace';
+import { downloadBlob, downloadDataUrl, renderPosterToPng } from './lib/exportPoster';
+import {
+  BLEED_OPTIONS,
+  PRINT_SIZES,
+  renderPosterToPdf,
+  type BleedMm,
+  type PrintSizeId,
+} from './lib/exportPdf';
+import { useI18n } from './lib/i18n';
 import { prepareLogo, preparePortrait } from './lib/images';
 import { BrandMark, DefaultSeal } from './poster/Ornaments';
 import { POSTER_HEIGHT, POSTER_WIDTH, PosterRenderer } from './poster/PosterRenderer';
@@ -62,6 +86,13 @@ type TabId = 'content' | 'style' | 'photo';
 type ViewId = 'library' | 'editor';
 type ToastKind = 'success' | 'error' | 'info';
 type ExportScale = 1 | 2 | 3;
+type ExportFormat = 'png' | 'pdf';
+type MobilePane = 'preview' | 'edit';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 interface ToastState {
   id: number;
@@ -107,12 +138,13 @@ function Section({
   children: ReactNode;
   className?: string;
 }) {
+  const { t, isKm } = useI18n();
   return (
     <section className={`section ${className}`.trim()}>
       <div className="section__head">
-        <h2 className="section__title">{title}</h2>
-        <span className="section__khmer" lang="km">
-          {khmer}
+        <h2 className="section__title">{isKm ? khmer : t(title)}</h2>
+        <span className="section__khmer" lang={isKm ? 'en' : 'km'}>
+          {isKm ? title : khmer}
         </span>
       </div>
       {children}
@@ -131,12 +163,13 @@ function Field({
   children: ReactNode;
   meta?: ReactNode;
 }) {
+  const { t, isKm } = useI18n();
   return (
     <label className="field">
       <span className="field__label">
-        <span>{label}</span>
-        <span className="kh" lang="km">
-          {khmer}
+        <span>{isKm ? khmer : t(label)}</span>
+        <span className={isKm ? 'field__label-en' : 'kh'} lang={isKm ? 'en' : 'km'}>
+          {isKm ? label : khmer}
         </span>
       </span>
       {children}
@@ -146,9 +179,10 @@ function Field({
 }
 
 function AutoFitNote() {
+  const { t } = useI18n();
   return (
     <span className="auto">
-      <Sparkles size={11} /> Auto-fits the layout
+      <Sparkles size={11} /> {t('Auto-fits the layout')}
     </span>
   );
 }
@@ -183,11 +217,13 @@ function ToggleRow({
 }
 
 export default function App() {
+  const { t, isKm, toggleLang } = useI18n();
   const {
     instances,
     activeId,
     activeInstance,
     poster,
+    hydrated,
     update,
     undo,
     redo,
@@ -199,17 +235,24 @@ export default function App() {
     deleteInstance,
     renameInstance,
     switchInstance,
+    importWorkspace,
   } = usePosterWorkspace();
-  const { savedAt, saveError } = useAutoSave(instances, activeId);
+  const { savedAt, saveError } = useAutoSave(instances, activeId, hydrated);
 
   const [view, setView] = useState<ViewId>('library');
   const [tab, setTab] = useState<TabId>('content');
+  const [mobilePane, setMobilePane] = useState<MobilePane>('preview');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [zoom, setZoom] = useState(1);
   const [exportScale, setExportScale] = useState<ExportScale>(2);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
+  const [pdfSizeId, setPdfSizeId] = useState<PrintSizeId>('a4');
+  const [pdfBleed, setPdfBleed] = useState<BleedMm>(3);
+  const [pdfCropMarks, setPdfCropMarks] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
@@ -223,6 +266,7 @@ export default function App() {
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const panelBodyRef = useRef<HTMLDivElement | null>(null);
   const skipRenameCommitRef = useRef(false);
   const saveErrorNotifiedRef = useRef(false);
@@ -230,6 +274,31 @@ export default function App() {
   const showToast = useCallback((message: string, kind: ToastKind = 'success') => {
     setToast({ id: Date.now(), message, kind });
   }, []);
+
+  // PWA install prompt (Chromium-based browsers). The button only appears when offered.
+  useEffect(() => {
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstallPrompt(null);
+      showToast(t('App installed. You can open Choun Por from your home screen.'), 'success');
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, [showToast, t]);
+
+  const handleInstall = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') setInstallPrompt(null);
+  };
 
   useEffect(() => {
     if (!toast) return;
@@ -246,10 +315,13 @@ export default function App() {
   useEffect(() => {
     if (saveError && !saveErrorNotifiedRef.current) {
       saveErrorNotifiedRef.current = true;
-      showToast('Browser storage is full. Delete an unused poster or use smaller images so autosave can continue.', 'error');
+      showToast(
+        t('Browser storage is full. Delete an unused poster or use smaller images so autosave can continue.'),
+        'error',
+      );
     }
     if (!saveError) saveErrorNotifiedRef.current = false;
-  }, [saveError, showToast]);
+  }, [saveError, showToast, t]);
 
   useEffect(() => {
     if (!exportOpen) return;
@@ -365,15 +437,42 @@ export default function App() {
 
   const applySample = (sample: SampleContent) => {
     update({ ...sample.content }, `sample-${sample.id}`, false);
-    showToast(`Loaded the “${sample.label}” sample text. Press Undo to restore your previous wording.`, 'info');
+    showToast(
+      t('Loaded the “{label}” sample text. Press Undo to restore your previous wording.', {
+        label: isKm ? sample.khmerLabel : sample.label,
+      }),
+      'info',
+    );
   };
 
   const handleTemplate = (template: TemplateId) => {
-    update({ template }, 'template', false);
+    const preset = TEMPLATES[template];
+    update({ template, pattern: preset.pattern, border: preset.border }, 'template', false);
   };
 
-  const handleOrnament = (ornament: OrnamentLevel) => {
-    update({ ornament }, 'ornament', false);
+  const handlePattern = (pattern: PatternId) => {
+    update({ pattern }, 'pattern', false);
+  };
+
+  const handleBorder = (border: BorderId) => {
+    update({ border }, 'border', false);
+  };
+
+  const moveBlockInGroup = (block: TextOrderId, direction: -1 | 1, groupBlocks: TextOrderId[]) => {
+    const inGroup = new Set(groupBlocks);
+    const indices: number[] = [];
+    poster.textOrder.forEach((id, index) => {
+      if (inGroup.has(id)) indices.push(index);
+    });
+    const position = indices.findIndex((index) => poster.textOrder[index] === block);
+    if (position < 0) return;
+    const target = position + direction;
+    if (target < 0 || target >= indices.length) return;
+    const order = [...poster.textOrder];
+    const from = indices[position];
+    const to = indices[target];
+    [order[from], order[to]] = [order[to], order[from]];
+    update({ textOrder: order }, 'text-order', false);
   };
 
   const handleReset = () => {
@@ -381,7 +480,12 @@ export default function App() {
     zoomAnchorRef.current = null;
     setZoom(1);
     setTab('content');
-    showToast(`“${activeInstance.name}” was reset to the original sample. Undo is available if you change your mind.`, 'info');
+    showToast(
+      t('“{name}” was reset to the original sample. Undo is available if you change your mind.', {
+        name: activeInstance.name,
+      }),
+      'info',
+    );
   };
 
   /* --------------------------- poster instances -------------------------- */
@@ -392,6 +496,7 @@ export default function App() {
     setZoom(1);
     switchInstance(id);
     setTab('content');
+    setMobilePane('edit');
     setView('editor');
     setRenamingId(null);
   };
@@ -400,10 +505,6 @@ export default function App() {
     if (renamingId) commitRename();
     setExportOpen(false);
     setView('library');
-  };
-
-  const goEditor = () => {
-    setView('editor');
   };
 
   const startRename = (id: string) => {
@@ -434,25 +535,32 @@ export default function App() {
   const handleNewInstance = () => {
     const created = addInstance();
     if (!created) {
-      showToast(`You can keep up to ${MAX_INSTANCES} posters in one workspace. Delete an unused poster first.`, 'error');
+      showToast(
+        t('You can keep up to {max} posters in one workspace. Delete an unused poster first.', { max: MAX_INSTANCES }),
+        'error',
+      );
       return;
     }
     zoomAnchorRef.current = null;
     setZoom(1);
     setTab('content');
+    setMobilePane('edit');
     setView('editor');
-    showToast(`Created “${created.name}” — it has its own text, style, portrait and fonts.`, 'success');
+    showToast(t('Created “{name}” — it has its own text, style, portrait and fonts.', { name: created.name }), 'success');
   };
 
   const handleDuplicateInstance = (sourceId?: string) => {
     const created = duplicateInstance(sourceId);
     if (!created) {
-      showToast(`You can keep up to ${MAX_INSTANCES} posters in one workspace. Delete an unused poster first.`, 'error');
+      showToast(
+        t('You can keep up to {max} posters in one workspace. Delete an unused poster first.', { max: MAX_INSTANCES }),
+        'error',
+      );
       return;
     }
     zoomAnchorRef.current = null;
     setZoom(1);
-    showToast(`Duplicated as “${created.name}”. It is now your current poster.`, 'success');
+    showToast(t('Duplicated as “{name}”. It is now your current poster.', { name: created.name }), 'success');
   };
 
   const handleDeleteInstance = (id: string = activeId) => {
@@ -460,14 +568,16 @@ export default function App() {
     const target = instances.find((instance) => instance.id === id);
     if (!target) return;
     const confirmed = window.confirm(
-      `Delete “${target.name}”? Its text, styling, portrait and logo will be removed from this workspace.`,
+      t('Delete “{name}”? Its text, styling, portrait and logo will be removed from this workspace.', {
+        name: target.name,
+      }),
     );
     if (!confirmed) return;
     deleteInstance(id);
     zoomAnchorRef.current = null;
     setZoom(1);
     setRenamingId(null);
-    showToast(`Deleted “${target.name}”.`, 'info');
+    showToast(t('Deleted “{name}”.', { name: target.name }), 'info');
   };
 
   /* ----------------------------- photo drag ----------------------------- */
@@ -475,7 +585,8 @@ export default function App() {
   const handlePhotoPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (poster.photoZoom <= 1.01) {
       setTab('photo');
-      showToast('Zoom the portrait in first, then drag it to fine-tune the crop.', 'info');
+      setMobilePane('edit');
+      showToast(t('Zoom the portrait in first, then drag it to fine-tune the crop.'), 'info');
       return;
     }
     event.preventDefault();
@@ -514,9 +625,9 @@ export default function App() {
     try {
       const dataUrl = await preparePortrait(file);
       update({ photo: dataUrl, photoZoom: 1.06, photoX: 0, photoY: 0 }, 'photo', false);
-      showToast('Portrait added. Zoom in and drag on the poster to fine-tune the crop.', 'success');
+      showToast(t('Portrait added. Zoom in and drag on the poster to fine-tune the crop.'), 'success');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Could not open that image.', 'error');
+      showToast(error instanceof Error ? error.message : t('Could not open that image.'), 'error');
     } finally {
       setPhotoBusy(false);
       if (photoInputRef.current) photoInputRef.current.value = '';
@@ -536,9 +647,9 @@ export default function App() {
     try {
       const dataUrl = await prepareLogo(file);
       update({ logo: dataUrl, showLogo: true }, 'logo', false);
-      showToast('Logo added at the foot of the poster.', 'success');
+      showToast(t('Logo added at the foot of the poster.'), 'success');
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Could not open that logo.', 'error');
+      showToast(error instanceof Error ? error.message : t('Could not open that logo.'), 'error');
     } finally {
       setLogoBusy(false);
       if (logoInputRef.current) logoInputRef.current.value = '';
@@ -547,39 +658,153 @@ export default function App() {
 
   /* ------------------------------ export -------------------------------- */
 
-  const handleExport = async (scale: ExportScale) => {
+  const posterFilenameParts = () => {
+    const date = new Date().toISOString().slice(0, 10);
+    const slug = activeInstance.name
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32);
+    return { date, slug };
+  };
+
+  const handleExportPng = async (scale: ExportScale) => {
     if (exporting) return;
     setExportOpen(false);
+    setExportFormat('png');
     setExporting(true);
     try {
       const node = exportNodeRef.current;
       if (!node) throw new Error('Poster is not ready yet.');
       const dataUrl = await renderPosterToPng(node, scale);
-      const date = new Date().toISOString().slice(0, 10);
-      const slug = activeInstance.name
-        .toLowerCase()
-        .normalize('NFKD')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 32);
+      const { date, slug } = posterFilenameParts();
       downloadDataUrl(dataUrl, `chounpor-${poster.template}${slug ? `-${slug}` : ''}-${date}-${scale}x.png`);
-      showToast(`Poster exported at ${POSTER_WIDTH * scale} × ${POSTER_HEIGHT * scale} px. Check your downloads.`, 'success');
+      showToast(
+        t('Poster exported at {w} × {h} px. Check your downloads.', {
+          w: POSTER_WIDTH * scale,
+          h: POSTER_HEIGHT * scale,
+        }),
+        'success',
+      );
     } catch (error) {
       console.error('Export failed', error);
-      showToast('Export failed. Please try a lower resolution or a smaller photo.', 'error');
+      showToast(t('Export failed. Please try a lower resolution or a smaller photo.'), 'error');
     } finally {
       setExporting(false);
     }
   };
 
+  const handleExportPdf = async () => {
+    if (exporting) return;
+    setExportOpen(false);
+    setExportFormat('pdf');
+    setExporting(true);
+    try {
+      const node = exportNodeRef.current;
+      if (!node) throw new Error('Poster is not ready yet.');
+      const { blob, size, bleedMm } = await renderPosterToPdf(
+        node,
+        { sizeId: pdfSizeId, bleedMm: pdfBleed, cropMarks: pdfCropMarks },
+        `${activeInstance.name} — Choun Por`,
+      );
+      const { date, slug } = posterFilenameParts();
+      downloadBlob(
+        blob,
+        `chounpor-${poster.template}${slug ? `-${slug}` : ''}-${date}-${size.id}${bleedMm ? `-bleed${bleedMm}mm` : ''}.pdf`,
+      );
+      showToast(
+        t('PDF exported ({size}, {bleed}). Check your downloads.', {
+          size: size.label,
+          bleed: bleedMm > 0 ? `${bleedMm} mm` : t('No bleed'),
+        }),
+        'success',
+      );
+    } catch (error) {
+      console.error('PDF export failed', error);
+      showToast(t('Export failed. Please try a lower resolution or a smaller photo.'), 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleMainExport = () => {
+    if (exportFormat === 'pdf') void handleExportPdf();
+    else void handleExportPng(exportScale);
+  };
+
+  /* --------------------------- project backup --------------------------- */
+
+  const handleExportProject = () => {
+    try {
+      const backup = createWorkspaceBackup(instances, activeId);
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const filename = `chounpor-project-${new Date().toISOString().slice(0, 10)}.json`;
+      downloadBlob(blob, filename);
+      showToast(t('Project exported as {filename}.', { filename }), 'success');
+    } catch (error) {
+      console.error('Project export failed', error);
+      showToast(t('Export failed. Please try a lower resolution or a smaller photo.'), 'error');
+    }
+  };
+
+  const handleImportProjectFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const raw: unknown = JSON.parse(text);
+      const result = importWorkspace(raw);
+      if (result.invalid) {
+        showToast(t('That file is not a Choun Por project backup.'), 'error');
+        return;
+      }
+      if (result.added === 0) {
+        showToast(
+          t('You can keep up to {max} posters in one workspace. Delete an unused poster first.', { max: MAX_INSTANCES }),
+          'error',
+        );
+        return;
+      }
+      if (result.skipped > 0) {
+        showToast(
+          t('Imported {count} poster(s). {skipped} skipped because the library is full.', {
+            count: result.added,
+            skipped: result.skipped,
+          }),
+          'info',
+        );
+      } else {
+        showToast(t('Imported {count} poster(s) from the backup.', { count: result.added }), 'success');
+      }
+      zoomAnchorRef.current = null;
+      setZoom(1);
+      setRenamingId(null);
+      setView('library');
+    } catch (error) {
+      console.error('Project import failed', error);
+      showToast(t('Could not read that backup file.'), 'error');
+    } finally {
+      if (importInputRef.current) importInputRef.current.value = '';
+    }
+  };
+
   /* ------------------------------- render ------------------------------- */
 
-  const saveLabel = saveError ? 'Storage full' : savedAt ? 'Saved' : 'Autosave on';
+  const saveLabel = saveError ? t('Storage full') : savedAt ? t('Saved') : t('Autosave on');
+  // Short, fixed-width badges keep the export button stable across page sizes.
+  const pdfSizeShort =
+    pdfSizeId === 'photo-10x15'
+      ? '10×15'
+      : pdfSizeId === 'poster-20x30'
+        ? '20×30'
+        : pdfSizeId === 'letter'
+          ? 'Letter'
+          : pdfSizeId.toUpperCase();
 
   return (
     <div className="app">
       <header className="topbar">
-        <button type="button" className="brand brand--button" onClick={goLibrary} title="Back to poster library">
+        <button type="button" className="brand brand--button" onClick={goLibrary} title={t('Back to poster library')}>
           <BrandMark className="brand__mark" />
           <span className="brand__text">
             <span className="brand__name">CHOUN POR</span>
@@ -587,68 +812,80 @@ export default function App() {
               <span className="brand__khmer" lang="km">
                 ជូនពរ
               </span>
-              <span aria-hidden="true">·</span> Khmer Wishing Studio
+              <span aria-hidden="true">·</span> {t('Khmer Wishing Studio')}
             </span>
           </span>
         </button>
 
-        <nav className="topbar__nav" aria-label="Pages">
-          <button
-            type="button"
-            className={view === 'library' ? 'is-active' : ''}
-            aria-current={view === 'library' ? 'page' : undefined}
-            onClick={goLibrary}
-          >
-            <Layers size={14} />
-            Posters
-            <span className="nav-count">{instances.length}</span>
-          </button>
-          <button
-            type="button"
-            className={view === 'editor' ? 'is-active' : ''}
-            aria-current={view === 'editor' ? 'page' : undefined}
-            onClick={goEditor}
-          >
-            <Type size={14} />
-            Editor
-          </button>
-        </nav>
-
         <div className="topbar__actions">
+          <button
+            type="button"
+            className="lang-toggle"
+            onClick={toggleLang}
+            title={t('Switch language')}
+            aria-label={t('Switch language')}
+          >
+            <Languages size={15} />
+            <span>{isKm ? 'EN' : 'ខ្មែរ'}</span>
+          </button>
+
+          {view === 'library' && installPrompt ? (
+            <button
+              type="button"
+              className="icon-btn install-btn"
+              onClick={() => void handleInstall()}
+              title={t('Install app')}
+              aria-label={t('Install app')}
+            >
+              <Smartphone size={17} />
+            </button>
+          ) : null}
+
           {view === 'editor' ? (
             <>
-          <button type="button" className="icon-btn" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+          <button type="button" className="icon-btn" onClick={undo} disabled={!canUndo} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>
             <Undo2 size={17} />
           </button>
-          <button type="button" className="icon-btn" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+          <button type="button" className="icon-btn" onClick={redo} disabled={!canRedo} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>
             <Redo2 size={17} />
           </button>
 
-          <span className={`save-state ${saveError ? 'is-error' : ''}`} title="Your work is saved in this browser">
+          <span className={`save-state ${saveError ? 'is-error' : ''}`} title={t('Your work is saved in this browser')}>
             {saveError ? <CircleAlert size={13} /> : <CircleCheck size={13} />}
             {saveLabel}
           </span>
 
-          <button type="button" className="btn btn--ghost" onClick={handleReset} title="Reset the whole project">
+          <button type="button" className="btn btn--ghost" onClick={handleReset} title={t('Reset the whole project')}>
             <RotateCcw size={15} />
-            Reset
+            {t('Reset')}
           </button>
 
           <div className="export" ref={exportMenuRef}>
             <button
               type="button"
               className="btn btn--primary export__main"
-              onClick={() => void handleExport(exportScale)}
+              onClick={handleMainExport}
               disabled={exporting}
+              aria-label={exportFormat === 'pdf' ? t('Export PDF') : t('Export PNG')}
             >
-              {exporting ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
-              {exporting ? 'Rendering…' : 'Export PNG'}
-              {!exporting ? <span className="export__badge">{exportScale}×</span> : null}
+              {exporting ? (
+                <Loader2 size={16} className="spin" />
+              ) : exportFormat === 'pdf' ? (
+                <FileText size={16} />
+              ) : (
+                <Download size={16} />
+              )}
+              <span className="export__label">
+                {exporting ? t('Rendering…') : exportFormat === 'pdf' ? t('Export PDF') : t('Export PNG')}
+              </span>
+              {!exporting ? (
+                <span className="export__badge">{exportFormat === 'pdf' ? pdfSizeShort : `${exportScale}×`}</span>
+              ) : null}
             </button>
             <button
               type="button"
               className="export__caret"
-              aria-label="Choose export resolution"
+              aria-label={t('Choose export resolution')}
               aria-haspopup="menu"
               aria-expanded={exportOpen}
               onClick={() => setExportOpen((open) => !open)}
@@ -658,18 +895,18 @@ export default function App() {
             </button>
 
             {exportOpen ? (
-              <div className="export__menu" role="menu" aria-label="Export resolution">
-                <div className="export__menu-title">Export resolution</div>
+              <div className="export__menu" role="menu" aria-label={t('Export resolution')}>
+                <div className="export__menu-title">{t('Image · PNG')}</div>
                 {RESOLUTIONS.map((option) => (
                   <button
                     key={option.scale}
                     type="button"
                     role="menuitemradio"
-                    aria-checked={exportScale === option.scale}
-                    className={`export-option ${exportScale === option.scale ? 'is-active' : ''}`}
+                    aria-checked={exportFormat === 'png' && exportScale === option.scale}
+                    className={`export-option ${exportFormat === 'png' && exportScale === option.scale ? 'is-active' : ''}`}
                     onClick={() => {
                       setExportScale(option.scale);
-                      void handleExport(option.scale);
+                      void handleExportPng(option.scale);
                     }}
                   >
                     <span className="export-option__radio">
@@ -677,21 +914,81 @@ export default function App() {
                     </span>
                     <span className="export-option__body">
                       <strong>
-                        {option.label} · {option.scale}×
+                        {t(option.label)} · {option.scale}×
                       </strong>
                       <span>
-                        {option.dims} — {option.hint}
+                        {option.dims} — {t(option.hint)}
                       </span>
                     </span>
-                    {option.tag ? <span className="export-option__tag">{option.tag}</span> : null}
+                    {option.tag ? <span className="export-option__tag">{t(option.tag)}</span> : null}
                   </button>
                 ))}
+
+                <div className="export__menu-divider" />
+                <div className="export__menu-title">{t('Print · PDF')}</div>
+                <p className="export__menu-hint">{t('Renders at 300 DPI with bleed and optional crop marks.')}</p>
+                <div className="export-pdf">
+                  <label className="export-pdf__row">
+                    <span>{t('Page size')}</span>
+                    <span className="select-wrap select-wrap--sm">
+                      <select
+                        className="select"
+                        aria-label={t('Page size')}
+                        value={pdfSizeId}
+                        onChange={(event) => setPdfSizeId(event.target.value as PrintSizeId)}
+                      >
+                        {PRINT_SIZES.map((size) => (
+                          <option key={size.id} value={size.id}>
+                            {size.label} — {t(size.hintKey)}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown size={13} aria-hidden="true" />
+                    </span>
+                  </label>
+                  <label className="export-pdf__row">
+                    <span>{t('Bleed')}</span>
+                    <span className="select-wrap select-wrap--sm">
+                      <select
+                        className="select"
+                        aria-label={t('Bleed')}
+                        value={pdfBleed}
+                        onChange={(event) => setPdfBleed(Number(event.target.value) as BleedMm)}
+                      >
+                        {BLEED_OPTIONS.map((mm) => (
+                          <option key={mm} value={mm}>
+                            {mm === 0 ? t('No bleed') : `${mm} mm`}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown size={13} aria-hidden="true" />
+                    </span>
+                  </label>
+                  <label className={`export-pdf__check ${pdfBleed === 0 ? 'is-disabled' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={pdfCropMarks}
+                      disabled={pdfBleed === 0}
+                      onChange={(event) => setPdfCropMarks(event.target.checked)}
+                    />
+                    <span>{t('Crop marks')}</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn--primary export-pdf__button"
+                    onClick={() => void handleExportPdf()}
+                    disabled={exporting}
+                  >
+                    {exporting ? <Loader2 size={15} className="spin" /> : <FileText size={15} />}
+                    {exporting ? t('Rendering…') : t('Export PDF')}
+                  </button>
+                </div>
               </div>
             ) : null}
           </div>
             </>
           ) : (
-            <span className={`save-state ${saveError ? 'is-error' : ''}`} title="Your posters are saved in this browser">
+            <span className={`save-state ${saveError ? 'is-error' : ''}`} title={t('Your posters are saved in this browser')}>
               {saveError ? <CircleAlert size={13} /> : <CircleCheck size={13} />}
               {saveLabel}
             </span>
@@ -713,49 +1010,72 @@ export default function App() {
           onDuplicate={handleDuplicateInstance}
           onDelete={handleDeleteInstance}
           onNew={handleNewInstance}
+          onExportProject={handleExportProject}
+          onImportProject={() => importInputRef.current?.click()}
         />
       ) : (
-      <div className="workspace">
-        <header className="workspace__bar">
+      <div className={`workspace is-pane-${mobilePane}`}>
+        {/* Compact mobile-only bar: keeps back navigation and Preview/Edit available in both panes. */}
+        <header className="workspace__mobile-bar">
           <div className="workspace__identity">
             <button type="button" className="back-link" onClick={goLibrary}>
               <ArrowLeft size={14} />
-              All posters
+              {t('All posters')}
             </button>
             <span className="workspace__divider" aria-hidden="true" />
             <span className="editor-bar__name" title={activeInstance.name}>
               {activeInstance.name}
             </span>
           </div>
-
-          <div className="tabs" role="tablist" aria-label="Poster editor">
-            {TABS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                className={`tab ${tab === item.id ? 'is-active' : ''}`}
-                onClick={() => setTab(item.id)}
-              >
-                {item.icon}
-                {item.label}
-                {item.id === 'style' ? <span className="tab__count">{Object.keys(TEMPLATES).length}</span> : null}
-              </button>
-            ))}
-          </div>
-
-          <div className="workspace__theme">
-            <span className="workspace__theme-dot" style={{ background: templateInfo.swatches[0] }} />
-            {templateInfo.name}
+          <div className="pane-toggle" role="tablist" aria-label={t('Preview and edit')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === 'preview'}
+              className={mobilePane === 'preview' ? 'is-active' : ''}
+              onClick={() => setMobilePane('preview')}
+            >
+              {t('Preview')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobilePane === 'edit'}
+              className={mobilePane === 'edit' ? 'is-active' : ''}
+              onClick={() => setMobilePane('edit')}
+            >
+              {t('Edit')}
+            </button>
           </div>
         </header>
 
         <aside className="panel">
-          <div className="panel__context">
-            <div>
-              <h2>{TAB_DETAILS[tab].title}</h2>
-              <span lang="km">{TAB_DETAILS[tab].khmer}</span>
+          <div className="panel__header">
+            <div className="tabs" role="tablist" aria-label={t('Poster editor')}>
+              {TABS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === item.id}
+                  className={`tab ${tab === item.id ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setTab(item.id);
+                    setMobilePane('edit');
+                  }}
+                >
+                  {item.icon}
+                  {t(item.label)}
+                  {item.id === 'style' ? <span className="tab__count">{Object.keys(TEMPLATES).length}</span> : null}
+                </button>
+              ))}
+            </div>
+
+            <div className="panel__context">
+              <div>
+                <h2>{isKm ? TAB_DETAILS[tab].khmer : t(TAB_DETAILS[tab].title)}</h2>
+                <span lang={isKm ? 'en' : 'km'}>{isKm ? TAB_DETAILS[tab].title : TAB_DETAILS[tab].khmer}</span>
+              </div>
             </div>
           </div>
 
@@ -763,7 +1083,7 @@ export default function App() {
             {tab === 'content' ? (
               <>
                 <Section title="Quick start" khmer="គំរូសារ" className="section--quick">
-                  <p className="section__hint">Choose a traditional message, then make it your own.</p>
+                  <p className="section__hint">{t('Choose a traditional message, then make it your own.')}</p>
                   <div className="sample-row">
                     {SAMPLE_CONTENT.map((sample) => (
                       <button
@@ -774,8 +1094,8 @@ export default function App() {
                         aria-pressed={activeSampleId === sample.id}
                       >
                         <span className="sample-chip__copy">
-                          <strong>{sample.label}</strong>
-                          <span lang="km">{sample.khmerLabel}</span>
+                          <strong>{isKm ? sample.khmerLabel : sample.label}</strong>
+                          <span lang={isKm ? 'en' : 'km'}>{isKm ? sample.label : sample.khmerLabel}</span>
                         </span>
                         {activeSampleId === sample.id ? <Check size={14} strokeWidth={2.5} /> : null}
                       </button>
@@ -784,13 +1104,13 @@ export default function App() {
                 </Section>
 
                 <Section title="Message" khmer="ខ្លឹមសារ">
-                  <p className="section__hint">Edit each line below. Press Enter to add a line break.</p>
+                  <p className="section__hint">{t('Edit each line below. Press Enter to add a line break.')}</p>
 
                   <div className="message-fields">
                   <Field
                     label="Opening line"
                     khmer="បន្ទាត់បើក"
-                    meta={<span>{poster.kicker.length} characters</span>}
+                    meta={<span>{t('{count} characters', { count: poster.kicker.length })}</span>}
                   >
                     <textarea
                       className="textarea"
@@ -825,13 +1145,13 @@ export default function App() {
                   <Field
                     label="Addressed to"
                     khmer="ជូនចំពោះ"
-                    meta={<span>Optional · leave blank to hide</span>}
+                    meta={<span>{t('Optional · leave blank to hide')}</span>}
                   >
                     <textarea
                       className="textarea"
                       lang="km"
                       rows={2}
-                      aria-label="Addressed to"
+                      aria-label={t('Addressed to')}
                       value={poster.salutation}
                       onChange={(event) => setTextField('salutation', event.target.value)}
                       placeholder="សូមគោរពជូនចំពោះ"
@@ -841,7 +1161,7 @@ export default function App() {
                   <Field
                     label="Honoree name"
                     khmer="ឈ្មោះបុគ្គលគោរព"
-                    meta={<span>{poster.name.length} characters</span>}
+                    meta={<span>{t('{count} characters', { count: poster.name.length })}</span>}
                   >
                     <textarea
                       className="textarea"
@@ -856,7 +1176,7 @@ export default function App() {
                   <Field
                     label="Title or position"
                     khmer="តំណែង"
-                    meta={<span>{poster.role.length} characters</span>}
+                    meta={<span>{t('{count} characters', { count: poster.role.length })}</span>}
                   >
                     <textarea
                       className="textarea"
@@ -874,7 +1194,7 @@ export default function App() {
                     meta={
                       <>
                         <AutoFitNote />
-                        <span>{poster.message.length} characters</span>
+                        <span>{t('{count} characters', { count: poster.message.length })}</span>
                       </>
                     }
                   >
@@ -891,7 +1211,7 @@ export default function App() {
                   <Field
                     label="Sign-off / footer"
                     khmer="ហត្ថលេខា"
-                    meta={<span>{poster.footer.length} characters</span>}
+                    meta={<span>{t('{count} characters', { count: poster.footer.length })}</span>}
                   >
                     <textarea
                       className="textarea"
@@ -910,7 +1230,7 @@ export default function App() {
             {tab === 'style' ? (
               <>
                 <Section title="Layout" khmer="ប្លង់">
-                  <div className="template-grid layout-grid" role="radiogroup" aria-label="Text and portrait layout">
+                  <div className="template-grid layout-grid" role="radiogroup" aria-label={t('Text and portrait layout')}>
                     {(Object.keys(LAYOUTS) as LayoutId[]).map((id) => (
                       <button
                         key={id}
@@ -921,15 +1241,17 @@ export default function App() {
                         onClick={() => update({ layout: id }, 'layout', false)}
                       >
                         <TemplateThumb id={LAYOUTS[id].preview} />
-                        <span className="template-card__name">{LAYOUTS[id].name}</span>
+                        <span className="template-card__name">{t(LAYOUTS[id].name)}</span>
                       </button>
                     ))}
                   </div>
                 </Section>
 
                 <Section title="Decorative style" khmer="រចនាបថ">
-                  <p className="section__hint">Choose a signature palette and background motif. Every style works with all four layouts.</p>
-                  <div className="template-grid" role="radiogroup" aria-label="Decorative style">
+                  <p className="section__hint">
+                    {t('Choose a signature palette and motif. Picking one sets theme, pattern and border together; every style works with all four layouts.')}
+                  </p>
+                  <div className="template-grid" role="radiogroup" aria-label={t('Decorative style')}>
                     {(Object.keys(TEMPLATES) as TemplateId[]).map((id) => {
                       const item = TEMPLATES[id];
                       const active = poster.template === id;
@@ -948,32 +1270,124 @@ export default function App() {
                             </span>
                           ) : null}
                           <TemplateThumb id={id} />
-                          <span className="template-card__name">{item.name}</span>
-                          <span className="template-card__khmer" lang="km">
-                            {item.khmerName}
+                          <span className="template-card__name">{isKm ? item.khmerName : item.name}</span>
+                          <span className="template-card__khmer" lang={isKm ? 'en' : 'km'}>
+                            {isKm ? item.name : item.khmerName}
                           </span>
-                          <span className="template-card__tag">{item.tagline}</span>
+                          <span className="template-card__tag">{t(item.tagline)}</span>
                         </button>
                       );
                     })}
                   </div>
                 </Section>
 
-                <Section title="Ornament detail" khmer="កម្រិតក្បាច់">
-                  <div className="seg" role="radiogroup" aria-label="Ornament detail">
-                    {(Object.keys(ORNAMENT_LEVELS) as OrnamentLevel[]).map((level) => (
+                <Section title="Background pattern" khmer="លំនាំផ្ទៃ">
+                  <div className="choice-grid" role="radiogroup" aria-label={t('Background pattern')}>
+                    {PATTERN_IDS.map((id) => (
                       <button
-                        key={level}
+                        key={id}
                         type="button"
                         role="radio"
-                        aria-checked={poster.ornament === level}
-                        className={`seg__btn ${poster.ornament === level ? 'is-active' : ''}`}
-                        onClick={() => handleOrnament(level)}
+                        aria-checked={poster.pattern === id}
+                        className={`choice-btn ${poster.pattern === id ? 'is-active' : ''}`}
+                        onClick={() => handlePattern(id)}
                       >
-                        {ORNAMENT_LEVELS[level].name}
+                        {t(PATTERNS[id].name)}
                       </button>
                     ))}
                   </div>
+                  <p className="seg-hint">{t(PATTERNS[poster.pattern].hint)}</p>
+                  {poster.pattern !== 'none' ? (
+                    <div className="field">
+                      <div className="field__label">
+                        <span>{t('Pattern strength')}</span>
+                        <span className={isKm ? 'field__label-en' : 'kh'} lang={isKm ? 'en' : 'km'}>
+                          {isKm ? 'Pattern strength' : 'កម្រិតលំនាំ'}
+                        </span>
+                      </div>
+                      <div className="slider-row">
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={Math.round(poster.patternStrength * 100)}
+                          aria-label={t('Pattern strength')}
+                          onChange={(event) =>
+                            update({ patternStrength: Number(event.target.value) / 100 }, 'pattern-strength', true)
+                          }
+                        />
+                        <span className="slider-row__value">{Math.round(poster.patternStrength * 100)}%</span>
+                      </div>
+                      <div className="range-labels">
+                        <span>{t('Subtle')}</span>
+                        <span>{t('Full')}</span>
+                      </div>
+                    </div>
+                  ) : null}
+                </Section>
+
+                <Section title="Border & kbach" khmer="ស៊ុម និងក្បាច់">
+                  <div className="choice-grid choice-grid--four" role="radiogroup" aria-label={t('Border & kbach')}>
+                    {BORDER_IDS.map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={poster.border === id}
+                        className={`choice-btn ${poster.border === id ? 'is-active' : ''}`}
+                        onClick={() => handleBorder(id)}
+                      >
+                        {t(BORDERS[id].name)}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="seg-hint">{t(BORDERS[poster.border].hint)}</p>
+                </Section>
+
+                <Section title="Text order" khmer="លំដាប់អត្ថបទ">
+                  <p className="section__hint">
+                    {t('Move blocks within the stacks this layout supports. Auto-fit keeps everything inside the frame.')}
+                  </p>
+                  {LAYOUTS[poster.layout].orderGroups.map((group) => {
+                    const ordered = orderBlocks(poster.textOrder, group.blocks);
+                    return (
+                      <div className="order-group" key={group.id}>
+                        <div className="order-group__label">{t(group.label)}</div>
+                        <div className="order-list">
+                          {ordered.map((block, index) => {
+                            const meta = TEXT_ROLE_OPTIONS.find((item) => item.id === block);
+                            const label = meta ? (isKm ? meta.khmer : meta.label) : block;
+                            return (
+                              <div className="order-item" key={block}>
+                                <span>{label}</span>
+                                <span className="order-item__actions">
+                                  <button
+                                    type="button"
+                                    className="order-item__btn"
+                                    aria-label={t('Move {label} up', { label })}
+                                    disabled={index === 0}
+                                    onClick={() => moveBlockInGroup(block, -1, group.blocks)}
+                                  >
+                                    <ChevronUp size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="order-item__btn"
+                                    aria-label={t('Move {label} down', { label })}
+                                    disabled={index === ordered.length - 1}
+                                    onClick={() => moveBlockInGroup(block, 1, group.blocks)}
+                                  >
+                                    <ChevronDown size={14} />
+                                  </button>
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </Section>
 
                 <Section title="Depth & shadow" khmer="ស្រមោល">
@@ -984,19 +1398,19 @@ export default function App() {
                       max={100}
                       step={1}
                       value={Math.round(poster.shadowStrength * 100)}
-                      aria-label="Drop shadow strength"
+                      aria-label={t('Drop shadow strength')}
                       onChange={(event) => update({ shadowStrength: Number(event.target.value) / 100 }, 'shadow-strength', true)}
                     />
                     <span className="slider-row__value">{Math.round(poster.shadowStrength * 100)}%</span>
                   </div>
                   <div className="range-labels">
-                    <span>No added shadow</span>
-                    <span>Deep</span>
+                    <span>{t('No added shadow')}</span>
+                    <span>{t('Deep')}</span>
                   </div>
                   <div style={{ marginTop: 14 }}>
                     <ToggleRow
-                      title="Text shadow"
-                      hint="A tight shadow for lettering; uses the strength above."
+                      title={t('Text shadow')}
+                      hint={t('A tight shadow for lettering; uses the strength above.')}
                       checked={poster.textShadow}
                       onChange={() => update({ textShadow: !poster.textShadow }, 'text-shadow', false)}
                     />
@@ -1007,15 +1421,15 @@ export default function App() {
                   <div className="font-select-grid">
                     <label className="font-select">
                       <span className="font-select__label">
-                        <span>Display face</span>
-                        <span className="kh" lang="km">
-                          ឈ្មោះ
+                        <span>{t('Display face')}</span>
+                        <span className={isKm ? 'field__label-en' : 'kh'} lang={isKm ? 'en' : 'km'}>
+                          {isKm ? 'Display face' : 'ឈ្មោះ'}
                         </span>
                       </span>
                       <span className="select-wrap">
                         <select
                           className="select"
-                          aria-label="Display font"
+                          aria-label={t('Display face')}
                           value={poster.displayFont}
                           onChange={(event) =>
                             update({ displayFont: event.target.value as DisplayFontId }, 'font-display', false)
@@ -1032,15 +1446,15 @@ export default function App() {
                     </label>
                     <label className="font-select">
                       <span className="font-select__label">
-                        <span>Reading face</span>
-                        <span className="kh" lang="km">
-                          អត្ថបទ
+                        <span>{t('Reading face')}</span>
+                        <span className={isKm ? 'field__label-en' : 'kh'} lang={isKm ? 'en' : 'km'}>
+                          {isKm ? 'Reading face' : 'អត្ថបទ'}
                         </span>
                       </span>
                       <span className="select-wrap">
                         <select
                           className="select"
-                          aria-label="Body font"
+                          aria-label={t('Reading face')}
                           value={poster.bodyFont}
                           onChange={(event) =>
                             update({ bodyFont: event.target.value as BodyFontId }, 'font-body', false)
@@ -1063,7 +1477,7 @@ export default function App() {
                     data-body={poster.bodyFont}
                     aria-live="polite"
                   >
-                    <span className="font-preview__tag">Type preview</span>
+                    <span className="font-preview__tag">{t('Type preview')}</span>
                     <span className="font-preview__display" lang="km">
                       សួស្តីឆ្នាំថ្មី
                     </span>
@@ -1074,8 +1488,11 @@ export default function App() {
                 </Section>
 
                 <Section title="Typography" khmer="អក្សរ">
+                  <p className="section__hint">
+                    {t('All message text shares one base size; the active layout and theme apply their own role multipliers on top. 100% means the default for that role.')}
+                  </p>
                   <div className="compact-setting">
-                    <label htmlFor="overall-text-size">Overall size</label>
+                    <label htmlFor="overall-text-size">{t('Overall size')}</label>
                     <div className="slider-row">
                       <input
                         id="overall-text-size"
@@ -1091,14 +1508,14 @@ export default function App() {
                   </div>
 
                   <div className="typography-reset">
-                    <span>Text elements</span>
+                    <span>{t('Text elements')}</span>
                     <button
                       type="button"
                       className="text-link"
                       onClick={() => update({ textSizes: { ...DEFAULT_TEXT_SIZES } }, 'text-sizes-reset', false)}
                     >
                       <RotateCcw size={12} />
-                      Reset
+                      {t('Reset')}
                     </button>
                   </div>
                   <div className="text-size-controls">
@@ -1109,16 +1526,17 @@ export default function App() {
                         `text-size-${role.id}`,
                         true,
                       );
+                      const roleLabel = isKm ? role.khmer : role.label;
                       return (
                         <div className="text-size-control" key={role.id}>
                           <label className="text-size-control__label" htmlFor={`text-size-${role.id}`}>
-                            {role.label}
+                            {roleLabel}
                           </label>
                           <div className="text-size-stepper">
                             <button
                               type="button"
                               className="icon-btn icon-btn--tiny"
-                              aria-label={`Decrease ${role.label} size`}
+                              aria-label={t('Decrease {label} size', { label: roleLabel })}
                               disabled={value <= 60}
                               onClick={() => setSize(value - 5)}
                             >
@@ -1131,13 +1549,13 @@ export default function App() {
                               max={160}
                               step={5}
                               value={value}
-                              aria-label={`${role.label} relative size`}
+                              aria-label={t('{label} relative size', { label: roleLabel })}
                               onChange={(event) => setSize(Number(event.target.value))}
                             />
                             <button
                               type="button"
                               className="icon-btn icon-btn--tiny"
-                              aria-label={`Increase ${role.label} size`}
+                              aria-label={t('Increase {label} size', { label: roleLabel })}
                               disabled={value >= 160}
                               onClick={() => setSize(value + 5)}
                             >
@@ -1154,7 +1572,7 @@ export default function App() {
                 <Section title="Spacing" khmer="ចន្ទៃអក្សរ">
                   <div className="spacing-controls">
                     <div className="compact-setting">
-                      <label htmlFor="block-gap">Block gap</label>
+                      <label htmlFor="block-gap">{t('Block gap')}</label>
                       <div className="slider-row">
                         <input
                           id="block-gap"
@@ -1165,7 +1583,7 @@ export default function App() {
                       </div>
                     </div>
                     <div className="compact-setting">
-                      <label htmlFor="recipient-gap">Recipient gap</label>
+                      <label htmlFor="recipient-gap">{t('Recipient gap')}</label>
                       <div className="slider-row">
                         <input
                           id="recipient-gap"
@@ -1176,7 +1594,7 @@ export default function App() {
                       </div>
                     </div>
                     <div className="compact-setting">
-                      <label htmlFor="line-height">Line height</label>
+                      <label htmlFor="line-height">{t('Line height')}</label>
                       <div className="slider-row">
                         <input
                           id="line-height"
@@ -1220,43 +1638,43 @@ export default function App() {
                     <span className="dropzone__title">
                       {photoBusy ? <Loader2 size={15} className="spin" /> : <Upload size={15} />}
                       {photoBusy
-                        ? 'Preparing portrait…'
+                        ? t('Preparing portrait…')
                         : poster.photo === SAMPLE_PHOTO
-                          ? 'Upload your portrait'
-                          : 'Replace portrait'}
+                          ? t('Upload your portrait')
+                          : t('Replace portrait')}
                     </span>
-                    <span className="dropzone__hint">Drag &amp; drop or click · JPG, PNG, WebP up to 12 MB</span>
+                    <span className="dropzone__hint">{t('Drag & drop or click · JPG, PNG, WebP up to 12 MB')}</span>
                     {poster.photo === SAMPLE_PHOTO ? (
-                      <span className="dropzone__sample">Showing the illustrated sample portrait</span>
+                      <span className="dropzone__sample">{t('Showing the illustrated sample portrait')}</span>
                     ) : null}
                   </button>
 
                   {poster.photo !== SAMPLE_PHOTO ? (
                     <div className="inline-actions">
                       <span className="section__hint" style={{ margin: 0 }}>
-                        Custom portrait in use
+                        {t('Custom portrait in use')}
                       </span>
                       <button
                         type="button"
                         className="text-link"
                         onClick={() => {
                           update({ photo: SAMPLE_PHOTO, photoZoom: 1.08, photoX: 0, photoY: 0 }, 'photo-reset', false);
-                          showToast('Restored the sample portrait illustration.', 'info');
+                          showToast(t('Restored the sample portrait illustration.'), 'info');
                         }}
                       >
-                        Use sample illustration
+                        {t('Use sample illustration')}
                       </button>
                     </div>
                   ) : null}
 
                   <div className="photo-tools">
                     <div className="photo-tools__head">
-                      <strong>Portrait size</strong>
+                      <strong>{t('Portrait size')}</strong>
                       <button
                         type="button"
                         className="icon-btn icon-btn--tiny"
-                        title="Reset portrait size"
-                        aria-label="Reset portrait size"
+                        title={t('Reset portrait size')}
+                        aria-label={t('Reset portrait size')}
                         onClick={() => update({ portraitSize: 1 }, 'portrait-size-reset', false)}
                       >
                         <RotateCcw size={14} />
@@ -1269,22 +1687,22 @@ export default function App() {
                         max={115}
                         step={1}
                         value={Math.round(poster.portraitSize * 100)}
-                        aria-label="Portrait size"
+                        aria-label={t('Portrait size')}
                         onChange={(event) => update({ portraitSize: Number(event.target.value) / 100 }, 'portrait-size', true)}
                       />
                       <span className="slider-row__value">{Math.round(poster.portraitSize * 100)}%</span>
                     </div>
-                    <p className="seg-hint">Resize the portrait and its frame. Text below adjusts to the available space.</p>
+                    <p className="seg-hint">{t('Resize the portrait and its frame. Text below adjusts to the available space.')}</p>
                   </div>
 
                   <div className="photo-tools">
                     <div className="photo-tools__head">
-                      <strong>Photo zoom &amp; position</strong>
+                      <strong>{t('Photo zoom & position')}</strong>
                       <button
                         type="button"
                         className="icon-btn icon-btn--tiny"
-                        title="Reset zoom and position"
-                        aria-label="Reset zoom and position"
+                        title={t('Reset zoom and position')}
+                        aria-label={t('Reset zoom and position')}
                         onClick={() => update({ photoZoom: 1.08, photoX: 0, photoY: 0 }, 'photo-framing-reset', false)}
                       >
                         <RotateCcw size={14} />
@@ -1297,18 +1715,17 @@ export default function App() {
                         max={240}
                         step={1}
                         value={Math.round(poster.photoZoom * 100)}
-                        aria-label="Portrait zoom"
+                        aria-label={t('Photo zoom & position')}
                         onChange={(event) => update({ photoZoom: Number(event.target.value) / 100 }, 'photo-zoom', true)}
                       />
                       <span className="slider-row__value">{Math.round(poster.photoZoom * 100)}%</span>
                     </div>
                     <div className="range-labels">
-                      <span>Fit</span>
-                      <span>Close-up</span>
+                      <span>{t('Fit')}</span>
+                      <span>{t('Close-up')}</span>
                     </div>
                     <p className="section__hint">
-                      <strong>Drag the portrait</strong> directly on the poster to reposition it. Zoom in for more room
-                      to move.
+                      {t('Drag the portrait directly on the poster to reposition it. Zoom in for more room to move.')}
                     </p>
                   </div>
                 </Section>
@@ -1319,11 +1736,11 @@ export default function App() {
                       {poster.logo ? <img src={poster.logo} alt="" draggable={false} /> : <DefaultSeal variant="emerald" />}
                     </div>
                     <div className="logo-box__copy">
-                      <strong>{poster.logo ? 'Custom logo' : 'Default committee seal'}</strong>
+                      <strong>{poster.logo ? t('Custom logo') : t('Default committee seal')}</strong>
                       <span>
                         {poster.logo
-                          ? 'A custom logo replaces the default seal.'
-                          : 'A lotus seal with Khmer lettering, drawn for this studio.'}
+                          ? t('A custom logo replaces the default seal.')
+                          : t('A lotus seal with Khmer lettering, drawn for this studio.')}
                       </span>
                       <div className="logo-box__actions">
                         <input
@@ -1341,7 +1758,7 @@ export default function App() {
                           disabled={logoBusy}
                           onClick={() => logoInputRef.current?.click()}
                         >
-                          {logoBusy ? 'Preparing…' : poster.logo ? 'Replace logo' : 'Upload logo'}
+                          {logoBusy ? t('Preparing…') : poster.logo ? t('Replace logo') : t('Upload logo')}
                         </button>
                         {poster.logo ? (
                           <button
@@ -1349,10 +1766,10 @@ export default function App() {
                             className="text-link"
                             onClick={() => {
                               update({ logo: null }, 'logo-remove', false);
-                              showToast('Restored the default committee seal.', 'info');
+                              showToast(t('Restored the default committee seal.'), 'info');
                             }}
                           >
-                            Remove logo
+                            {t('Remove logo')}
                           </button>
                         ) : null}
                       </div>
@@ -1361,8 +1778,8 @@ export default function App() {
 
                   <div style={{ marginTop: 12 }}>
                     <ToggleRow
-                      title="Show seal or logo"
-                      hint="Turn off for a clean sign-off."
+                      title={t('Show seal or logo')}
+                      hint={t('Turn off for a clean sign-off.')}
                       checked={poster.showLogo}
                       onChange={() => update({ showLogo: !poster.showLogo }, 'show-logo', false)}
                     />
@@ -1372,8 +1789,7 @@ export default function App() {
                 <div className="privacy-note">
                   <ShieldCheck size={15} />
                   <span>
-                    Your portrait, logo and text stay in this browser. Nothing is uploaded to a server, and your work
-                    is saved automatically on this device.
+                    {t('Your portrait, logo and text stay in this browser. Nothing is uploaded to a server, and your work is saved automatically on this device.')}
                   </span>
                 </div>
               </>
@@ -1382,31 +1798,40 @@ export default function App() {
 
           <div className="panel__foot">
             <Sparkles size={14} />
-            <span>Changes save automatically. Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> to undo.</span>
+            <span>
+              {t('Changes save automatically. Press')} <kbd>Ctrl</kbd> + <kbd>Z</kbd> {t('to undo.')}
+            </span>
           </div>
         </aside>
 
         <main className="stage">
           <div className="stage__bar">
-            <div className="stage__title">
-              <span className="dot" />
-              <span>Live preview</span>
-              <span className="sep">/</span>
-              <strong className="stage__name">{activeInstance.name}</strong>
-              <span className="stage__template">· {templateInfo.name}</span>
+            <div className="stage__identity">
+              <button type="button" className="back-link stage__back" onClick={goLibrary}>
+                <ArrowLeft size={14} />
+                {t('All posters')}
+              </button>
+              <span className="workspace__divider stage__divider" aria-hidden="true" />
+              <div className="stage__title">
+                <span className="dot" />
+                <span className="stage__live">{t('Live preview')}</span>
+                <span className="sep">/</span>
+                <strong className="stage__name">{activeInstance.name}</strong>
+                <span className="stage__template">· {isKm ? templateInfo.khmerName : templateInfo.name}</span>
+              </div>
             </div>
-            <div className="zoom" aria-label="Preview zoom">
+            <div className="zoom" aria-label={t('Preview scale on screen')}>
               <button
                 type="button"
                 className="zoom__step"
                 onClick={() => applyZoom(zoom / 1.2)}
                 disabled={zoom <= ZOOM_MIN + 0.001}
-                aria-label="Zoom out"
-                title="Zoom out"
+                aria-label={t('Zoom out')}
+                title={t('Zoom out')}
               >
                 <Minus size={14} />
               </button>
-              <span className="zoom__value" aria-live="polite" title="Preview scale on screen">
+              <span className="zoom__value" aria-live="polite" title={t('Preview scale on screen')}>
                 {zoomPercent}%
               </span>
               <button
@@ -1414,8 +1839,8 @@ export default function App() {
                 className="zoom__step"
                 onClick={() => applyZoom(zoom * 1.2)}
                 disabled={zoom >= ZOOM_MAX - 0.001}
-                aria-label="Zoom in"
-                title="Zoom in"
+                aria-label={t('Zoom in')}
+                title={t('Zoom in')}
               >
                 <Plus size={14} />
               </button>
@@ -1424,15 +1849,15 @@ export default function App() {
                 type="button"
                 className={`zoom__fit ${Math.abs(zoom - 1) < 0.01 ? 'is-active' : ''}`}
                 onClick={fitToWindow}
-                title="Fit the whole poster in the window"
+                title={t('Fit the whole poster in the window')}
               >
-                Fit
+                {t('Fit')}
               </button>
               <button
                 type="button"
                 className={`zoom__fit zoom__actual ${Math.abs(previewScale - 1) < 0.015 ? 'is-active' : ''}`}
                 onClick={viewActualSize}
-                title="View at actual size (100%) to inspect Khmer lettering"
+                title={t('View at actual size (100%) to inspect Khmer lettering')}
               >
                 1:1
               </button>
@@ -1465,22 +1890,33 @@ export default function App() {
             <span className="stage__tip">
               <Move size={13} />
               {zoom > 1.001
-                ? 'Zoomed in — scroll to pan, or press Fit to see the whole poster'
+                ? t('Zoomed in — scroll to pan, or press Fit to see the whole poster')
                 : poster.photoZoom > 1.01
-                  ? 'Drag the portrait on the poster to reposition it'
-                  : 'Zoom the portrait in to drag and reposition it'}
+                  ? t('Drag the portrait on the poster to reposition it')
+                  : t('Zoom the portrait in to drag and reposition it')}
             </span>
             <span className="stage__spec">
               <span>1080 × 1620 px</span>
               <span className="dot" />
-              <span>2:3 portrait</span>
+              <span>{t('2:3 portrait')}</span>
               <span className="dot" />
-              <span>PNG up to 3×</span>
+              <span>{t('PNG up to 3×')} · PDF</span>
             </span>
           </div>
         </main>
       </div>
       )}
+
+      {/* Hidden picker for project backup import */}
+      <input
+        ref={importInputRef}
+        className="visually-hidden"
+        type="file"
+        accept="application/json,.json"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => void handleImportProjectFile(event.target.files?.[0])}
+      />
 
       {/* Full-size, unscaled copy used for PNG export */}
       <div className="export-holder" aria-hidden="true">

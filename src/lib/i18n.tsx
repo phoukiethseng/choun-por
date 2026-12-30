@@ -1,0 +1,364 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+
+export type Lang = 'en' | 'km';
+
+const LANG_KEY = 'chounpor-wishing-studio:lang';
+
+/**
+ * Lightweight UI dictionary. English strings double as keys so components stay
+ * readable and untranslated strings fall back to English instead of breaking.
+ */
+const KM: Record<string, string> = {
+  // Brand and top bar
+  'Khmer Wishing Studio': 'ស្ទូឌីយោសារជូនពរខ្មែរ',
+  'Back to poster library': 'ត្រឡប់ទៅបណ្ណាល័យផ្ទាំងរូបភាព',
+  Pages: 'ទំព័រ',
+  Posters: 'ផ្ទាំងរូបភាព',
+  Editor: 'កែសម្រួល',
+  Undo: 'ត្រឡប់ក្រោយ',
+  Redo: 'ធ្វើវិញ',
+  'Undo (Ctrl+Z)': 'ត្រឡប់ក្រោយ (Ctrl+Z)',
+  'Redo (Ctrl+Shift+Z)': 'ធ្វើវិញ (Ctrl+Shift+Z)',
+  Saved: 'បានរក្សាទុក',
+  'Autosave on': 'រក្សាទុកស្វ័យប្រវត្តិ',
+  'Storage full': 'ទំហំផ្ទុកពេញ',
+  'Your work is saved in this browser': 'ការងាររបស់អ្នកត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកនេះ',
+  'Your posters are saved in this browser': 'ផ្ទាំងរូបភាពរបស់អ្នកត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកនេះ',
+  'Saved on this device': 'រក្សាទុកលើឧបករណ៍នេះ',
+  Reset: 'កំណត់ឡើងវិញ',
+  'Reset the whole project': 'កំណត់គម្រោងទាំងមូលឡើងវិញ',
+  'Export PNG': 'នាំចេញ PNG',
+  'Export PDF': 'នាំចេញ PDF',
+  'Rendering…': 'កំពុងបង្កើត…',
+  'Choose export resolution': 'ជ្រើសរើសគុណភាពនាំចេញ',
+  'Export resolution': 'គុណភាពនាំចេញ',
+  'Image · PNG': 'រូបភាព · PNG',
+  'Print · PDF': 'បោះពុម្ព · PDF',
+  Standard: 'ស្តង់ដារ',
+  High: 'ខ្ពស់',
+  Ultra: 'អ៊ុលត្រា',
+  Recommended: 'ណែនាំ',
+  'Fast sharing for chats & stories': 'ចែករំលែកលឿនសម្រាប់ជជែក និងស្តូរី',
+  'Crisp for Facebook & A4 print': 'ច្បាស់សម្រាប់ Facebook និងបោះពុម្ព A4',
+  'Large-format printing': 'បោះពុម្ពទំហំធំ',
+  'Page size': 'ទំហំទំព័រ',
+  Bleed: 'គែមបន្ថែម (Bleed)',
+  'No bleed': 'គ្មានគែមបន្ថែម',
+  'Crop marks': 'សញ្ញាកាត់',
+  'Crop marks are drawn in the bleed area.': 'សញ្ញាកាត់ត្រូវបានគូរនៅតំបន់គែមបន្ថែម។',
+  'Renders at 300 DPI with bleed and optional crop marks.': 'បង្កើតនៅ 300 DPI ជាមួយគែមបន្ថែម និងសញ្ញាកាត់តាមជម្រើស។',
+  'Everyday home and office printing': 'ការបោះពុម្ពប្រចាំថ្ងៃនៅផ្ទះ និងការិយាល័យ',
+  'Small flyers and handouts': 'ខិត្តប័ណ្ណ និងសន្លឹកចែក',
+  'Large posters for events': 'ផ្ទាំងរូបភាពធំសម្រាប់កម្មវិធី',
+  'US letter size': 'ទំហំសន្លឹកបែបអាមេរិក',
+  'Photo print · exact 2:3': 'បោះពុម្ពរូបថត · 2:3 ពិតប្រាកដ',
+  'Poster print · exact 2:3': 'បោះពុម្ពផ្ទាំងរូបភាព · 2:3 ពិតប្រាកដ',
+  'Install app': 'ដំឡើងកម្មវិធី',
+  'Switch language': 'ប្តូរភាសា',
+  'Preview and edit': 'មើលជាមុន និងកែសម្រួល',
+  Preview: 'មើលជាមុន',
+  Edit: 'កែសម្រួល',
+
+  // Workspace / editor
+  'All posters': 'ផ្ទាំងរូបភាពទាំងអស់',
+  'Poster editor': 'កម្មវិធីកែសម្រួលផ្ទាំងរូបភាព',
+  Content: 'ខ្លឹមសារ',
+  Style: 'រចនាបថ',
+  Portrait: 'រូបថត',
+  'Message controls': 'ការគ្រប់គ្រងសារ',
+  'Style controls': 'ការគ្រប់គ្រងរចនាបថ',
+  'Portrait controls': 'ការគ្រប់គ្រងរូបថត',
+  'Live preview': 'មើលជាមុនផ្ទាល់',
+  'Zoom out': 'បង្រួម',
+  'Zoom in': 'ពង្រីក',
+  Fit: 'សម',
+  'Fit the whole poster in the window': 'បង្ហាញផ្ទាំងរូបភាពទាំងមូលក្នុងផ្ទាំង',
+  'View at actual size (100%) to inspect Khmer lettering': 'មើលទំហំពិត (100%) ដើម្បីពិនិត្យអក្សរខ្មែរ',
+  'Preview scale on screen': 'មាត្រដ្ឋានមើលជាមុនលើអេក្រង់',
+  'Zoomed in — scroll to pan, or press Fit to see the whole poster':
+    'បានពង្រីក — រំកិលដើម្បីមើល ឬចុច សម ដើម្បីមើលទាំងមូល',
+  'Drag the portrait on the poster to reposition it': 'អូសរូបថតលើផ្ទាំងរូបភាពដើម្បីផ្លាស់ទីតំណែង',
+  'Zoom the portrait in to drag and reposition it': 'ពង្រីករូបថតជាមុនសិន ដើម្បីអូសផ្លាស់ទីតំណែង',
+  '2:3 portrait': '2:3 បញ្ឈរ',
+  'PNG up to 3×': 'PNG រហូតដល់ 3×',
+
+  // Sections
+  'Quick start': 'ចាប់ផ្តើមរហ័ស',
+  Message: 'សារ',
+  Layout: 'ប្លង់',
+  'Decorative style': 'រចនាបថ',
+  'Text and portrait layout': 'ប្លង់អត្ថបទ និងរូបថត',
+  'Drop shadow strength': 'កម្រិតស្រមោល',
+  'Background pattern': 'លំនាំផ្ទៃ',
+  'Border & kbach': 'ស៊ុម និងក្បាច់',
+  'Text order': 'លំដាប់អត្ថបទ',
+  'Depth & shadow': 'ជម្រៅ និងស្រមោល',
+  'Khmer typeface': 'ពុម្ពអក្សរខ្មែរ',
+  Typography: 'អក្សរ',
+  Spacing: 'ចន្ទៃអក្សរ',
+  'Seal or logo': 'ត្រា / និមិត្តសញ្ញា',
+
+  // Hints and controls
+  'Choose a traditional message, then make it your own.': 'ជ្រើសរើសសារប្រពៃណី បន្ទាប់មកកែសម្រួលតាមអ្នក។',
+  'Edit each line below. Press Enter to add a line break.': 'កែសម្រួលជួរនីមួយៗខាងក្រោម។ ចុច Enter ដើម្បីបន្ថែមបន្ទាត់ថ្មី។',
+  'Choose a signature palette and motif. Picking one sets theme, pattern and border together; every style works with all four layouts.':
+    'ជ្រើសរើសពណ៌ និងលំនាំសម្គាល់។ ការជ្រើសរើសមួយនឹងកំណត់ពណ៌ លំនាំ និងស៊ុមជាមួយគ្នា។ រចនាបថទាំងអស់ប្រើបានជាមួយប្លង់ទាំងបួន។',
+  'Move blocks within the stacks this layout supports. Auto-fit keeps everything inside the frame.':
+    'ផ្លាស់ទីប្លុកអត្ថបទក្នុងជង់ដែលប្លង់នេះគាំទ្រ។ ការសមទំហំស្វ័យប្រវត្តិរក្សាអ្វីៗក្នុងស៊ុម។',
+  'All message text shares one base size; the active layout and theme apply their own role multipliers on top. 100% means the default for that role.':
+    'អត្ថបទសារទាំងអស់ប្រើទំហំមូលដ្ឋានតែមួយ។ ប្លង់ និងពណ៌សកម្មអនុវត្តមេគុណតួនាទីរៀងៗខ្លួនបន្ថែម។ 100% មានន័យថាលំនាំដើមសម្រាប់តួនាទីនោះ។',
+  'Resize the portrait and its frame. Text below adjusts to the available space.':
+    'ប្តូរទំហំរូបថត និងស៊ុម។ អត្ថបទខាងក្រោមនឹងសមតាមទំហំដែលនៅសល់។',
+  'Drag the portrait directly on the poster to reposition it. Zoom in for more room to move.':
+    'អូសរូបថតដោយផ្ទាល់លើផ្ទាំងរូបភាពដើម្បីផ្លាស់ទីតំណែង។ ពង្រីកដើម្បីមានទំហំរំកិលច្រើនជាង។',
+  'Auto-fits the layout': 'សមទំហំស្វ័យប្រវត្តិតាមប្លង់',
+  'Optional · leave blank to hide': 'ស្រេចចិត្ត · ទុកទទេដើម្បីលាក់',
+  'Pattern strength': 'កម្រិតលំនាំ',
+  Subtle: 'ស្រាល',
+  Full: 'ពេញ',
+  'No added shadow': 'គ្មានស្រមោលបន្ថែម',
+  Deep: 'ជ្រៅ',
+  'Text shadow': 'ស្រមោលអក្សរ',
+  'A tight shadow for lettering; uses the strength above.': 'ស្រមោលជិតសម្រាប់អក្សរ ប្រើកម្រិតខាងលើ។',
+  'Type preview': 'មើលពុម្ពអក្សរជាមុន',
+  'Display face': 'ពុម្ពបង្ហាញ',
+  'Reading face': 'ពុម្ពអត្ថបទ',
+  'Overall size': 'ទំហំសរុប',
+  'Text elements': 'ធាតុអក្សរ',
+  'Block gap': 'ចន្លោះប្លុក',
+  'Recipient gap': 'ចន្លោះជួរអ្នកទទួល',
+  'Line height': 'កម្ពស់បន្ទាត់',
+  'Move {label} up': 'ផ្លាស់ {label} ឡើងលើ',
+  'Move {label} down': 'ផ្លាស់ {label} ចុះក្រោម',
+  'Decrease {label} size': 'បង្រួមទំហំ {label}',
+  'Increase {label} size': 'ពង្រីកទំហំ {label}',
+  '{label} relative size': 'ទំហំដែលទាក់ទង {label}',
+
+  // Fields and roles
+  'Opening line': 'បន្ទាត់បើក',
+  'Occasion / headline': 'ឱកាស / ចំណងជើង',
+  'Addressed to': 'ជូនចំពោះ',
+  'Honoree name': 'ឈ្មោះបុគ្គលគោរព',
+  'Title or position': 'តំណែង',
+  'Wishing message': 'សារជូនពរ',
+  'Sign-off / footer': 'ហត្ថលេខា',
+  Opening: 'បន្ទាត់បើក',
+  'Title / position': 'តំណែង',
+  'Sign-off': 'ហត្ថលេខា',
+  '{count} characters': '{count} តួអក្សរ',
+  Heading: 'ចំណងជើង',
+  'Honoree block': 'ប្លុកបុគ្គលគោរព',
+  'Below the portrait': 'ក្រោមរូបថត',
+
+  // Portrait and logo
+  'Preparing portrait…': 'កំពុងរៀបចំរូបថត…',
+  'Upload your portrait': 'បញ្ចូលរូបថតរបស់អ្នក',
+  'Replace portrait': 'បញ្ចូលរូបថតថ្មី',
+  'Drag & drop or click · JPG, PNG, WebP up to 12 MB': 'អូសទម្លាក់ ឬចុច · JPG, PNG, WebP រហូតដល់ 12 MB',
+  'Showing the illustrated sample portrait': 'កំពុងបង្ហាញរូបថតគំរូជាគំនូរ',
+  'Custom portrait in use': 'កំពុងប្រើរូបថតផ្ទាល់ខ្លួន',
+  'Use sample illustration': 'ប្រើរូបគំរូវិញ',
+  'Portrait size': 'ទំហំរូបថត',
+  'Reset portrait size': 'កំណត់ទំហំរូបថតឡើងវិញ',
+  'Photo zoom & position': 'ពង្រីក និងទីតាំងរូបថត',
+  'Reset zoom and position': 'កំណត់ពង្រីក និងទីតាំងឡើងវិញ',
+  'Close-up': 'ជិត',
+  'Default committee seal': 'ត្រាគណៈកម្មាធិការលំនាំដើម',
+  'Custom logo': 'ឡូហ្គោផ្ទាល់ខ្លួន',
+  'A custom logo replaces the default seal.': 'ឡូហ្គោផ្ទាល់ខ្លួនជំនួសត្រាលំនាំដើម។',
+  'A lotus seal with Khmer lettering, drawn for this studio.': 'ត្រាផ្កាឈូកជាមួយអក្សរខ្មែរ គូរសម្រាប់ស្ទូឌីយោនេះ។',
+  'Upload logo': 'បញ្ចូលឡូហ្គោ',
+  'Replace logo': 'បញ្ចូលឡូហ្គោថ្មី',
+  'Preparing…': 'កំពុងរៀបចំ…',
+  'Remove logo': 'លុបឡូហ្គោ',
+  'Show seal or logo': 'បង្ហាញត្រា ឬឡូហ្គោ',
+  'Turn off for a clean sign-off.': 'បិទដើម្បីហត្ថលេខាស្អាត។',
+  'Your portrait, logo and text stay in this browser. Nothing is uploaded to a server, and your work is saved automatically on this device.':
+    'រូបថត ឡូហ្គោ និងអត្ថបទរបស់អ្នកនៅក្នុងកម្មវិធីរុករកនេះ។ គ្មានអ្វីត្រូវបានបញ្ជូនទៅម៉ាស៊ីនមេទេ ហើយការងាររបស់អ្នកត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិនៅលើឧបករណ៍នេះ។',
+  'Changes save automatically. Press': 'ការផ្លាស់ប្តូរត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិ។ ចុច',
+  'to undo.': 'ដើម្បីត្រឡប់ក្រោយ។',
+
+  // Library
+  'Khmer wishing studio': 'ស្ទូឌីយោសារជូនពរខ្មែរ',
+  'Your posters': 'ផ្ទាំងរូបភាពរបស់អ្នក',
+  'Personal words, thoughtfully set. Open a design to refine its message, portrait and ceremonial details.':
+    'ពាក្យផ្ទាល់ខ្លួន រៀបចំយ៉ាងយកចិត្តទុកដាក់។ បើកការរចនាដើម្បីកែសារ រូបថត និងព័ត៌មានពិធី។',
+  'New poster': 'ផ្ទាំងរូបភាពថ្មី',
+  'Each design keeps its own words, portrait, typefaces and style.':
+    'ការរចនានីមួយៗរក្សាអត្ថបទ រូបថត ពុម្ពអក្សរ និងរចនាប័ទ្មរៀងៗខ្លួន។',
+  'Saved designs': 'ការរចនាដែលបានរក្សាទុក',
+  '{count} poster': '{count} ផ្ទាំងរូបភាព',
+  '{count} posters': '{count} ផ្ទាំងរូបភាព',
+  Current: 'បច្ចុប្បន្ន',
+  'Edit poster': 'កែសម្រួលផ្ទាំងរូបភាព',
+  'Edit {name}': 'កែសម្រួល {name}',
+  'Rename poster': 'ប្តូរឈ្មោះផ្ទាំងរូបភាព',
+  'Rename {name}': 'ប្តូរឈ្មោះ {name}',
+  'Duplicate poster': 'ចម្លងផ្ទាំងរូបភាព',
+  'Duplicate {name}': 'ចម្លង {name}',
+  'Delete poster': 'លុបផ្ទាំងរូបភាព',
+  'Delete {name}': 'លុប {name}',
+  'Keep at least one poster': 'រក្សាទុកយ៉ាងតិចមួយផ្ទាំងរូបភាព',
+  'Create another poster': 'បង្កើតផ្ទាំងរូបភាពមួយទៀត',
+  'Start with the New Year sample': 'ចាប់ផ្តើមជាមួយគំរូឆ្នាំថ្មី',
+  'Saved in this browser · {count} of {max} posters': 'រក្សាទុកក្នុងកម្មវិធីរុករកនេះ · {count} ក្នុងចំណោម {max} ផ្ទាំងរូបភាព',
+  'Saved on this device · {count} of {max} posters': 'រក្សាទុកលើឧបករណ៍នេះ · {count} ក្នុងចំណោម {max} ផ្ទាំងរូបភាព',
+  'Poster name': 'ឈ្មោះផ្ទាំងរូបភាព',
+  'Project backup': 'បម្រុងទុកគម្រោង',
+  'Export project': 'នាំចេញគម្រោង',
+  'Import project': 'នាំចូលគម្រោង',
+  'Backup all posters as a JSON file, or restore a backup from another device.':
+    'បម្រុងទុកផ្ទាំងរូបភាពទាំងអស់ជាឯកសារ JSON ឬស្តារការបម្រុងទុកពីឧបករណ៍ផ្សេង។',
+
+  // Presets: layouts, patterns, borders, taglines
+  'Arched portrait': 'រូបថតក្លោងទ្វារ',
+  'Oval court': 'សាលរាងមូល',
+  Editorial: 'បែបសារព័ត៌មាន',
+  'Circular blessing': 'ជូនពររាងមូល',
+  'Diamond lattice': 'ក្រឡាចត្រង្គពេជ្រ',
+  'Silk weave': 'សូត្រត្បាញ',
+  Sunburst: 'ពន្លឺព្រះអាទិត្យ',
+  'Silk + sunburst': 'សូត្រ + ពន្លឺព្រះអាទិត្យ',
+  'Lattice + rays': 'ក្រឡាចត្រង្គ + ពន្លឺ',
+  'Paper grain': 'វាយនភាពក្រដាស',
+  'Saffron bloom': 'ផ្កាលឿងលឿង',
+  'Peacock stars': 'ផ្កាយក្ងោក',
+  'Rose arches': 'ក្លោងផ្កាកុលាប',
+  'Clean background with no pattern layer.': 'ផ្ទៃស្អាតគ្មានលំនាំ។',
+  'Khmer diamond trellis with small lotus buds.': 'ក្រឡាចត្រង្គពេជ្រខ្មែរជាមួយផ្កាឈូកតូចៗ។',
+  'Fine diagonal woven silk texture.': 'វាយនភាពសូត្រត្បាញទ្រនាប់។',
+  'Radiating ceremonial rays behind the portrait.': 'ពន្លឺរាងស្រួចពិធីនៅខាងក្រោយរូបថត។',
+  'Woven silk with radiating rays.': 'សូត្រត្បាញជាមួយពន្លឺរាងស្រួច។',
+  'Diamond trellis with radiating rays.': 'ក្រឡាចត្រង្គពេជ្រជាមួយពន្លឺរាងស្រួច។',
+  'Subtle dotted paper texture.': 'វាយនភាពក្រដាសចុចតូចស្រាល។',
+  'Marigold-like petal lattice.': 'ក្រឡាចត្រង្គផ្កាឈូករដូវលឿង។',
+  'Star-and-diamond celestial motif.': 'លំនាំផ្កាយ និងពេជ្របែបស្ថានសួគ៌។',
+  'Delicate arched filigree.': 'ក្បូរក្លោងឆ្មារស្រស់ស្អាត។',
+  'Frame + kbach': 'ស៊ុម + ក្បាច់',
+  'Frame only': 'ស៊ុមតែប៉ុណ្ណោះ',
+  'Kbach corners': 'ក្បាច់ជ្រុង',
+  None: 'គ្មាន',
+  'Layout frame with mirrored kbach corner rosettes.': 'ស៊ុមប្លង់ជាមួយក្បាច់ផ្កាជ្រុងឆ្លុះ។',
+  'Layout frame with no corner kbach.': 'ស៊ុមប្លង់គ្មានក្បាច់ជ្រុង។',
+  'Corner kbach only, with no frame.': 'ក្បាច់ជ្រុងតែប៉ុណ្ណោះ គ្មានស៊ុម។',
+  'No frame or corner kbach — clean edge.': 'គ្មានស៊ុម ឬក្បាច់ជ្រុង — គែមស្អាត។',
+  'Ceremonial · Radiant': 'ពិធី · ភ្លឺថ្លា',
+  'Stately · Timeless': 'ថ្លៃថ្នូរ · អមតៈ',
+  'Classic · Gracious': 'បុរាណ · សប្បុរស',
+  'Festive · Auspicious': 'បុណ្យ · សិរីសួស្តី',
+  'Regal · Nocturnal': 'រាជ · ពេលយប់',
+  'Noble · Graceful': 'ខ្ពង់ខ្ពស់ · ទន់ភ្លន់',
+  'Editorial · Serene': 'បែបសារព័ត៌មាន · ស្ងប់ស្ងាត់',
+  'Radiant · Joyous': 'ភ្លឺថ្លា · រីករាយ',
+  'Elegant · Celestial': 'ឆើតឆាយ · បែបស្ថានសួគ៌',
+  'Romantic · Refined': 'ស្នេហា · ឆ្មារតូចឆើតឆាយ',
+  'New Year': 'ចូលឆ្នាំថ្មី',
+  Appointment: 'តែងតាំង',
+  Wedding: 'មង្គលការ',
+
+  // Toasts and dialogs
+  'Browser storage is full. Delete an unused poster or use smaller images so autosave can continue.':
+    'ទំហំផ្ទុកក្នុងកម្មវិធីរុករកពេញ។ លុបផ្ទាំងរូបភាពដែលមិនប្រើ ឬប្រើរូបភាពតូចជាង ដើម្បីបន្តរក្សាទុកស្វ័យប្រវត្តិ។',
+  'Loaded the “{label}” sample text. Press Undo to restore your previous wording.':
+    'បានបញ្ចូលអត្ថបទគំរូ “{label}”។ ចុច ត្រឡប់ក្រោយ ដើម្បីស្តារអត្ថបទដើមវិញ។',
+  '“{name}” was reset to the original sample. Undo is available if you change your mind.':
+    '“{name}” ត្រូវបានកំណត់ទៅគំរូដើមវិញ។ អ្នកអាចចុច ត្រឡប់ក្រោយ ប្រសិនបើប្តូរគំនិត។',
+  'You can keep up to {max} posters in one workspace. Delete an unused poster first.':
+    'អ្នកអាចរក្សាបានរហូតដល់ {max} ផ្ទាំងរូបភាពក្នុងមួយកន្លែង។ សូមលុបផ្ទាំងរូបភាពដែលមិនប្រើជាមុនសិន។',
+  'Created “{name}” — it has its own text, style, portrait and fonts.':
+    'បានបង្កើត “{name}” — មានអត្ថបទ រចនាប័ទ្ម រូបថត និងពុម្ពអក្សររៀងៗខ្លួន។',
+  'Duplicated as “{name}”. It is now your current poster.':
+    'បានចម្លងជា “{name}”។ ឥឡូវនេះវាជាផ្ទាំងរូបភាពបច្ចុប្បន្នរបស់អ្នក។',
+  'Delete “{name}”? Its text, styling, portrait and logo will be removed from this workspace.':
+    'លុប “{name}” មែនទេ? អត្ថបទ រចនាប័ទ្ម រូបថត និងឡូហ្គោនឹងត្រូវបានលុបចេញពីកន្លែងនេះ។',
+  'Deleted “{name}”.': 'បានលុប “{name}”។',
+  'Zoom the portrait in first, then drag it to fine-tune the crop.':
+    'ពង្រីករូបថតជាមុនសិន បន្ទាប់មកអូសដើម្បីកែសម្រួលការកាត់។',
+  'Portrait added. Zoom in and drag on the poster to fine-tune the crop.':
+    'បានបន្ថែមរូបថត។ ពង្រីក និងអូសលើផ្ទាំងរូបភាពដើម្បីកែការកាត់។',
+  'Logo added at the foot of the poster.': 'បានបន្ថែមឡូហ្គោនៅផ្នែកខាងក្រោមផ្ទាំងរូបភាព។',
+  'Restored the sample portrait illustration.': 'បានស្តាររូបគំរូវិញ។',
+  'Restored the default committee seal.': 'បានស្តារត្រាគណៈកម្មាធិការលំនាំដើមវិញ។',
+  'Poster exported at {w} × {h} px. Check your downloads.':
+    'បាននាំចេញផ្ទាំងរូបភាពទំហំ {w} × {h} px។ ពិនិត្យការទាញយករបស់អ្នក។',
+  'PDF exported ({size}, {bleed}). Check your downloads.':
+    'បាននាំចេញ PDF ({size}, {bleed})។ ពិនិត្យការទាញយករបស់អ្នក។',
+  'Export failed. Please try a lower resolution or a smaller photo.':
+    'ការនាំចេញបរាជ័យ។ សូមសាកល្បងគុណភាពទាបជាង ឬរូបថតតូចជាង។',
+  'Project exported as {filename}.': 'បាននាំចេញគម្រោងជា {filename}។',
+  'Imported {count} poster(s) from the backup.': 'បាននាំចូល {count} ផ្ទាំងរូបភាពពីការបម្រុងទុក។',
+  'Imported {count} poster(s). {skipped} skipped because the library is full.':
+    'បាននាំចូល {count} ផ្ទាំងរូបភាព។ រំលង {skipped} ព្រោះបណ្ណាល័យពេញ។',
+  'That file is not a Choun Por project backup.': 'ឯកសារនេះមិនមែនជាការបម្រុងទុកគម្រោង Choun Por ទេ។',
+  'Could not read that backup file.': 'មិនអាចអានឯកសារបម្រុងទុកនេះបានទេ។',
+  'App installed. You can open Choun Por from your home screen.':
+    'បានដំឡើងកម្មវិធី។ អ្នកអាចបើក Choun Por ពីអេក្រង់ដើម។',
+};
+
+type Vars = Record<string, string | number>;
+
+function interpolate(text: string, vars?: Vars) {
+  if (!vars) return text;
+  return text.replace(/\{(\w+)\}/g, (match, key: string) =>
+    Object.hasOwn(vars, key) ? String(vars[key]) : match,
+  );
+}
+
+interface I18nValue {
+  lang: Lang;
+  isKm: boolean;
+  setLang: (lang: Lang) => void;
+  toggleLang: () => void;
+  t: (key: string, vars?: Vars) => string;
+}
+
+const I18nContext = createContext<I18nValue | null>(null);
+
+function readInitialLang(): Lang {
+  try {
+    const stored = window.localStorage.getItem(LANG_KEY);
+    if (stored === 'km' || stored === 'en') return stored;
+  } catch {
+    // ignore blocked storage
+  }
+  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('km') ? 'km' : 'en';
+}
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(readInitialLang);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title =
+      lang === 'km' ? 'Choun Por — ស្ទូឌីយោសារជូនពរខ្មែរ' : 'Choun Por — Khmer Wishing Studio';
+    try {
+      window.localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      // ignore blocked storage
+    }
+  }, [lang]);
+
+  const setLang = useCallback((next: Lang) => setLangState(next), []);
+  const toggleLang = useCallback(() => setLangState((current) => (current === 'km' ? 'en' : 'km')), []);
+
+  const value = useMemo<I18nValue>(() => {
+    const t = (key: string, vars?: Vars) => interpolate(lang === 'km' ? KM[key] ?? key : key, vars);
+    return { lang, isKm: lang === 'km', setLang, toggleLang, t };
+  }, [lang, setLang, toggleLang]);
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n(): I18nValue {
+  const context = useContext(I18nContext);
+  if (!context) throw new Error('useI18n must be used inside I18nProvider');
+  return context;
+}

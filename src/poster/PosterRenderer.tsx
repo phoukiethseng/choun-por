@@ -1,9 +1,31 @@
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
-import { DEFAULT_TEXT_SIZES, type PosterState, type TextRole as TextRoleId } from '../data/presets';
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import {
-  AzureLattice, DefaultSeal, EmeraldWeave, EmeraldWreath, KbachCorner,
-  KbachCrest, KbachDivider, KbachHalo, LotusPedestal, PeacockStars,
-  RoseArches, RubySunburst, SaffronBloom,
+  BORDERS,
+  DEFAULT_TEXT_SIZES,
+  DEFAULT_TYPE_SCALE,
+  LAYOUTS,
+  TEMPLATES,
+  TEXT_ROLE_FIELDS,
+  TYPE_BASE_EM,
+  orderBlocks,
+  type PosterState,
+  type TextOrderId as TextRoleId,
+} from '../data/presets';
+import {
+  AzureLattice,
+  DefaultSeal,
+  EmeraldWeave,
+  EmeraldWreath,
+  KbachCorner,
+  KbachCrest,
+  KbachDivider,
+  KbachHalo,
+  LotusPedestal,
+  PaperGrain,
+  PeacockStars,
+  RoseArches,
+  RubySunburst,
+  SaffronBloom,
 } from './Ornaments';
 import { useFitText } from './useFitText';
 
@@ -25,6 +47,19 @@ export const FRAME_ACCENTS: Record<PosterState['template'], string> = {
   rose: '#f6d9b0',
 };
 
+const PATTERN_COLORS: Record<PosterState['template'], { a: string; b: string }> = {
+  azure: { a: '#A9E9FF', b: '#B8EDFF' },
+  emerald: { a: '#7FD9C0', b: '#E8C77E' },
+  'emerald-blessing': { a: '#9FE0CE', b: '#DFCE8C' },
+  ruby: { a: '#FFD88A', b: '#FFE8B0' },
+  midnight: { a: '#F0C46A', b: '#FFE8B0' },
+  plum: { a: '#E3C4F2', b: '#EBC574' },
+  ivory: { a: '#7A562C', b: '#7A562C' },
+  saffron: { a: '#FFE3A0', b: '#FFF1BE' },
+  peacock: { a: '#9BE0D4', b: '#D6F2E8' },
+  rose: { a: '#F4C6C1', b: '#FFE1D6' },
+};
+
 interface TemplateProps {
   poster: PosterState;
   interactive?: boolean;
@@ -35,24 +70,105 @@ interface TemplateProps {
 function layoutStyle(poster: PosterState): CSSProperties {
   const strength = poster.shadowStrength ?? 0.35;
   const ink = poster.template === 'ivory' ? '51, 35, 18' : '0, 0, 0';
+  const roles = Object.keys(DEFAULT_TEXT_SIZES) as TextRoleId[];
+  const layoutScale = LAYOUTS[poster.layout]?.typeScale ?? DEFAULT_TYPE_SCALE;
+  const themeScale = TEMPLATES[poster.template]?.typeScale ?? {};
   return {
     '--portrait-size': poster.portraitSize ?? 1,
     '--block-gap': `${poster.blockGap ?? 14}px`,
     '--recipient-gap': `${poster.recipientGap ?? 6}px`,
     '--copy-line-height': poster.lineHeight ?? 1.85,
+    '--type-base': TYPE_BASE_EM,
     ...Object.fromEntries(
-      (Object.keys(DEFAULT_TEXT_SIZES) as TextRoleId[]).map((role) => [
-        `--text-size-${role}`, poster.textSizes?.[role] ?? DEFAULT_TEXT_SIZES[role],
+      roles.map((role) => [
+        `--type-mult-${role}`,
+        (layoutScale[role] ?? 1) * (themeScale[role] ?? 1),
+      ]),
+    ),
+    ...Object.fromEntries(
+      roles.map((role) => [
+        `--text-size-${role}`,
+        poster.textSizes?.[role] ?? DEFAULT_TEXT_SIZES[role],
       ]),
     ),
     '--fx-depth': strength > 0
       ? `drop-shadow(0 ${4 + 14 * strength}px ${3 + 13 * strength}px rgba(${ink}, ${0.55 * strength}))`
       : 'none',
+    // Em-based so the shadow scales with each role's type size (small body copy
+    // gets a tight shadow, large display names get a proportionally deeper one).
     '--fx-text': poster.textShadow && strength > 0
-      ? `0 ${1 + 2 * strength}px ${0.5 + strength}px rgba(${ink}, ${0.7 * strength})`
+      ? [
+          `0 ${(0.04 + 0.06 * strength).toFixed(3)}em ${(0.02 + 0.04 * strength).toFixed(3)}em rgba(${ink}, ${(0.55 + 0.3 * strength).toFixed(2)})`,
+          `0 ${(0.08 + 0.12 * strength).toFixed(3)}em ${(0.06 + 0.12 * strength).toFixed(3)}em rgba(${ink}, ${(0.25 + 0.35 * strength).toFixed(2)})`,
+        ].join(', ')
       : 'none',
   } as CSSProperties;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Background pattern layer — independent of layout and theme palette */
+/* ------------------------------------------------------------------ */
+
+function PatternLayer({ poster }: { poster: PosterState }) {
+  if (poster.pattern === 'none') return null;
+  const palette = PATTERN_COLORS[poster.template];
+  const themeMeta = TEMPLATES[poster.template];
+  const opacity = Math.max(0, Math.min(1, poster.patternStrength * (themeMeta.patternOpacity ?? 1)));
+  if (opacity <= 0) return null;
+
+  const parts: ReactNode[] = [];
+  const add = (key: string, node: ReactNode, base: number) => {
+    parts.push(
+      <div key={key} className="poster-pattern-part" style={{ opacity: base }}>
+        {node}
+      </div>,
+    );
+  };
+
+  switch (poster.pattern) {
+    case 'lattice':
+      add('lattice', <AzureLattice colorA={palette.a} colorB={palette.b} />, 0.9);
+      break;
+    case 'weave':
+      add('weave', <EmeraldWeave colorA={palette.a} colorB={palette.b} />, 0.85);
+      break;
+    case 'sunburst':
+      add('sunburst', <RubySunburst colorA={palette.a} colorB={palette.b} ringColor={palette.b} />, 1);
+      break;
+    case 'weave-sunburst':
+      add('weave', <EmeraldWeave colorA={palette.a} colorB={palette.b} />, 0.85);
+      add('sunburst', <RubySunburst colorA={palette.a} colorB={palette.b} ringColor={palette.b} />, 0.7);
+      break;
+    case 'lattice-sunburst':
+      add('lattice', <AzureLattice colorA={palette.a} colorB={palette.b} />, 0.9);
+      add('sunburst', <RubySunburst colorA={palette.a} colorB={palette.b} ringColor={palette.b} />, 0.62);
+      break;
+    case 'paper':
+      add('paper', <PaperGrain color={palette.a} />, 0.5);
+      break;
+    case 'saffron-bloom':
+      add('bloom', <SaffronBloom colorA={palette.a} colorB={palette.b} />, 0.34);
+      break;
+    case 'peacock-stars':
+      add('stars', <PeacockStars colorA={palette.a} colorB={palette.b} />, 0.34);
+      break;
+    case 'rose-arches':
+      add('arches', <RoseArches colorA={palette.a} colorB={palette.b} />, 0.34);
+      break;
+    default:
+      break;
+  }
+
+  return (
+    <div className="poster-pattern-layer" style={{ opacity }} aria-hidden="true">
+      {parts}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Frame + kbach border layer                                         */
+/* ------------------------------------------------------------------ */
 
 function PosterFrame({ poster }: { poster: PosterState }) {
   const { layout, template } = poster;
@@ -104,26 +220,22 @@ function Background({ poster }: { poster: PosterState }) {
   const { layout, template } = poster;
   const family = layout === 'arch' ? 'az' : layout === 'editorial' ? 'iv' : layout === 'circle' ? 'bl' : 'court';
   const tone = template === 'ivory' ? 'bronze' : 'gold';
-  const signatureMotif = ['saffron', 'peacock', 'rose'].includes(template);
+  const border = BORDERS[poster.border];
   return (
     <>
       <div className="composition-background" />
-      {layout === 'arch' || layout === 'circle'
-        ? signatureMotif ? null : <AzureLattice className={layout === 'arch' ? 'az-lattice' : 'bl-pattern'} />
-        : layout === 'editorial'
-          ? <KbachHalo tone={tone} className="iv-halo" />
-          : <EmeraldWeave className="court-weave" />}
-      {['ruby', 'plum', 'midnight'].includes(template) && layout !== 'editorial'
-        ? <RubySunburst className="court-sunburst" /> : null}
-      {template === 'saffron' ? <SaffronBloom className="theme-pattern theme-pattern--saffron" /> : null}
-      {template === 'peacock' ? <PeacockStars className="theme-pattern theme-pattern--peacock" /> : null}
-      {template === 'rose' ? <RoseArches className="theme-pattern theme-pattern--rose" /> : null}
+      <PatternLayer poster={poster} />
+      {layout === 'editorial' ? <KbachHalo tone={tone} className="iv-halo" /> : null}
       <div className={`${family}-glow`} />
-      <PosterFrame poster={poster} />
-      <KbachCorner className={`${family}-corner ${family}-corner--tl`} tone={tone} />
-      <KbachCorner className={`${family}-corner ${family}-corner--tr`} tone={tone} flipX />
-      <KbachCorner className={`${family}-corner ${family}-corner--bl`} tone={tone} flipY />
-      <KbachCorner className={`${family}-corner ${family}-corner--br`} tone={tone} flipX flipY />
+      {border.features.frame ? <PosterFrame poster={poster} /> : null}
+      {border.features.corners ? (
+        <>
+          <KbachCorner className={`${family}-corner ${family}-corner--tl`} tone={tone} />
+          <KbachCorner className={`${family}-corner ${family}-corner--tr`} tone={tone} flipX />
+          <KbachCorner className={`${family}-corner ${family}-corner--bl`} tone={tone} flipY />
+          <KbachCorner className={`${family}-corner ${family}-corner--br`} tone={tone} flipX flipY />
+        </>
+      ) : null}
     </>
   );
 }
@@ -166,9 +278,7 @@ function Portrait({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
   );
 }
 
-type TextRole = 'opening' | 'headline' | 'address' | 'name' | 'role' | 'message' | 'footer';
-
-function Text({ role, children }: { role: TextRole; children: string }) {
+function Text({ role, children }: { role: TextRoleId; children: string }) {
   if (!children.trim()) return null;
   return <div className={`composition-text composition-text--${role}`} data-text-role={role}>{children}</div>;
 }
@@ -198,31 +308,44 @@ export function PosterRenderer(props: TemplateProps) {
   const typography = useFitText([
     poster.kicker, poster.headline, poster.salutation, poster.name, poster.role,
     poster.message, poster.footer, poster.textScale, poster.displayFont,
-    poster.bodyFont, poster.portraitSize, poster.showLogo, layout,
-    poster.textSizes, poster.blockGap, poster.recipientGap, poster.lineHeight,
+    poster.bodyFont, poster.portraitSize, poster.showLogo, layout, template,
+    poster.textSizes, poster.textOrder, poster.blockGap, poster.recipientGap, poster.lineHeight,
   ], 0.45);
   const family = layout === 'arch' ? (template === 'midnight' ? 'midnight' : 'azure')
     : layout === 'editorial' ? 'ivory'
       : layout === 'circle' ? 'emerald-blessing'
         : (template === 'ruby' || template === 'plum' ? template : 'emerald');
+
+  const text = (role: TextRoleId) => (
+    <Text key={role} role={role}>{poster[TEXT_ROLE_FIELDS[role]]}</Text>
+  );
+
+  const headerOrder: TextRoleId[] = ['opening', 'headline'];
+  const honoreeOrder: TextRoleId[] = layout === 'oval' ? ['address', 'name'] : ['address', 'name', 'role'];
+  const bodyOrder: TextRoleId[] = layout === 'oval' ? ['role', 'message'] : ['message'];
+
   const honoree = (
     <div className="composition-group">
-      <Text role="address">{poster.salutation ?? ''}</Text>
-      <Text role="name">{poster.name}</Text>
-      {layout !== 'oval' ? <Text role="role">{poster.role}</Text> : null}
+      {orderBlocks(poster.textOrder, honoreeOrder).map(text)}
     </div>
   );
-  const headline = <Text role="headline">{poster.headline}</Text>;
+  const body = (
+    <div className="composition-group">
+      {orderBlocks(poster.textOrder, bodyOrder).map(text)}
+    </div>
+  );
   const portrait = <Portrait {...props} />;
 
   return (
     <div
-      className={`poster poster--${family} poster--flow ornament--${poster.ornament}`}
+      className={`poster poster--${family} poster--flow`}
       style={layoutStyle(poster)}
       lang="km"
       data-template={template}
       data-theme={template}
       data-layout={layout}
+      data-pattern={poster.pattern}
+      data-border={poster.border}
       data-display={poster.displayFont}
       data-body={poster.bodyFont}
       data-type-fit={typography.fit}
@@ -234,17 +357,18 @@ export function PosterRenderer(props: TemplateProps) {
         style={{ fontSize: `${typography.fit * poster.textScale}px` }}
       >
         <div className="post-fit__inner composition-stack" ref={typography.innerRef}>
-          <Text role="opening">{poster.kicker}</Text>
+          {layout === 'arch' || layout === 'oval'
+            ? orderBlocks(poster.textOrder, headerOrder).map(text)
+            : text('opening')}
           {layout === 'editorial' ? <KbachCrest tone={template === 'ivory' ? 'bronze' : 'gold'} className="composition-crest" /> : null}
-          {layout !== 'circle' ? headline : null}
+          {layout === 'editorial' ? text('headline') : null}
           {layout === 'arch' ? portrait : null}
           {honoree}
           {layout !== 'arch' ? portrait : null}
-          {layout === 'circle' && poster.headline.trim() ? <div className="composition-occasion">{headline}</div> : null}
-          <div className="composition-group">
-            {layout === 'oval' ? <Text role="role">{poster.role}</Text> : null}
-            <Text role="message">{poster.message}</Text>
-          </div>
+          {layout === 'circle' && poster.headline.trim() ? (
+            <div className="composition-occasion">{text('headline')}</div>
+          ) : null}
+          {body}
           {layout !== 'arch' && layout !== 'circle' ? <KbachDivider className="composition-divider" /> : null}
           <Signature {...props} />
         </div>

@@ -1,4 +1,5 @@
 import { toCanvas } from 'html-to-image';
+import { BORDERS, type BorderId } from '../data/presets';
 import { FRAME_ACCENTS, POSTER_HEIGHT, POSTER_WIDTH } from '../poster/PosterRenderer';
 
 type FrameTheme = keyof typeof FRAME_ACCENTS;
@@ -24,7 +25,7 @@ const FONT_REQUESTS: Array<[string, string]> = [
   ['700 20px "Kantumruy Pro"', 'គណៈកម្មាធិការរៀបចំពិធី រាជធានីភ្នំពេញ'],
 ];
 
-async function ensureFontsAndImages(node: HTMLElement) {
+export async function ensureFontsAndImages(node: HTMLElement) {
   await Promise.allSettled(FONT_REQUESTS.map(([font, sample]) => document.fonts.load(font, sample)));
   await document.fonts.ready;
 
@@ -47,7 +48,7 @@ async function ensureFontsAndImages(node: HTMLElement) {
   );
 }
 
-async function settleComposition(node: HTMLElement) {
+export async function settleComposition(node: HTMLElement) {
   // Fit is React state, so wait for the measured composition's font size to
   // stop changing before cloning it. Do not snapshot an intermediate fit.
   let last = '';
@@ -68,8 +69,10 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
   if (!poster) return;
   const theme = poster.dataset.theme as FrameTheme;
   const layout = poster.dataset.layout as FrameLayout;
+  const border = (poster.dataset.border ?? 'kbach') as BorderId;
   const accent = FRAME_ACCENTS[theme];
   if (!accent) return;
+  if (!BORDERS[border]?.features.frame) return;
 
   const context = canvas.getContext('2d');
   if (!context) return;
@@ -100,19 +103,7 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
   context.restore();
 }
 
-async function renderCanvas(
-  node: HTMLElement,
-  options: Parameters<typeof toCanvas>[1],
-  scale: number,
-): Promise<string> {
-  const canvas = await toCanvas(node, options);
-  // Draw the frame on the final canvas rather than depending on SVG/CSS border
-  // support inside html-to-image's serialized foreignObject.
-  drawExportFrame(canvas, node, scale);
-  return canvas.toDataURL('image/png');
-}
-
-export async function renderPosterToPng(node: HTMLElement, scale: 1 | 2 | 3): Promise<string> {
+export async function renderPosterToCanvas(node: HTMLElement, scale: 1 | 2 | 3): Promise<HTMLCanvasElement> {
   await ensureFontsAndImages(node);
   await settleComposition(node);
   const options = {
@@ -131,16 +122,37 @@ export async function renderPosterToPng(node: HTMLElement, scale: 1 | 2 | 3): Pr
   };
 
   try {
-    return await renderCanvas(node, options, scale);
+    const canvas = await toCanvas(node, options);
+    drawExportFrame(canvas, node, scale);
+    return canvas;
   } catch (firstError) {
     // A short pause lets freshly embedded fonts settle, then retry once.
     await new Promise((resolve) => window.setTimeout(resolve, 350));
     try {
-      return await renderCanvas(node, options, scale);
+      const canvas = await toCanvas(node, options);
+      drawExportFrame(canvas, node, scale);
+      return canvas;
     } catch {
       throw firstError;
     }
   }
+}
+
+export async function renderPosterToPng(node: HTMLElement, scale: 1 | 2 | 3): Promise<string> {
+  const canvas = await renderPosterToCanvas(node, scale);
+  return canvas.toDataURL('image/png');
+}
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
 }
 
 export function downloadDataUrl(dataUrl: string, filename: string) {
@@ -151,14 +163,5 @@ export function downloadDataUrl(dataUrl: string, filename: string) {
   for (let index = 0; index < binary.length; index += 1) {
     bytes[index] = binary.charCodeAt(index);
   }
-  const blob = new Blob([bytes], { type: mime });
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = filename;
-  link.rel = 'noopener';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+  downloadBlob(new Blob([bytes], { type: mime }), filename);
 }
