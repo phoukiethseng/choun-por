@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { BODY_FONTS, DEFAULT_STATE, DISPLAY_FONTS, type PosterState } from '../data/presets';
+import {
+  BODY_FONTS, DEFAULT_STATE, DEFAULT_TEXT_SIZES, DISPLAY_FONTS, LAYOUTS,
+  TEMPLATES, TEXT_ROLE_OPTIONS, type PosterState, type TextRole, type TextSizes,
+} from '../data/presets';
 
 const STORAGE_KEY = 'chounpor-wishing-studio:v2';
 // Saves made under the app's previous name (Sovann) are adopted automatically.
@@ -49,9 +52,7 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
 function sanitizePoster(raw: unknown): PosterState {
   if (!raw || typeof raw !== 'object') return DEFAULT_STATE;
   const value = raw as Partial<PosterState>;
-  const template = (['azure', 'emerald', 'ruby', 'ivory', 'midnight', 'plum'] as const).includes(
-    value.template as PosterState['template'],
-  )
+  const template = typeof value.template === 'string' && Object.hasOwn(TEMPLATES, value.template)
     ? (value.template as PosterState['template'])
     : 'azure';
   const ornament = (['full', 'refined', 'minimal'] as const).includes(value.ornament as PosterState['ornament'])
@@ -65,24 +66,38 @@ function sanitizePoster(raw: unknown): PosterState {
     : 'noto-serif';
   const photoZoom = clampNumber(value.photoZoom, 1, 2.4, 1.08);
   const maxPan = Math.max(0, (photoZoom - 1) * 45);
+  const rawSizes = value.textSizes && typeof value.textSizes === 'object' ? value.textSizes : {};
+  const textSizes = { ...DEFAULT_TEXT_SIZES };
+  for (const { id } of TEXT_ROLE_OPTIONS) {
+    textSizes[id] = Math.round(clampNumber((rawSizes as Partial<TextSizes>)[id], 0.6, 1.6, DEFAULT_TEXT_SIZES[id]) * 20) / 20;
+  }
   return {
     template,
+    layout: value.layout && Object.hasOwn(LAYOUTS, value.layout) ? value.layout : TEMPLATES[template].layout,
     ornament,
     displayFont,
     bodyFont,
     kicker: typeof value.kicker === 'string' ? value.kicker : DEFAULT_STATE.kicker,
     headline: typeof value.headline === 'string' ? value.headline : DEFAULT_STATE.headline,
+    salutation: typeof value.salutation === 'string' ? value.salutation : DEFAULT_STATE.salutation,
     name: typeof value.name === 'string' ? value.name : DEFAULT_STATE.name,
     role: typeof value.role === 'string' ? value.role : DEFAULT_STATE.role,
     message: typeof value.message === 'string' ? value.message : DEFAULT_STATE.message,
     footer: typeof value.footer === 'string' ? value.footer : DEFAULT_STATE.footer,
     photo: typeof value.photo === 'string' && value.photo ? value.photo : DEFAULT_STATE.photo,
+    portraitSize: clampNumber(value.portraitSize, 0.6, 1.15, 1),
     photoZoom,
     photoX: clampNumber(value.photoX, -maxPan, maxPan, 0),
     photoY: clampNumber(value.photoY, -maxPan, maxPan, 0),
     logo: typeof value.logo === 'string' && value.logo ? value.logo : null,
     showLogo: typeof value.showLogo === 'boolean' ? value.showLogo : true,
     textScale: clampNumber(value.textScale, 0.88, 1.14, 1),
+    textSizes,
+    blockGap: clampNumber(value.blockGap, 0, 48, DEFAULT_STATE.blockGap),
+    recipientGap: clampNumber(value.recipientGap, 0, 32, DEFAULT_STATE.recipientGap),
+    lineHeight: clampNumber(value.lineHeight, 1.5, 2.2, DEFAULT_STATE.lineHeight),
+    shadowStrength: clampNumber(value.shadowStrength, 0, 1, DEFAULT_STATE.shadowStrength),
+    textShadow: typeof value.textShadow === 'boolean' ? value.textShadow : DEFAULT_STATE.textShadow,
   };
 }
 

@@ -1,8 +1,9 @@
-import { Copy, Pencil, PencilLine, Plus, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { Copy, Pencil, PencilLine, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useElementSize, MAX_INSTANCES, type PosterInstance } from '../hooks/usePosterWorkspace';
 import {
   BODY_FONTS,
   DISPLAY_FONTS,
+  LAYOUTS,
   ORNAMENT_LEVELS,
   TEMPLATES,
   type PosterState,
@@ -57,27 +58,31 @@ export function PosterLibrary({
   return (
     <main className="library">
       <div className="library__inner">
-        <header className="library__head">
-          <div>
-            <div className="library__eyebrow">
-              <Sparkles size={13} />
-              Poster library
-            </div>
-            <h1 className="library__title">
-              Your posters <span>({instances.length})</span>
-            </h1>
+        <div className="library__layout">
+          <aside className="library__intro">
+            <p className="library__kicker">Khmer wishing studio</p>
+            <h1 className="library__title">Your posters</h1>
+            <p className="library__khmer" lang="km" aria-hidden="true">ជូនពរ</p>
             <p className="library__sub">
-              Every poster keeps its own words, portrait, typefaces and decorative style. Open one to edit, or start
-              a fresh design from the blank New Year sample.
+              Personal words, thoughtfully set. Open a design to refine its message, portrait and ceremonial details.
             </p>
-          </div>
-          <button type="button" className="btn btn--primary library__new" onClick={onNew}>
-            <Plus size={17} />
-            New poster
-          </button>
-        </header>
+            <button type="button" className="btn btn--primary library__new" onClick={onNew}>
+              <Plus size={17} />
+              New poster
+            </button>
+            <div className="library__intro-note">
+              <span className="library__intro-rule" aria-hidden="true" />
+              <p>Each design keeps its own words, portrait, typefaces and style.</p>
+            </div>
+          </aside>
 
-        <div className="library__grid">
+          <section className="library__collection" aria-label="Saved posters">
+            <div className="library__collection-head">
+              <h2>Saved designs</h2>
+              <span>{instances.length} {instances.length === 1 ? 'poster' : 'posters'}</span>
+            </div>
+
+            <div className="library__grid">
           {instances.map((instance) => {
             const { poster } = instance;
             const template = TEMPLATES[poster.template];
@@ -150,7 +155,7 @@ export function PosterLibrary({
                   <p className="poster-card__meta">
                     <strong>{displayFont}</strong> + <strong>{bodyFont}</strong>
                     <br />
-                    {ornament} ornament · {template.tagline}
+                    {LAYOUTS[poster.layout].name} · {ornament} ornament
                   </p>
 
                   <div className="poster-card__actions">
@@ -195,13 +200,20 @@ export function PosterLibrary({
                 </div>
               </article>
             );
-          })}
-        </div>
+            })}
+              <button type="button" className="library-create" onClick={onNew}>
+                <span className="library-create__icon"><Plus size={22} /></span>
+                <strong>Create another poster</strong>
+                <span>Start with the New Year sample</span>
+              </button>
+            </div>
 
-        <p className="library__foot">
-          <ShieldCheck size={13} />
-          Saved automatically in this browser · {instances.length} of {MAX_INSTANCES} posters
-        </p>
+            <p className="library__foot">
+              <ShieldCheck size={13} />
+              Saved in this browser · {instances.length} of {MAX_INSTANCES} posters
+            </p>
+          </section>
+        </div>
       </div>
     </main>
   );

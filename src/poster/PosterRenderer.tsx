@@ -1,21 +1,29 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
-import type { PosterState, TemplateId } from '../data/presets';
+import { DEFAULT_TEXT_SIZES, type PosterState, type TextRole as TextRoleId } from '../data/presets';
 import {
-  AzureLattice,
-  DefaultSeal,
-  EmeraldWeave,
-  EmeraldWreath,
-  KbachCorner,
-  KbachCrest,
-  KbachDivider,
-  KbachHalo,
-  LotusPedestal,
-  RubySunburst,
+  AzureLattice, DefaultSeal, EmeraldWeave, EmeraldWreath, KbachCorner,
+  KbachCrest, KbachDivider, KbachHalo, LotusPedestal, PeacockStars,
+  RoseArches, RubySunburst, SaffronBloom,
 } from './Ornaments';
 import { useFitText } from './useFitText';
 
 export const POSTER_WIDTH = 1080;
 export const POSTER_HEIGHT = 1620;
+
+// SVG presentation attributes must contain literal colors: html-to-image does
+// not resolve CSS custom properties inside serialized SVG attributes.
+export const FRAME_ACCENTS: Record<PosterState['template'], string> = {
+  azure: '#ffe04a',
+  emerald: '#edc570',
+  'emerald-blessing': '#dfce8c',
+  ruby: '#f5ce78',
+  midnight: '#f0ca76',
+  plum: '#f1ca7c',
+  ivory: '#97632b',
+  saffron: '#fff0b0',
+  peacock: '#f2c3a0',
+  rose: '#f6d9b0',
+};
 
 interface TemplateProps {
   poster: PosterState;
@@ -24,355 +32,223 @@ interface TemplateProps {
   logoUrl: string | null;
 }
 
-function photoImageStyle(poster: PosterState): CSSProperties {
+function layoutStyle(poster: PosterState): CSSProperties {
+  const strength = poster.shadowStrength ?? 0.35;
+  const ink = poster.template === 'ivory' ? '51, 35, 18' : '0, 0, 0';
   return {
-    transform: `translate(${poster.photoX}%, ${poster.photoY}%) scale(${poster.photoZoom})`,
-  };
+    '--portrait-size': poster.portraitSize ?? 1,
+    '--block-gap': `${poster.blockGap ?? 14}px`,
+    '--recipient-gap': `${poster.recipientGap ?? 6}px`,
+    '--copy-line-height': poster.lineHeight ?? 1.85,
+    ...Object.fromEntries(
+      (Object.keys(DEFAULT_TEXT_SIZES) as TextRoleId[]).map((role) => [
+        `--text-size-${role}`, poster.textSizes?.[role] ?? DEFAULT_TEXT_SIZES[role],
+      ]),
+    ),
+    '--fx-depth': strength > 0
+      ? `drop-shadow(0 ${4 + 14 * strength}px ${3 + 13 * strength}px rgba(${ink}, ${0.55 * strength}))`
+      : 'none',
+    '--fx-text': poster.textShadow && strength > 0
+      ? `0 ${1 + 2 * strength}px ${0.5 + strength}px rgba(${ink}, ${0.7 * strength})`
+      : 'none',
+  } as CSSProperties;
 }
 
-function Logo({
-  poster,
-  logoUrl,
-  variant,
-  className,
-}: {
-  poster: PosterState;
-  logoUrl: string | null;
-  variant: 'azure' | 'emerald' | 'ruby' | 'midnight' | 'plum';
-  className?: string;
-}) {
-  if (!poster.showLogo) return null;
-  if (logoUrl) {
+function PosterFrame({ poster }: { poster: PosterState }) {
+  const { layout, template } = poster;
+  const accent = FRAME_ACCENTS[template];
+  if (layout === 'circle') {
     return (
-      <div className={`poster-logo ${className ?? ''}`}>
-        <img src={logoUrl} alt="" draggable={false} />
-      </div>
+      <svg className="bl-frame" viewBox="0 0 1080 1620" aria-hidden="true">
+        <g fill="none" stroke={accent} strokeWidth="3">
+          <path d="M100 48 H980 Q989 98 1032 108 V1512 Q989 1522 980 1572 H100 Q91 1522 48 1512 V108 Q91 98 100 48 Z" />
+          <path d="M64 66 H1016 V1554 H64 Z" strokeOpacity=".75" />
+        </g>
+      </svg>
     );
   }
-  return <DefaultSeal variant={variant} className={className} />;
+
+  // Paint the border as SVG rather than relying on cloned CSS borders. This
+  // keeps both rules intact when html-to-image serializes the export poster.
+  const [outer, inner, outerWidth, innerWidth] = layout === 'arch'
+    ? [30, 45, 3.5, 1.3]
+    : layout === 'editorial'
+      ? [28, 41, 2.4, 1]
+      : [24, 37, 2.6, 1];
+  return (
+    <svg className="poster-frame" viewBox="0 0 1080 1620" aria-hidden="true">
+      <rect
+        x={outer + outerWidth / 2}
+        y={outer + outerWidth / 2}
+        width={POSTER_WIDTH - (outer * 2 + outerWidth)}
+        height={POSTER_HEIGHT - (outer * 2 + outerWidth)}
+        fill="none"
+        stroke={accent}
+        strokeWidth={outerWidth}
+      />
+      <rect
+        x={inner + innerWidth / 2}
+        y={inner + innerWidth / 2}
+        width={POSTER_WIDTH - (inner * 2 + innerWidth)}
+        height={POSTER_HEIGHT - (inner * 2 + innerWidth)}
+        fill="none"
+        stroke={accent}
+        strokeWidth={innerWidth}
+        strokeOpacity=".76"
+      />
+    </svg>
+  );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Template 01 — Royal Azure (arched frame, lotus pedestal)           */
-/* ------------------------------------------------------------------ */
-
-function AzurePoster({
-  variant,
-  poster,
-  interactive,
-  onPhotoPointerDown,
-  logoUrl,
-}: TemplateProps & { variant: 'azure' | 'midnight' }) {
-  const s = poster.textScale;
-
-  const header = useFitText([poster.kicker, poster.headline, s], 0.68);
-  const name = useFitText([poster.name, s], 0.6);
-  const role = useFitText([poster.role, s], 0.66);
-  const body = useFitText([poster.message, s], 0.5);
-  const footer = useFitText([poster.footer, s], 0.66);
-
+function Background({ poster }: { poster: PosterState }) {
+  const { layout, template } = poster;
+  const family = layout === 'arch' ? 'az' : layout === 'editorial' ? 'iv' : layout === 'circle' ? 'bl' : 'court';
+  const tone = template === 'ivory' ? 'bronze' : 'gold';
+  const signatureMotif = ['saffron', 'peacock', 'rose'].includes(template);
   return (
-    <div
-      className={`poster poster--${variant} ornament--${poster.ornament}`}
-      data-template={variant}
-      data-display={poster.displayFont}
-      data-body={poster.bodyFont}
-    >
-      <div className="az-bg" />
-      {variant === 'midnight' ? <RubySunburst className="az-sunburst" /> : null}
-      <AzureLattice className="az-lattice" />
-      <div className="az-glow" />
-      <div className="az-vignette" />
+    <>
+      <div className="composition-background" />
+      {layout === 'arch' || layout === 'circle'
+        ? signatureMotif ? null : <AzureLattice className={layout === 'arch' ? 'az-lattice' : 'bl-pattern'} />
+        : layout === 'editorial'
+          ? <KbachHalo tone={tone} className="iv-halo" />
+          : <EmeraldWeave className="court-weave" />}
+      {['ruby', 'plum', 'midnight'].includes(template) && layout !== 'editorial'
+        ? <RubySunburst className="court-sunburst" /> : null}
+      {template === 'saffron' ? <SaffronBloom className="theme-pattern theme-pattern--saffron" /> : null}
+      {template === 'peacock' ? <PeacockStars className="theme-pattern theme-pattern--peacock" /> : null}
+      {template === 'rose' ? <RoseArches className="theme-pattern theme-pattern--rose" /> : null}
+      <div className={`${family}-glow`} />
+      <PosterFrame poster={poster} />
+      <KbachCorner className={`${family}-corner ${family}-corner--tl`} tone={tone} />
+      <KbachCorner className={`${family}-corner ${family}-corner--tr`} tone={tone} flipX />
+      <KbachCorner className={`${family}-corner ${family}-corner--bl`} tone={tone} flipY />
+      <KbachCorner className={`${family}-corner ${family}-corner--br`} tone={tone} flipX flipY />
+    </>
+  );
+}
 
-      <div className="az-border-outer" />
-      <div className="az-border-inner" />
-
-      <KbachCorner className="az-corner az-corner--tl" />
-      <KbachCorner className="az-corner az-corner--tr" flipX />
-      <KbachCorner className="az-corner az-corner--bl" flipY />
-      <KbachCorner className="az-corner az-corner--br" flipX flipY />
-
-      {/* heading */}
-      <div className="az-header post-fit" ref={header.outerRef} style={{ fontSize: `${header.fit * s}px` }}>
-        <div className="post-fit__inner" ref={header.innerRef}>
-          <div className="az-kicker">{poster.kicker}</div>
-          <div className="az-headline">{poster.headline}</div>
-        </div>
-      </div>
-
-      {/* arched portrait */}
-      <div className="az-portrait">
-        <div
-          className={`az-arch ${interactive ? 'is-interactive' : ''}`}
-          onPointerDown={interactive ? onPhotoPointerDown : undefined}
-        >
-          <div className="az-arch-inner">
-            <img
-              className="poster-photo"
-              src={poster.photo}
-              alt=""
-              draggable={false}
-              style={photoImageStyle(poster)}
-            />
-            <div className="az-arch-shade" />
+function Portrait({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
+  const image = (
+    <img
+      className="poster-photo"
+      src={poster.photo}
+      alt=""
+      draggable={false}
+      style={{ transform: `translate(${poster.photoX}%, ${poster.photoY}%) scale(${poster.photoZoom})` }}
+    />
+  );
+  const pointer = interactive ? onPhotoPointerDown : undefined;
+  const active = interactive ? 'is-interactive' : '';
+  const tone = poster.template === 'ivory' ? 'bronze' : 'gold';
+  return (
+    <div className="composition-portrait">
+      {poster.layout === 'arch' ? (
+        <div className="composition-frame composition-frame--arch">
+          <div className={`az-arch ${active}`} onPointerDown={pointer}>
+            <div className="az-arch-inner">{image}<div className="az-arch-shade" /></div>
           </div>
+          <LotusPedestal className="az-pedestal" />
         </div>
-        <LotusPedestal className="az-pedestal" />
-      </div>
-
-      {/* name + role */}
-      <div className="az-name post-fit" ref={name.outerRef} style={{ fontSize: `${name.fit * s}px` }}>
-        <div className="post-fit__inner" ref={name.innerRef}>
-          <div className="az-name__text">{poster.name}</div>
+      ) : poster.layout === 'circle' ? (
+        <div className={`composition-frame composition-frame--circle ${active}`} onPointerDown={pointer}>
+          <div className="bl-photo-clip">{image}</div>
         </div>
-      </div>
-      <div className="az-role post-fit" ref={role.outerRef} style={{ fontSize: `${role.fit * s}px` }}>
-        <div className="post-fit__inner" ref={role.innerRef}>
-          <div className="az-role__text">{poster.role}</div>
+      ) : (
+        <div className="composition-frame composition-frame--oval">
+          <div className={`oval-photo-ring ${active}`} onPointerDown={pointer}>
+            <div className="oval-photo-clip">{image}<div className="oval-photo-shade" /></div>
+          </div>
+          <EmeraldWreath tone={tone} className="oval-wreath" />
         </div>
-      </div>
-
-      {/* message */}
-      <div className="az-body post-fit" ref={body.outerRef} style={{ fontSize: `${body.fit * s}px` }}>
-        <div className="post-fit__inner" ref={body.innerRef}>
-          <div className="az-message">{poster.message}</div>
-        </div>
-      </div>
-
-      {/* footer + seal */}
-      <div className="az-footer post-fit" ref={footer.outerRef} style={{ fontSize: `${footer.fit * s}px` }}>
-        <div className="post-fit__inner" ref={footer.innerRef}>
-          <div className="az-footer__text">{poster.footer}</div>
-        </div>
-      </div>
-      <Logo poster={poster} logoUrl={logoUrl} variant={variant} className="az-seal" />
+      )}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Templates 02 & 03 — Emerald Court / Ruby Crown (oval wreath)       */
-/* ------------------------------------------------------------------ */
+type TextRole = 'opening' | 'headline' | 'address' | 'name' | 'role' | 'message' | 'footer';
 
-const COURT_DOTS = [
-  [270, 24],
-  [540, 24],
-  [810, 24],
-  [270, 1596],
-  [540, 1596],
-  [810, 1596],
-  [24, 405],
-  [24, 810],
-  [24, 1215],
-  [1056, 405],
-  [1056, 810],
-  [1056, 1215],
-];
+function Text({ role, children }: { role: TextRole; children: string }) {
+  if (!children.trim()) return null;
+  return <div className={`composition-text composition-text--${role}`} data-text-role={role}>{children}</div>;
+}
 
-function CourtPoster({
-  variant,
-  poster,
-  interactive,
-  onPhotoPointerDown,
-  logoUrl,
-}: TemplateProps & { variant: 'emerald' | 'ruby' | 'plum' }) {
-  const s = poster.textScale;
-
-  const header = useFitText([poster.kicker, poster.headline, s], 0.7);
-  const name = useFitText([poster.name, s], 0.6);
-  const body = useFitText([poster.role, poster.message, s], 0.6);
-  const footer = useFitText([poster.footer, s], 0.68);
-
+function Signature({ poster, logoUrl }: TemplateProps) {
+  if (!poster.footer.trim() && !poster.showLogo) return null;
+  const variant = poster.template === 'ivory' || poster.template === 'emerald-blessing'
+    ? 'emerald'
+    : poster.template;
   return (
-    <div
-      className={`poster poster--${variant} ornament--${poster.ornament}`}
-      data-template={variant}
-      data-display={poster.displayFont}
-      data-body={poster.bodyFont}
-    >
-      <div className="court-bg" />
-      {variant !== 'emerald' ? <RubySunburst className="court-sunburst" /> : null}
-      <EmeraldWeave className={`court-weave court-weave--${variant}`} />
-      <div className="court-glow" />
-      <div className="court-vignette" />
-
-      <div className="court-border-outer" />
-      <div className="court-border-inner" />
-
-      <svg className="court-border-dots" viewBox="0 0 1080 1620" aria-hidden="true">
-        {COURT_DOTS.map(([x, y], index) => (
-          <circle key={index} cx={x} cy={y} r="3.6" fill="var(--court-gold-2)" />
-        ))}
-        <path d="M540 12 L549 24 L540 36 L531 24 Z" fill="var(--court-gold-1)" />
-        <path d="M540 1584 L549 1596 L540 1608 L531 1596 Z" fill="var(--court-gold-1)" />
-        <path d="M12 810 L24 801 L36 810 L24 819 Z" fill="var(--court-gold-1)" />
-        <path d="M1044 810 L1056 801 L1068 810 L1056 819 Z" fill="var(--court-gold-1)" />
-      </svg>
-
-      <KbachCorner className="court-corner court-corner--tl" />
-      <KbachCorner className="court-corner court-corner--tr" flipX />
-      <KbachCorner className="court-corner court-corner--bl" flipY />
-      <KbachCorner className="court-corner court-corner--br" flipX flipY />
-
-      {/* heading */}
-      <div className="court-header post-fit" ref={header.outerRef} style={{ fontSize: `${header.fit * s}px` }}>
-        <div className="post-fit__inner" ref={header.innerRef}>
-          <div className="court-kicker">{poster.kicker}</div>
-          <div className="court-headline">{poster.headline}</div>
-        </div>
-      </div>
-
-      <div className="court-name post-fit" ref={name.outerRef} style={{ fontSize: `${name.fit * s}px` }}>
-        <div className="post-fit__inner" ref={name.innerRef}>
-          <div className="court-name__text">{poster.name}</div>
-        </div>
-      </div>
-
-      {/* oval portrait */}
-      <div className="oval-portrait court-portrait">
-        <div
-          className={`oval-photo-ring ${interactive ? 'is-interactive' : ''}`}
-          onPointerDown={interactive ? onPhotoPointerDown : undefined}
-        >
-          <div className="oval-photo-clip">
-            <img
-              className="poster-photo"
-              src={poster.photo}
-              alt=""
-              draggable={false}
-              style={photoImageStyle(poster)}
-            />
-            <div className="oval-photo-shade" />
-          </div>
-        </div>
-        <EmeraldWreath className="oval-wreath" />
-      </div>
-
-      {/* role + message */}
-      <div className="court-body post-fit" ref={body.outerRef} style={{ fontSize: `${body.fit * s}px` }}>
-        <div className="post-fit__inner" ref={body.innerRef}>
-          <div className="court-role">{poster.role}</div>
-          <div className="court-message">{poster.message}</div>
-        </div>
-      </div>
-
-      <KbachDivider className="court-divider" />
-
-      <div className="court-footer post-fit" ref={footer.outerRef} style={{ fontSize: `${footer.fit * s}px` }}>
-        <div className="post-fit__inner" ref={footer.innerRef}>
-          <div className="court-footer__text">{poster.footer}</div>
-        </div>
-      </div>
-      <Logo poster={poster} logoUrl={logoUrl} variant={variant} className="court-seal" />
+    <div className="composition-signature">
+      <Text role="footer">{poster.footer}</Text>
+      {poster.showLogo ? (
+        logoUrl
+          ? <div className="poster-logo composition-seal"><img src={logoUrl} alt="" draggable={false} /></div>
+          : <DefaultSeal variant={variant} className="composition-seal" />
+      ) : null}
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Template 04 — Ivory Lotus (editorial light style)                  */
-/* ------------------------------------------------------------------ */
-
-function IvoryPoster({ poster, interactive, onPhotoPointerDown, logoUrl }: TemplateProps) {
-  const s = poster.textScale;
-
-  const kicker = useFitText([poster.kicker, s], 0.78);
-  const headline = useFitText([poster.headline, s], 0.68);
-  const name = useFitText([poster.name, s], 0.6);
-  const role = useFitText([poster.role, s], 0.68);
-  const body = useFitText([poster.message, s], 0.62);
-  const footer = useFitText([poster.footer, s], 0.68);
-
-  return (
-    <div
-      className={`poster poster--ivory ornament--${poster.ornament}`}
-      data-template="ivory"
-      data-display={poster.displayFont}
-      data-body={poster.bodyFont}
-    >
-      <div className="iv-bg" />
-      <div className="iv-paper" />
-      <KbachHalo tone="bronze" className="iv-halo" />
-      <div className="iv-glow" />
-
-      <div className="iv-border-outer" />
-      <div className="iv-border-inner" />
-
-      <KbachCorner tone="bronze" className="iv-corner iv-corner--tl" />
-      <KbachCorner tone="bronze" className="iv-corner iv-corner--tr" flipX />
-      <KbachCorner tone="bronze" className="iv-corner iv-corner--bl" flipY />
-      <KbachCorner tone="bronze" className="iv-corner iv-corner--br" flipX flipY />
-
-      <div className="iv-kicker post-fit" ref={kicker.outerRef} style={{ fontSize: `${kicker.fit * s}px` }}>
-        <div className="post-fit__inner" ref={kicker.innerRef}>
-          <div className="iv-kicker__text">{poster.kicker}</div>
-        </div>
-      </div>
-
-      <KbachCrest tone="bronze" className="iv-crest" />
-
-      <div className="iv-headline post-fit" ref={headline.outerRef} style={{ fontSize: `${headline.fit * s}px` }}>
-        <div className="post-fit__inner" ref={headline.innerRef}>
-          <div className="iv-headline__text">{poster.headline}</div>
-        </div>
-      </div>
-
-      <div className="iv-name post-fit" ref={name.outerRef} style={{ fontSize: `${name.fit * s}px` }}>
-        <div className="post-fit__inner" ref={name.innerRef}>
-          <div className="iv-name__text">{poster.name}</div>
-        </div>
-      </div>
-
-      <div className="iv-role post-fit" ref={role.outerRef} style={{ fontSize: `${role.fit * s}px` }}>
-        <div className="post-fit__inner" ref={role.innerRef}>
-          <div className="iv-role__text">{poster.role}</div>
-        </div>
-      </div>
-
-      <div className="oval-portrait iv-portrait">
-        <div
-          className={`oval-photo-ring ${interactive ? 'is-interactive' : ''}`}
-          onPointerDown={interactive ? onPhotoPointerDown : undefined}
-        >
-          <div className="oval-photo-clip">
-            <img
-              className="poster-photo"
-              src={poster.photo}
-              alt=""
-              draggable={false}
-              style={photoImageStyle(poster)}
-            />
-            <div className="oval-photo-shade" />
-          </div>
-        </div>
-        <EmeraldWreath tone="bronze" className="oval-wreath" />
-      </div>
-
-      <div className="iv-body post-fit" ref={body.outerRef} style={{ fontSize: `${body.fit * s}px` }}>
-        <div className="post-fit__inner" ref={body.innerRef}>
-          <div className="iv-message">{poster.message}</div>
-        </div>
-      </div>
-
-      <KbachDivider className="iv-divider" />
-
-      <div className="iv-footer post-fit" ref={footer.outerRef} style={{ fontSize: `${footer.fit * s}px` }}>
-        <div className="post-fit__inner" ref={footer.innerRef}>
-          <div className="iv-footer__text">{poster.footer}</div>
-        </div>
-      </div>
-      <Logo poster={poster} logoUrl={logoUrl} variant="emerald" className="iv-seal" />
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 
 export function PosterRenderer(props: TemplateProps) {
-  const template: TemplateId = props.poster.template;
-  if (template === 'emerald' || template === 'ruby' || template === 'plum') {
-    return <CourtPoster {...props} variant={template} />;
-  }
-  if (template === 'ivory') return <IvoryPoster {...props} />;
-  if (template === 'midnight') return <AzurePoster {...props} variant="midnight" />;
-  return <AzurePoster {...props} variant="azure" />;
+  const { poster } = props;
+  const { layout, template } = poster;
+  // Individual controls shape the type ramp. One final fit protects the whole
+  // composition proportionally when the chosen sizes/gaps cannot all fit.
+  const typography = useFitText([
+    poster.kicker, poster.headline, poster.salutation, poster.name, poster.role,
+    poster.message, poster.footer, poster.textScale, poster.displayFont,
+    poster.bodyFont, poster.portraitSize, poster.showLogo, layout,
+    poster.textSizes, poster.blockGap, poster.recipientGap, poster.lineHeight,
+  ], 0.45);
+  const family = layout === 'arch' ? (template === 'midnight' ? 'midnight' : 'azure')
+    : layout === 'editorial' ? 'ivory'
+      : layout === 'circle' ? 'emerald-blessing'
+        : (template === 'ruby' || template === 'plum' ? template : 'emerald');
+  const honoree = (
+    <div className="composition-group">
+      <Text role="address">{poster.salutation ?? ''}</Text>
+      <Text role="name">{poster.name}</Text>
+      {layout !== 'oval' ? <Text role="role">{poster.role}</Text> : null}
+    </div>
+  );
+  const headline = <Text role="headline">{poster.headline}</Text>;
+  const portrait = <Portrait {...props} />;
+
+  return (
+    <div
+      className={`poster poster--${family} poster--flow ornament--${poster.ornament}`}
+      style={layoutStyle(poster)}
+      lang="km"
+      data-template={template}
+      data-theme={template}
+      data-layout={layout}
+      data-display={poster.displayFont}
+      data-body={poster.bodyFont}
+      data-type-fit={typography.fit}
+    >
+      <Background poster={poster} />
+      <div
+        className="poster-composition post-fit"
+        ref={typography.outerRef}
+        style={{ fontSize: `${typography.fit * poster.textScale}px` }}
+      >
+        <div className="post-fit__inner composition-stack" ref={typography.innerRef}>
+          <Text role="opening">{poster.kicker}</Text>
+          {layout === 'editorial' ? <KbachCrest tone={template === 'ivory' ? 'bronze' : 'gold'} className="composition-crest" /> : null}
+          {layout !== 'circle' ? headline : null}
+          {layout === 'arch' ? portrait : null}
+          {honoree}
+          {layout !== 'arch' ? portrait : null}
+          {layout === 'circle' && poster.headline.trim() ? <div className="composition-occasion">{headline}</div> : null}
+          <div className="composition-group">
+            {layout === 'oval' ? <Text role="role">{poster.role}</Text> : null}
+            <Text role="message">{poster.message}</Text>
+          </div>
+          {layout !== 'arch' && layout !== 'circle' ? <KbachDivider className="composition-divider" /> : null}
+          <Signature {...props} />
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 /**
- * Shrinks a block of text just enough to fit inside a fixed-height frame.
- * The inner block sizes its type in `em`, so every child scales with the
- * returned fit factor. Measurement only ever shrinks (never bounces back up),
- * which keeps line wrapping stable even when a Khmer webfont swaps in late.
+ * Fit against the actual shaped text, in both dimensions. Always search from
+ * full size so changing a font or freeing space can grow text again.
+ * `min` is a preferred lower bound; unusually long copy can fit below it.
  */
 export function useFitText(deps: unknown[], min = 0.62, max = 1) {
   const outerRef = useRef<HTMLDivElement>(null);
@@ -12,59 +11,66 @@ export function useFitText(deps: unknown[], min = 0.62, max = 1) {
   const [fit, setFit] = useState(1);
   const fitRef = useRef(fit);
   fitRef.current = fit;
-
-  const signature = `${JSON.stringify(deps)}|${min}|${max}`;
-  const signatureRef = useRef(signature);
-  const rafRef = useRef(0);
+  const signature = JSON.stringify(deps);
 
   useLayoutEffect(() => {
     const outer = outerRef.current;
     const inner = innerRef.current;
     if (!outer || !inner) return;
-
-    // New copy (or a new text size) starts from a clean, full-size measurement.
-    if (signatureRef.current !== signature) {
-      signatureRef.current = signature;
-      if (fitRef.current !== 1) {
-        setFit(1);
-        return;
-      }
-    }
+    let disposed = false;
+    let raf = 0;
 
     const measure = () => {
-      const available = outer.clientHeight;
-      if (available <= 0) return;
-      const contentHeight = inner.scrollHeight;
-      const current = fitRef.current;
-      if (contentHeight > available + 0.5) {
-        const raw = current * (available / contentHeight) * 0.994;
-        const next = Math.round(Math.min(max, Math.max(min, raw)) * 1000) / 1000;
-        if (next < current - 0.002) setFit(next);
-      }
-    };
+      if (disposed || !outer.clientHeight || !outer.clientWidth) return;
+      const original = outer.style.fontSize;
+      const base = parseFloat(original) / fitRef.current;
+      if (!Number.isFinite(base) || base <= 0) return;
+      const fits = (scale: number) => {
+        outer.style.fontSize = `${base * scale}px`;
+        return inner.scrollHeight <= outer.clientHeight &&
+          inner.scrollWidth <= outer.clientWidth &&
+          Array.from(inner.children).every((child) => child.scrollWidth <= outer.clientWidth);
+      };
 
-    // Measure before paint so the fitted size is what the user sees first.
-    measure();
+      let next = max;
+      if (!fits(max)) {
+        let low = fits(min) ? min : 0.05;
+        let high = max;
+        for (let i = 0; i < 12; i++) {
+          const mid = (low + high) / 2;
+          if (fits(mid)) low = mid;
+          else high = mid;
+        }
+        next = Math.floor(low * 1000) / 1000;
+      }
+      outer.style.fontSize = original;
+      if (Math.abs(next - fitRef.current) > 0.0005) setFit(next);
+    };
 
     const schedule = () => {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = window.requestAnimationFrame(measure);
+      if (disposed) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measure);
     };
 
-    const observer = new ResizeObserver(schedule);
-    observer.observe(outer);
-    observer.observe(inner);
-
-    const onFontsDone = () => schedule();
-    document.fonts?.addEventListener?.('loadingdone', onFontsDone);
+    measure();
+    const resize = new ResizeObserver(schedule);
+    resize.observe(outer);
+    resize.observe(inner);
+    const poster = outer.closest('.poster');
+    const attributes = new MutationObserver(schedule);
+    if (poster) attributes.observe(poster, {
+      attributes: true,
+      attributeFilter: ['data-display', 'data-body', 'style'],
+    });
+    document.fonts?.addEventListener('loadingdone', schedule);
     document.fonts?.ready.then(schedule).catch(() => undefined);
-    const followUps = [window.setTimeout(schedule, 280), window.setTimeout(schedule, 1050)];
-
     return () => {
-      window.cancelAnimationFrame(rafRef.current);
-      observer.disconnect();
-      followUps.forEach((timer) => window.clearTimeout(timer));
-      document.fonts?.removeEventListener?.('loadingdone', onFontsDone);
+      disposed = true;
+      cancelAnimationFrame(raf);
+      resize.disconnect();
+      attributes.disconnect();
+      document.fonts?.removeEventListener('loadingdone', schedule);
     };
   }, [signature, fit, min, max]);
 

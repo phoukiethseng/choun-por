@@ -34,13 +34,17 @@ import {
 } from 'lucide-react';
 import {
   BODY_FONTS,
+  DEFAULT_TEXT_SIZES,
   DISPLAY_FONTS,
+  LAYOUTS,
   ORNAMENT_LEVELS,
   SAMPLE_CONTENT,
   SAMPLE_PHOTO,
   TEMPLATES,
+  TEXT_ROLE_OPTIONS,
   type BodyFontId,
   type DisplayFontId,
+  type LayoutId,
   type OrnamentLevel,
   type PosterState,
   type SampleContent,
@@ -86,17 +90,25 @@ const TABS: Array<{ id: TabId; label: string; icon: ReactNode }> = [
   { id: 'photo', label: 'Portrait', icon: <ImageIcon size={15} /> },
 ];
 
+const TAB_DETAILS: Record<TabId, { title: string; khmer: string }> = {
+  content: { title: 'Message controls', khmer: 'ខ្លឹមសារ' },
+  style: { title: 'Style controls', khmer: 'រចនាបថ' },
+  photo: { title: 'Portrait controls', khmer: 'រូបថត' },
+};
+
 function Section({
   title,
   khmer,
   children,
+  className = '',
 }: {
   title: string;
   khmer: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="section">
+    <section className={`section ${className}`.trim()}>
       <div className="section__head">
         <h2 className="section__title">{title}</h2>
         <span className="section__khmer" lang="km">
@@ -704,12 +716,13 @@ export default function App() {
         />
       ) : (
       <div className="workspace">
-        <aside className="panel">
-          <div className="editor-bar">
+        <header className="workspace__bar">
+          <div className="workspace__identity">
             <button type="button" className="back-link" onClick={goLibrary}>
               <ArrowLeft size={14} />
               All posters
             </button>
+            <span className="workspace__divider" aria-hidden="true" />
             <span className="editor-bar__name" title={activeInstance.name}>
               {activeInstance.name}
             </span>
@@ -727,18 +740,30 @@ export default function App() {
               >
                 {item.icon}
                 {item.label}
-                {item.id === 'style' ? <span className="tab__count">6</span> : null}
+                {item.id === 'style' ? <span className="tab__count">{Object.keys(TEMPLATES).length}</span> : null}
               </button>
             ))}
+          </div>
+
+          <div className="workspace__theme">
+            <span className="workspace__theme-dot" style={{ background: templateInfo.swatches[0] }} />
+            {templateInfo.name}
+          </div>
+        </header>
+
+        <aside className="panel">
+          <div className="panel__context">
+            <div>
+              <h2>{TAB_DETAILS[tab].title}</h2>
+              <span lang="km">{TAB_DETAILS[tab].khmer}</span>
+            </div>
           </div>
 
           <div className="panel__body" ref={panelBodyRef}>
             {tab === 'content' ? (
               <>
-                <Section title="Quick start" khmer="គំរូសារ">
-                  <p className="section__hint">
-                    Begin with a traditional Khmer formula, then rewrite every line in your own words.
-                  </p>
+                <Section title="Quick start" khmer="គំរូសារ" className="section--quick">
+                  <p className="section__hint">Choose a traditional message, then make it your own.</p>
                   <div className="sample-row">
                     {SAMPLE_CONTENT.map((sample) => (
                       <button
@@ -746,29 +771,31 @@ export default function App() {
                         type="button"
                         className={`sample-chip ${activeSampleId === sample.id ? 'is-active' : ''}`}
                         onClick={() => applySample(sample)}
+                        aria-pressed={activeSampleId === sample.id}
                       >
-                        {sample.label}
-                        <span className="kh" lang="km">
-                          {sample.khmerLabel}
+                        <span className="sample-chip__copy">
+                          <strong>{sample.label}</strong>
+                          <span lang="km">{sample.khmerLabel}</span>
                         </span>
+                        {activeSampleId === sample.id ? <Check size={14} strokeWidth={2.5} /> : null}
                       </button>
                     ))}
                   </div>
                 </Section>
 
                 <Section title="Message" khmer="ខ្លឹមសារ">
-                  <p className="section__hint">
-                    Names, titles and headings are arranged automatically to suit the decorative style you choose.
-                  </p>
+                  <p className="section__hint">Edit each line below. Press Enter to add a line break.</p>
 
+                  <div className="message-fields">
                   <Field
                     label="Opening line"
                     khmer="បន្ទាត់បើក"
                     meta={<span>{poster.kicker.length} characters</span>}
                   >
-                    <input
-                      className="input"
+                    <textarea
+                      className="textarea"
                       lang="km"
+                      rows={2}
                       value={poster.kicker}
                       onChange={(event) => setTextField('kicker', event.target.value)}
                       placeholder="សារលិខិតអបអរសាទរ"
@@ -796,13 +823,30 @@ export default function App() {
                   </Field>
 
                   <Field
+                    label="Addressed to"
+                    khmer="ជូនចំពោះ"
+                    meta={<span>Optional · leave blank to hide</span>}
+                  >
+                    <textarea
+                      className="textarea"
+                      lang="km"
+                      rows={2}
+                      aria-label="Addressed to"
+                      value={poster.salutation}
+                      onChange={(event) => setTextField('salutation', event.target.value)}
+                      placeholder="សូមគោរពជូនចំពោះ"
+                    />
+                  </Field>
+
+                  <Field
                     label="Honoree name"
                     khmer="ឈ្មោះបុគ្គលគោរព"
                     meta={<span>{poster.name.length} characters</span>}
                   >
-                    <input
-                      className="input"
+                    <textarea
+                      className="textarea"
                       lang="km"
+                      rows={2}
                       value={poster.name}
                       onChange={(event) => setTextField('name', event.target.value)}
                       placeholder="ឯកឧត្តម / លោក / លោកស្រី…"
@@ -837,7 +881,7 @@ export default function App() {
                     <textarea
                       className="textarea textarea--tall"
                       lang="km"
-                      rows={5}
+                      rows={4}
                       value={poster.message}
                       onChange={(event) => setTextField('message', event.target.value)}
                       placeholder="យើងខ្ញុំទាំងអស់គ្នា សូមបួងសួង…"
@@ -849,25 +893,42 @@ export default function App() {
                     khmer="ហត្ថលេខា"
                     meta={<span>{poster.footer.length} characters</span>}
                   >
-                    <input
-                      className="input"
+                    <textarea
+                      className="textarea"
                       lang="km"
+                      rows={2}
                       value={poster.footer}
                       onChange={(event) => setTextField('footer', event.target.value)}
                       placeholder="គណៈកម្មាធិការរៀបចំពិធី"
                     />
                   </Field>
+                  </div>
                 </Section>
               </>
             ) : null}
 
             {tab === 'style' ? (
               <>
+                <Section title="Layout" khmer="ប្លង់">
+                  <div className="template-grid layout-grid" role="radiogroup" aria-label="Text and portrait layout">
+                    {(Object.keys(LAYOUTS) as LayoutId[]).map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={poster.layout === id}
+                        className={`template-card ${poster.layout === id ? 'is-active' : ''}`}
+                        onClick={() => update({ layout: id }, 'layout', false)}
+                      >
+                        <TemplateThumb id={LAYOUTS[id].preview} />
+                        <span className="template-card__name">{LAYOUTS[id].name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </Section>
+
                 <Section title="Decorative style" khmer="រចនាបថ">
-                  <p className="section__hint">
-                    Six ceremonial looks, each with its own portrait treatment and reading order. Your text and photo
-                    carry over.
-                  </p>
+                  <p className="section__hint">Choose a signature palette and background motif. Every style works with all four layouts.</p>
                   <div className="template-grid" role="radiogroup" aria-label="Decorative style">
                     {(Object.keys(TEMPLATES) as TemplateId[]).map((id) => {
                       const item = TEMPLATES[id];
@@ -896,9 +957,6 @@ export default function App() {
                       );
                     })}
                   </div>
-                  <p className="section__hint section__hint--last">
-                    <strong>{templateInfo.name}:</strong> {templateInfo.description}
-                  </p>
                 </Section>
 
                 <Section title="Ornament detail" khmer="កម្រិតក្បាច់">
@@ -916,14 +974,36 @@ export default function App() {
                       </button>
                     ))}
                   </div>
-                  <p className="seg-hint">{ORNAMENT_LEVELS[poster.ornament].hint}.</p>
+                </Section>
+
+                <Section title="Depth & shadow" khmer="ស្រមោល">
+                  <div className="slider-row">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={Math.round(poster.shadowStrength * 100)}
+                      aria-label="Drop shadow strength"
+                      onChange={(event) => update({ shadowStrength: Number(event.target.value) / 100 }, 'shadow-strength', true)}
+                    />
+                    <span className="slider-row__value">{Math.round(poster.shadowStrength * 100)}%</span>
+                  </div>
+                  <div className="range-labels">
+                    <span>No added shadow</span>
+                    <span>Deep</span>
+                  </div>
+                  <div style={{ marginTop: 14 }}>
+                    <ToggleRow
+                      title="Text shadow"
+                      hint="A tight shadow for lettering; uses the strength above."
+                      checked={poster.textShadow}
+                      onChange={() => update({ textShadow: !poster.textShadow }, 'text-shadow', false)}
+                    />
+                  </div>
                 </Section>
 
                 <Section title="Khmer typeface" khmer="ពុម្ពអក្សរខ្មែរ">
-                  <p className="section__hint">
-                    Pick a display face for the honoree’s name and opening line, and a reading face for the headline,
-                    message and sign-off.
-                  </p>
                   <div className="font-select-grid">
                     <label className="font-select">
                       <span className="font-select__label">
@@ -983,7 +1063,7 @@ export default function App() {
                     data-body={poster.bodyFont}
                     aria-live="polite"
                   >
-                    <span className="font-preview__tag">Live type sample</span>
+                    <span className="font-preview__tag">Type preview</span>
                     <span className="font-preview__display" lang="km">
                       សួស្តីឆ្នាំថ្មី
                     </span>
@@ -991,48 +1071,121 @@ export default function App() {
                       សូមជូនពរសុខភាពល្អ សុភមង្គល និងជោគជ័យគ្រប់ប្រការ។
                     </span>
                   </div>
-                  <p className="seg-hint">
-                    Clearest on screen: <strong>Koulen</strong> with <strong>Kantumruy Pro</strong>. Classic
-                    ceremonial pairing: <strong>Moul</strong> with <strong>Noto Serif Khmer</strong>.
-                  </p>
                 </Section>
 
-                <Section title="Typography & framing" khmer="អក្សរ">
-                  <div className="field">
-                    <div className="field__label">
-                      <span>Text size</span>
-                      <span className="kh" lang="km">
-                        ទំហំអក្សរ
-                      </span>
-                    </div>
+                <Section title="Typography" khmer="អក្សរ">
+                  <div className="compact-setting">
+                    <label htmlFor="overall-text-size">Overall size</label>
                     <div className="slider-row">
                       <input
+                        id="overall-text-size"
                         type="range"
                         min={88}
                         max={114}
                         step={1}
                         value={Math.round(poster.textScale * 100)}
-                        aria-label="Text size"
                         onChange={(event) => update({ textScale: Number(event.target.value) / 100 }, 'text-scale', true)}
                       />
-                      <span className="slider-row__value">{Math.round(poster.textScale * 100)}%</span>
+                      <output className="slider-row__value">{Math.round(poster.textScale * 100)}%</output>
                     </div>
-                    <div className="range-labels">
-                      <span>Compact</span>
-                      <span>Generous</span>
-                    </div>
-                    <p className="seg-hint">
-                      Long lines shrink automatically so they never spill outside the frame.
-                    </p>
                   </div>
 
-                  <div style={{ marginTop: 14 }}>
-                    <ToggleRow
-                      title="Show seal or logo"
-                      hint="Appears at the foot of the poster."
-                      checked={poster.showLogo}
-                      onChange={() => update({ showLogo: !poster.showLogo }, 'show-logo', false)}
-                    />
+                  <div className="typography-reset">
+                    <span>Text elements</span>
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => update({ textSizes: { ...DEFAULT_TEXT_SIZES } }, 'text-sizes-reset', false)}
+                    >
+                      <RotateCcw size={12} />
+                      Reset
+                    </button>
+                  </div>
+                  <div className="text-size-controls">
+                    {TEXT_ROLE_OPTIONS.map((role) => {
+                      const value = Math.round((poster.textSizes?.[role.id] ?? 1) * 100);
+                      const setSize = (percent: number) => update(
+                        { textSizes: { ...poster.textSizes, [role.id]: Math.min(1.6, Math.max(0.6, percent / 100)) } },
+                        `text-size-${role.id}`,
+                        true,
+                      );
+                      return (
+                        <div className="text-size-control" key={role.id}>
+                          <label className="text-size-control__label" htmlFor={`text-size-${role.id}`}>
+                            {role.label}
+                          </label>
+                          <div className="text-size-stepper">
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn--tiny"
+                              aria-label={`Decrease ${role.label} size`}
+                              disabled={value <= 60}
+                              onClick={() => setSize(value - 5)}
+                            >
+                              <Minus size={13} />
+                            </button>
+                            <input
+                              id={`text-size-${role.id}`}
+                              type="range"
+                              min={60}
+                              max={160}
+                              step={5}
+                              value={value}
+                              aria-label={`${role.label} relative size`}
+                              onChange={(event) => setSize(Number(event.target.value))}
+                            />
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn--tiny"
+                              aria-label={`Increase ${role.label} size`}
+                              disabled={value >= 160}
+                              onClick={() => setSize(value + 5)}
+                            >
+                              <Plus size={13} />
+                            </button>
+                            <output>{value}%</output>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Section>
+
+                <Section title="Spacing" khmer="ចន្ទៃអក្សរ">
+                  <div className="spacing-controls">
+                    <div className="compact-setting">
+                      <label htmlFor="block-gap">Block gap</label>
+                      <div className="slider-row">
+                        <input
+                          id="block-gap"
+                          type="range" min={0} max={48} step={1} value={poster.blockGap}
+                          onChange={(event) => update({ blockGap: Number(event.target.value) }, 'block-gap', true)}
+                        />
+                        <output className="slider-row__value">{poster.blockGap}px</output>
+                      </div>
+                    </div>
+                    <div className="compact-setting">
+                      <label htmlFor="recipient-gap">Recipient gap</label>
+                      <div className="slider-row">
+                        <input
+                          id="recipient-gap"
+                          type="range" min={0} max={32} step={1} value={poster.recipientGap}
+                          onChange={(event) => update({ recipientGap: Number(event.target.value) }, 'recipient-gap', true)}
+                        />
+                        <output className="slider-row__value">{poster.recipientGap}px</output>
+                      </div>
+                    </div>
+                    <div className="compact-setting">
+                      <label htmlFor="line-height">Line height</label>
+                      <div className="slider-row">
+                        <input
+                          id="line-height"
+                          type="range" min={1.5} max={2.2} step={0.05} value={poster.lineHeight}
+                          onChange={(event) => update({ lineHeight: Number(event.target.value) }, 'line-height', true)}
+                        />
+                        <output className="slider-row__value">{poster.lineHeight.toFixed(2)}</output>
+                      </div>
+                    </div>
                   </div>
                 </Section>
               </>
@@ -1098,7 +1251,35 @@ export default function App() {
 
                   <div className="photo-tools">
                     <div className="photo-tools__head">
-                      <strong>Framing</strong>
+                      <strong>Portrait size</strong>
+                      <button
+                        type="button"
+                        className="icon-btn icon-btn--tiny"
+                        title="Reset portrait size"
+                        aria-label="Reset portrait size"
+                        onClick={() => update({ portraitSize: 1 }, 'portrait-size-reset', false)}
+                      >
+                        <RotateCcw size={14} />
+                      </button>
+                    </div>
+                    <div className="slider-row">
+                      <input
+                        type="range"
+                        min={60}
+                        max={115}
+                        step={1}
+                        value={Math.round(poster.portraitSize * 100)}
+                        aria-label="Portrait size"
+                        onChange={(event) => update({ portraitSize: Number(event.target.value) / 100 }, 'portrait-size', true)}
+                      />
+                      <span className="slider-row__value">{Math.round(poster.portraitSize * 100)}%</span>
+                    </div>
+                    <p className="seg-hint">Resize the portrait and its frame. Text below adjusts to the available space.</p>
+                  </div>
+
+                  <div className="photo-tools">
+                    <div className="photo-tools__head">
+                      <strong>Photo zoom &amp; position</strong>
                       <button
                         type="button"
                         className="icon-btn icon-btn--tiny"
@@ -1201,7 +1382,7 @@ export default function App() {
 
           <div className="panel__foot">
             <Sparkles size={14} />
-            <span>Each poster keeps its own text, style, fonts and portrait. Duplicate one to make a variant.</span>
+            <span>Changes save automatically. Press <kbd>Ctrl</kbd> + <kbd>Z</kbd> to undo.</span>
           </div>
         </aside>
 

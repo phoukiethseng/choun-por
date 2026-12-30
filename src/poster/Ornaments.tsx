@@ -494,7 +494,7 @@ export function DefaultSeal({
   variant = 'azure',
   className = '',
 }: {
-  variant?: 'azure' | 'emerald' | 'ruby' | 'midnight' | 'plum';
+  variant?: 'azure' | 'emerald' | 'ruby' | 'midnight' | 'plum' | 'saffron' | 'peacock' | 'rose';
   className?: string;
 }) {
   const uid = useUid('seal');
@@ -506,6 +506,9 @@ export function DefaultSeal({
     ruby: { paper: '#FBEBD2', ink: '#7E1327', gold: '#F2C868', lotus: '#A51C33' },
     midnight: { paper: '#F8E9C9', ink: '#191A22', gold: '#EDC46C', lotus: '#B5852E' },
     plum: { paper: '#F8E7D8', ink: '#3E1E50', gold: '#EBC574', lotus: '#7B3A9A' },
+    saffron: { paper: '#FFF8E6', ink: '#7A3412', gold: '#F5D478', lotus: '#D98A24' },
+    peacock: { paper: '#EFF5E7', ink: '#063E47', gold: '#E9B99A', lotus: '#0C777A' },
+    rose: { paper: '#FFF1EA', ink: '#672D43', gold: '#E8C69E', lotus: '#B86476' },
   }[variant];
   const { paper, ink, gold, lotus } = palette;
   return (
@@ -716,6 +719,87 @@ export function KbachHalo({ className = '', tone = 'bronze' }: { className?: str
         <circle r="42" fill="none" strokeWidth="1.6" />
         <circle r="18" fill={`url(#${gold2})`} fillOpacity="0.8" strokeWidth="1.6" />
       </g>
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Signature background motifs for the expanded decorative styles    */
+/* ------------------------------------------------------------------ */
+
+export function SaffronBloom({ className = '' }: { className?: string }) {
+  const uid = useUid('saffron');
+  return (
+    <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
+      <defs>
+        <pattern id={uid} width="150" height="150" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke="#FFE3A0" strokeWidth="1.4" opacity="0.62">
+            <path d="M75 44 C87 55 87 69 75 80 C63 69 63 55 75 44 Z" />
+            <path d="M75 106 C87 95 87 81 75 70 C63 81 63 95 75 106 Z" />
+            <path d="M44 75 C55 63 69 63 80 75 C69 87 55 87 44 75 Z" />
+            <path d="M106 75 C95 63 81 63 70 75 C81 87 95 87 106 75 Z" />
+            <circle cx="75" cy="75" r="9" />
+            <path d="M0 0 L18 18 M150 0 L132 18 M0 150 L18 132 M150 150 L132 132" opacity="0.5" />
+          </g>
+          <g fill="#FFF1BE" opacity="0.52">
+            <circle cx="75" cy="75" r="3.2" />
+            <circle cx="0" cy="0" r="2.6" />
+            <circle cx="150" cy="0" r="2.6" />
+            <circle cx="0" cy="150" r="2.6" />
+            <circle cx="150" cy="150" r="2.6" />
+          </g>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${uid})`} />
+    </svg>
+  );
+}
+
+export function PeacockStars({ className = '' }: { className?: string }) {
+  const uid = useUid('peacock');
+  return (
+    <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
+      <defs>
+        <pattern id={uid} width="160" height="160" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke="#9BE0D4" strokeWidth="1.2" opacity="0.56">
+            <path d="M80 0 L160 80 L80 160 L0 80 Z" />
+            <path d="M80 24 L136 80 L80 136 L24 80 Z" opacity="0.55" />
+            <path d="M80 58 C85 70 90 75 102 80 C90 85 85 90 80 102 C75 90 70 85 58 80 C70 75 75 70 80 58 Z" />
+            <path d="M0 0 L20 20 M160 0 L140 20 M0 160 L20 140 M160 160 L140 140" opacity="0.45" />
+          </g>
+          <g fill="#D6F2E8" opacity="0.58">
+            <circle cx="80" cy="80" r="2.6" />
+            <circle cx="0" cy="0" r="2.2" />
+            <circle cx="160" cy="0" r="2.2" />
+            <circle cx="0" cy="160" r="2.2" />
+            <circle cx="160" cy="160" r="2.2" />
+          </g>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${uid})`} />
+    </svg>
+  );
+}
+
+export function RoseArches({ className = '' }: { className?: string }) {
+  const uid = useUid('rose');
+  return (
+    <svg className={className} width="100%" height="100%" aria-hidden="true" preserveAspectRatio="none">
+      <defs>
+        <pattern id={uid} width="180" height="220" patternUnits="userSpaceOnUse">
+          <g fill="none" stroke="#F4C6C1" strokeWidth="1.25" opacity="0.52">
+            <path d="M20 200 V96 C20 48 56 18 90 18 C124 18 160 48 160 96 V200" />
+            <path d="M38 200 V98 C38 61 61 37 90 37 C119 37 142 61 142 98 V200" opacity="0.6" />
+            <path d="M90 18 C80 35 80 47 90 58 C100 47 100 35 90 18 Z" />
+            <path d="M90 178 C78 163 62 162 50 174 C64 181 77 181 90 178 Z" />
+            <path d="M90 178 C102 163 118 162 130 174 C116 181 103 181 90 178 Z" />
+            <circle cx="90" cy="200" r="4" />
+            <path d="M0 18 H12 M168 18 H180 M0 202 H12 M168 202 H180" opacity="0.5" />
+          </g>
+          <circle cx="90" cy="18" r="2.4" fill="#FFE1D6" opacity="0.6" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill={`url(#${uid})`} />
     </svg>
   );
 }

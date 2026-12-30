@@ -9,7 +9,7 @@ Everything runs in the browser. There is no backend, account or upload step.
 ## What it does
 
 - **Poster library as its own page** — every poster is a separate instance with its own text, portrait, logo, decorative style, ornament density, typefaces, text size and framing.
-- **Six decorative styles** — Royal Azure, Emerald Court, Ruby Crown, Midnight Gold, Royal Plum and Ivory Lotus.
+- **Independent layout and styling** — four text/portrait arrangements, ten decorative styles and separate display/reading fonts.
 - **Khmer typeface control** — 5 display faces × 5 reading faces, with a live type sample.
 - **Custom content** — opening line, occasion/headline, honoree name, title, wishing message, sign-off, portrait, custom logo and seal toggle.
 - **Three ready messages** — New Year, Appointment and Wedding samples in Khmer.
@@ -56,25 +56,31 @@ The editor has three tabs and a live preview:
 - **Quick start** — New Year, Appointment or Wedding Khmer sample text. Loading a sample can be undone.
 - **Opening line** (`សារលិខិតអបអរសាទរ`)
 - **Occasion / headline** — line breaks are preserved.
+- **Addressed to / ជូនចំពោះ** — an independent line before the honoree, defaulting to `សូមគោរពជូនចំពោះ`. Edit it to `សូមគោរពជូន`, `ជូនចំពោះ`, or another address formula; leave blank to hide it.
 - **Honoree name**
 - **Title or position**
 - **Wishing message**
 - **Sign-off / footer**
 
-Each field belongs only to the current poster. Text blocks measure themselves and shrink smoothly when a headline or message is long, so copy stays inside the frame. The fit calculation is monotonic and re-checks after Khmer webfonts finish loading, avoiding clipped diacritics.
+Each field belongs only to the current poster. The composition has a designed semantic hierarchy — honoree name largest, followed by headline, message, opening/address and footer. Each section has a relative size control, so users can tune that hierarchy deliberately instead of being limited to one global size. Text has natural height: long copy wraps instead of being squeezed into a fixed-height box. A shared final fit scales the entire composition only when the chosen sizes and spacing cannot fit, rather than silently collapsing one section. If the poster is still full at the minimum scale, shorten the copy or reduce portrait size. Block spacing, recipient-line spacing and line height are separately adjustable. The address line sits directly above the name in the same recipient block. Every field supports explicit line breaks, and Khmer word wrapping and vertical padding protect stacked vowels and subscripts.
 
 ### Style
 
-- **Decorative style** — six styles with different layouts, portrait frames, patterns and reading orders.
+- **Text & portrait layout** — Arched portrait, Oval court, Editorial or Circular blessing. Controls reading order, portrait shape and sign-off arrangement.
+- **Decorative style** — ten palette-and-motif combinations that can be applied to any layout, shown with miniature poster previews. Style changes preserve layout and font selections.
 - **Ornament detail** — Full, Refined or Minimal. This controls corner kbach, background pattern strength, pedestal/wreath scale and secondary flourishes independently of the style.
 - **Khmer typeface** — separate Display face and Reading face selectors with a live sample.
-- **Text size** — 88%–114% base scale; auto-fit still protects against overflow.
+- **Text size** — 88%–114% overall scale, plus independent 60–160% relative-size steppers for opening, headline, address, name, role, message and sign-off. 100% preserves the designed hierarchy; the shared fit protects the composition from overflow.
+- **Spacing & rhythm** — adjust block gaps (0–48 px), recipient line gaps (0–32 px), and line height (1.50–2.20), independently of type size.
+- **Line breaks** — every text field supports explicit new lines; they are preserved in the preview and PNG export.
+- **Depth & shadow** — adjustable added drop shadow (0–100%) behind the portrait, decorative frame and seal, plus an optional tight text shadow. Effects are independent of layout, saved per poster, and included in PNG exports.
 - **Show seal or logo** — toggle the mark at the foot of the poster.
 
 ### Portrait
 
 - Upload or drag-and-drop a portrait (JPG, PNG, WebP or SVG, up to 12 MB). Large images are downscaled in the browser before use.
-- **Framing** — zoom from 100% to 240% and drag the portrait directly on the poster to reposition it.
+- **Portrait size** — resize the entire portrait and decorative frame from 60% to 115%. Text below follows the frame and fits into the remaining space.
+- **Photo zoom & position** — zoom the image inside its frame from 100% to 240% and drag it directly on the poster to reposition it.
 - **Seal or logo** — keep the default lotus committee seal or upload a custom logo (PNG transparency and SVG are preserved). Toggle it on or off.
 - Photos, logos and text never leave the browser.
 
@@ -84,12 +90,16 @@ Each field belongs only to the current poster. Text blocks measure themselves an
 | --- | --- | --- |
 | **Royal Azure** | <img src="docs/previews/azure.jpg" width="230" /> | Bright azure diamond lattice, arched gold frame, lotus pedestal, Moul name below the portrait. Inspired by the first reference. |
 | **Emerald Court** | <img src="docs/previews/emerald.jpg" width="230" /> | Deep emerald silk weave, oval kbach wreath, small opening lines, gold name above the portrait. Inspired by the second reference. |
+| **Emerald Blessing** | Circular portrait | Forest green with a warm overhead glow, gold floral corners and double border. Honoree and role above the circular portrait, occasion below between diamond rules, gold blessing text and a rounded, boxed sign-off. Inspired by the additional supplied reference. |
 | **Ruby Crown** | <img src="docs/previews/ruby.jpg" width="230" /> | Lacquer crimson with golden sunburst, oval wreath and warm gold lettering. Festive and auspicious. |
 | **Midnight Gold** | <img src="docs/previews/midnight.jpg" width="230" /> | Obsidian/charcoal with golden rays, lattice and the arched lotus pedestal. A formal evening counterpart to Royal Azure. |
 | **Royal Plum** | <img src="docs/previews/plum.jpg" width="230" /> | Majestic purple with a soft sunburst, oval kbach wreath and warm gold type. |
 | **Ivory Lotus** | <img src="docs/previews/ivory.jpg" width="230" /> | Warm ivory paper, bronze kbach crest, subtle halo medallion, thin bronze frame and generous white space. An editorial, gallery-style option. |
+| **Saffron Dawn** | Marigold motif | Glowing saffron with a repeating marigold lattice, pale gold details and warm ivory lettering. Joyful and radiant. |
+| **Peacock Teal** | Star motif | Deep peacock teal with a star-and-diamond lattice, rose-gold frame and soft cream lettering. Elegant and celestial. |
+| **Rose Quartz** | Arch motif | Dusky rose with delicate arch filigree, champagne-gold accents and blush-white lettering. Romantic and refined. |
 
-Every style uses the same content fields but arranges them differently. Switching style keeps the poster’s words, portrait, logo and typeface choices.
+The table above describes the original theme/layout pairings plus the expanded decorative styles. Layout and decorative style are independently selectable: all four layouts work with all ten palettes and motifs. Switching either keeps the poster’s words, portrait, logo and typeface choices. Existing saved posters automatically retain their original layout when first loaded.
 
 ## Khmer typefaces
 
@@ -129,7 +139,7 @@ Khmer clusters, subscript consonants and stacked vowels are demanding at small s
 
 1. **Hinted, full-weight text** — no geometric-precision rendering, no synthetic bold, no thin faux smoothing, and a heavier 600 weight for reading text.
 2. **Less blur** — body copy uses only a crisp 1 px shadow; yellow/gold headings use a tight offset shadow rather than a wide glow.
-3. **Auto-fitting** — long text shrinks in measured steps after fonts finish loading, keeping every line inside its frame.
+3. **Auto-fitting** — a bounded search measures actual text width and height after fonts finish loading. Text can both shrink and grow when content, font or portrait size changes.
 4. **Inspection zoom** — the preview toolbar shows the real on-screen percentage. **Fit** shows the whole poster; **1:1** shows it at actual size and the stage becomes scrollable for panning. **+/−** zoom around the current centre.
 
 ## Export
@@ -159,7 +169,7 @@ Formal Khmer congratulatory posters and messages usually follow a recognizable o
 5. **Blessing body** — `សូមបួងសួង…`, `សូមជូនពរ…` wishes for health, happiness, success and prosperity.
 6. **Sign-off and seal** — committee, family or organisation, with a circular seal or logo.
 
-The editor fields and the three sample messages follow this structure. The two portrait layouts reflect the references: in Royal Azure the name and title sit below the portrait; in Emerald Court, Ruby Crown, Midnight Gold and Royal Plum the name sits above the oval/arch and the role opens the body below.
+The editor fields and the three sample messages follow this structure. Arched portrait puts the name and title below the portrait; Oval court puts the name above and the role below. Editorial puts all introductory text above a smaller portrait. Circular blessing puts the name and role above the portrait, the occasion below, and the sign-off inside a rounded box.
 
 ### Kbach ornament roles
 
@@ -182,9 +192,18 @@ Ornament density (Full / Refined / Minimal) lets a host keep the same decorative
 
 ### Colour and pattern themes
 
-The references use saturated jewel tones with gold: azure with a diamond lattice and yellow type, and deep emerald with a fine silk weave and cream type. Research into Khmer wishing-letter tools and ornament resources shows a wider ceremonial palette: royal gold, imperial navy, ruby crimson, emerald, lotus bronze, royal purple, ivory silk and obsidian with gold. The six styles cover those families, with motifs chosen per palette: diamond lattice, silk weave, sunburst, and paper/watermark.
+The references use saturated jewel tones with gold: azure with yellow type, and deep emerald with cream type. Ten decorative palettes and signature motifs cover these families independently of the chosen text and portrait layout.
 
 ### Sources consulted
+
+Address-line references consulted for the independent `ជូនចំពោះ` field:
+
+- [KhSearch congratulatory-letter example](https://legacy.khsearch.com/qna/20638) explicitly places `ជូនចំពោះ` before the recipient’s name and title.
+- [KhSearch wishing-letter example](https://legacy.khsearch.com/qna/20640) uses a standalone `សូមគោរពជូន` address line.
+- [National Election Committee wishing-letter collection](https://nec.gov.kh/khmer/category/333) documents `គោរពជូន`, `សូមគោរពជូន` and `ជូនចំពោះ` variants.
+- [Ministry of Agriculture wishing message](https://maff.gov.kh/newsdetail/Svb0IOE7Co?lang=kh) uses `សូមគោរពជូន` before the honoree and position.
+
+These textual references inform the address hierarchy; the supplied poster image informs the circular portrait composition.
 
 - Supplied references `pasted-image-1.png` and `pasted-image-2.png` (Royal Azure and Emerald Court layouts).
 - [Khmer Kbach & Ornament Design — Prasatt Element](https://prasattelement.net/2026/12/khmer-kbach-ornament-design.html) — kbach anatomy, crest/pedestal/halo roles, type pairing and white-space guidance.
@@ -228,7 +247,7 @@ src/
   App.tsx                 library/editor shell, top bar, editor tabs, export flow
   components/
     PosterLibrary.tsx     management page: live poster cards and actions
-    TemplateThumb.tsx     small CSS previews for the six style cards
+    TemplateThumb.tsx     small CSS previews for the ten style cards
   data/presets.ts         sample messages, style metadata, font options, defaults
   hooks/usePosterWorkspace.ts  multi-poster reducer, per-poster history, autosave, migration
   lib/
@@ -237,7 +256,7 @@ src/
   poster/
     PosterRenderer.tsx    Royal Azure/Midnight, Court (Emerald/Ruby/Plum), Ivory layouts
     Ornaments.tsx         vector kbach corners, crest, halo, pedestal, wreath, seals
-    useFitText.ts         monotonic auto-fit measurement for Khmer text
+    useFitText.ts         width/height fitting with font and frame remeasurement
   styles.css              app chrome, library, responsive layout, all poster styles
 docs/previews/            screenshots and sample exports used in this README
 ```
