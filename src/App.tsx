@@ -599,8 +599,9 @@ export default function App() {
     const originY = poster.photoY;
 
     const onMove = (moveEvent: PointerEvent) => {
-      const nextX = originX - ((moveEvent.clientX - startX) / Math.max(rect.width, 1)) * 100;
-      const nextY = originY - ((moveEvent.clientY - startY) / Math.max(rect.height, 1)) * 100;
+      // Translate follows the pointer: dragging right/down moves the portrait right/down.
+      const nextX = originX + ((moveEvent.clientX - startX) / Math.max(rect.width, 1)) * 100;
+      const nextY = originY + ((moveEvent.clientY - startY) / Math.max(rect.height, 1)) * 100;
       update({ photoX: nextX, photoY: nextY }, 'photo-drag', true);
     };
 
