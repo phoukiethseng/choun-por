@@ -1,12 +1,13 @@
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import {
+  ARTBOARDS,
   BORDERS,
   DEFAULT_TEXT_SIZES,
-  DEFAULT_TYPE_SCALE,
   LAYOUTS,
   TEMPLATES,
   TEXT_ROLE_FIELDS,
   TYPE_BASE_EM,
+  modularTypeScale,
   orderBlocks,
   type PosterState,
   type TextOrderId as TextRoleId,
@@ -31,6 +32,10 @@ import { useFitText } from './useFitText';
 
 export const POSTER_WIDTH = 1080;
 export const POSTER_HEIGHT = 1620;
+
+export function artboardFor(poster: Pick<PosterState, 'format'>) {
+  return ARTBOARDS[poster.format] ?? ARTBOARDS.print;
+}
 
 // SVG presentation attributes must contain literal colors: html-to-image does
 // not resolve CSS custom properties inside serialized SVG attributes.
@@ -65,25 +70,34 @@ interface TemplateProps {
   interactive?: boolean;
   onPhotoPointerDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
   logoUrl: string | null;
+  /** Preview-only motion. Exports and library thumbnails omit this. */
+  animated?: boolean;
+  paused?: boolean;
 }
 
 function layoutStyle(poster: PosterState): CSSProperties {
   const strength = poster.shadowStrength ?? 0.35;
   const ink = poster.template === 'ivory' ? '51, 35, 18' : '0, 0, 0';
   const roles = Object.keys(DEFAULT_TEXT_SIZES) as TextRoleId[];
-  const layoutScale = LAYOUTS[poster.layout]?.typeScale ?? DEFAULT_TYPE_SCALE;
-  const themeScale = TEMPLATES[poster.template]?.typeScale ?? {};
+  const layoutMeta = LAYOUTS[poster.layout];
+  const themeMeta = TEMPLATES[poster.template];
+  // One modular scale per poster: layout ratio plus a small theme shift. Every
+  // role is a whole-number step on that scale, so hierarchy stays geometric.
+  const ratio = layoutMeta.ratio + (themeMeta?.typeRatioShift ?? 0);
+  const typeScale = modularTypeScale(layoutMeta.steps, ratio);
+  const artboard = artboardFor(poster);
   return {
+    '--poster-w': `${artboard.width}px`,
+    '--poster-h': `${artboard.height}px`,
+    '--motion-unit': `${1 / Math.max(0.5, poster.motionSpeed ?? 1)}s`,
     '--portrait-size': poster.portraitSize ?? 1,
     '--block-gap': `${poster.blockGap ?? 14}px`,
     '--recipient-gap': `${poster.recipientGap ?? 6}px`,
-    '--copy-line-height': poster.lineHeight ?? 1.85,
+    '--copy-line-height': poster.lineHeight ?? 1.75,
     '--type-base': TYPE_BASE_EM,
+    '--type-ratio': ratio,
     ...Object.fromEntries(
-      roles.map((role) => [
-        `--type-mult-${role}`,
-        (layoutScale[role] ?? 1) * (themeScale[role] ?? 1),
-      ]),
+      roles.map((role) => [`--type-mult-${role}`, typeScale[role]]),
     ),
     ...Object.fromEntries(
       roles.map((role) => [
@@ -160,8 +174,10 @@ function PatternLayer({ poster }: { poster: PosterState }) {
   }
 
   return (
-    <div className="poster-pattern-layer" style={{ opacity }} aria-hidden="true">
-      {parts}
+    <div className="poster-pattern-motion" aria-hidden="true">
+      <div className="poster-pattern-layer" style={{ opacity }}>
+        {parts}
+      </div>
     </div>
   );
 }
@@ -170,15 +186,37 @@ function PatternLayer({ poster }: { poster: PosterState }) {
 /*  Frame + kbach border layer                                         */
 /* ------------------------------------------------------------------ */
 
+export function circleFramePath(width: number, height: number) {
+  const r = Math.min(52, width * 0.05, height * 0.04);
+  const inset = 48;
+  const left = 100;
+  const right = width - 100;
+  const top = inset;
+  const bottom = height - inset;
+  return [
+    `M${left} ${top}`,
+    `H${right - r}`,
+    `Q${right} ${top} ${right} ${top + r}`,
+    `V${bottom - r}`,
+    `Q${right} ${bottom} ${right - r} ${bottom}`,
+    `H${left + r}`,
+    `Q${left} ${bottom} ${left} ${bottom - r}`,
+    `V${top + r}`,
+    `Q${left} ${top} ${left + r} ${top}`,
+    'Z',
+  ].join(' ');
+}
+
 function PosterFrame({ poster }: { poster: PosterState }) {
   const { layout, template } = poster;
   const accent = FRAME_ACCENTS[template];
+  const { width, height } = artboardFor(poster);
   if (layout === 'circle') {
     return (
-      <svg className="bl-frame" viewBox="0 0 1080 1620" aria-hidden="true">
+      <svg className="bl-frame" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
         <g fill="none" stroke={accent} strokeWidth="3">
-          <path d="M100 48 H980 Q989 98 1032 108 V1512 Q989 1522 980 1572 H100 Q91 1522 48 1512 V108 Q91 98 100 48 Z" />
-          <path d="M64 66 H1016 V1554 H64 Z" strokeOpacity=".75" />
+          <path d={circleFramePath(width, height)} />
+          <path d={`M64 66 H${width - 64} V${height - 66} H64 Z`} strokeOpacity=".75" />
         </g>
       </svg>
     );
@@ -192,12 +230,12 @@ function PosterFrame({ poster }: { poster: PosterState }) {
       ? [28, 41, 2.4, 1]
       : [24, 37, 2.6, 1];
   return (
-    <svg className="poster-frame" viewBox="0 0 1080 1620" aria-hidden="true">
+    <svg className="poster-frame" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       <rect
         x={outer + outerWidth / 2}
         y={outer + outerWidth / 2}
-        width={POSTER_WIDTH - (outer * 2 + outerWidth)}
-        height={POSTER_HEIGHT - (outer * 2 + outerWidth)}
+        width={width - (outer * 2 + outerWidth)}
+        height={height - (outer * 2 + outerWidth)}
         fill="none"
         stroke={accent}
         strokeWidth={outerWidth}
@@ -205,8 +243,8 @@ function PosterFrame({ poster }: { poster: PosterState }) {
       <rect
         x={inner + innerWidth / 2}
         y={inner + innerWidth / 2}
-        width={POSTER_WIDTH - (inner * 2 + innerWidth)}
-        height={POSTER_HEIGHT - (inner * 2 + innerWidth)}
+        width={width - (inner * 2 + innerWidth)}
+        height={height - (inner * 2 + innerWidth)}
         fill="none"
         stroke={accent}
         strokeWidth={innerWidth}
@@ -225,6 +263,7 @@ function Background({ poster }: { poster: PosterState }) {
     <>
       <div className="composition-background" />
       <PatternLayer poster={poster} />
+      <div className="poster-motion-sheen" aria-hidden="true" />
       {layout === 'editorial' ? <KbachHalo tone={tone} className="iv-halo" /> : null}
       <div className={`${family}-glow`} />
       {border.features.frame ? <PosterFrame poster={poster} /> : null}
@@ -242,13 +281,15 @@ function Background({ poster }: { poster: PosterState }) {
 
 function Portrait({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
   const image = (
-    <img
-      className="poster-photo"
-      src={poster.photo}
-      alt=""
-      draggable={false}
-      style={{ transform: `translate(${poster.photoX}%, ${poster.photoY}%) scale(${poster.photoZoom})` }}
-    />
+    <div className="poster-photo-motion">
+      <img
+        className="poster-photo"
+        src={poster.photo}
+        alt=""
+        draggable={false}
+        style={{ transform: `translate(${poster.photoX}%, ${poster.photoY}%) scale(${poster.photoZoom})` }}
+      />
+    </div>
   );
   const pointer = interactive ? onPhotoPointerDown : undefined;
   const active = interactive ? 'is-interactive' : '';
@@ -302,15 +343,16 @@ function Signature({ poster, logoUrl }: TemplateProps) {
 
 export function PosterRenderer(props: TemplateProps) {
   const { poster } = props;
-  const { layout, template } = poster;
+  const { layout, template, format } = poster;
+  const artboard = artboardFor(poster);
   // Individual controls shape the type ramp. One final fit protects the whole
   // composition proportionally when the chosen sizes/gaps cannot all fit.
   const typography = useFitText([
     poster.kicker, poster.headline, poster.salutation, poster.name, poster.role,
     poster.message, poster.footer, poster.textScale, poster.displayFont,
-    poster.bodyFont, poster.portraitSize, poster.showLogo, layout, template,
+    poster.bodyFont, poster.portraitSize, poster.showLogo, layout, template, format,
     poster.textSizes, poster.textOrder, poster.blockGap, poster.recipientGap, poster.lineHeight,
-  ], 0.45);
+  ], 0.45, format === 'story' ? 1.1 : format === 'print' ? 1 : format === 'feed' ? 0.98 : 0.92);
   const family = layout === 'arch' ? (template === 'midnight' ? 'midnight' : 'azure')
     : layout === 'editorial' ? 'ivory'
       : layout === 'circle' ? 'emerald-blessing'
@@ -338,12 +380,16 @@ export function PosterRenderer(props: TemplateProps) {
 
   return (
     <div
-      className={`poster poster--${family} poster--flow`}
+      className={`poster poster--${family} poster--flow ${props.animated ? 'is-animated' : ''} ${props.paused ? 'is-motion-paused' : ''}`.trim()}
       style={layoutStyle(poster)}
       lang="km"
       data-template={template}
       data-theme={template}
       data-layout={layout}
+      data-format={format}
+      data-motion={poster.motion}
+      data-width={artboard.width}
+      data-height={artboard.height}
       data-pattern={poster.pattern}
       data-border={poster.border}
       data-display={poster.displayFont}

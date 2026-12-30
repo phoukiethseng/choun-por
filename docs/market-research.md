@@ -4,6 +4,8 @@
 **Subject:** Choun Por — Khmer Wishing Studio (this repository)
 **Method:** Public web review of competing tools, app-store listings, template platforms and adjacent Khmer design products. Findings are based on publicly visible pages at the time of research; features and prices may change and were not verified by sign-up or purchase.
 
+> **Note:** This is the round 1 report. Its baseline assumptions (localStorage, 5 × 5 fonts, English-only UI, no PDF) have since been superseded by the current working tree. See [`market-research-round2.md`](market-research-round2.md) for the updated competitive landscape and prioritised competitiveness ideas.
+
 ---
 
 ## 1. Executive summary

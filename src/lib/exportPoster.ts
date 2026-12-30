@@ -1,6 +1,11 @@
 import { toCanvas } from 'html-to-image';
 import { BORDERS, type BorderId } from '../data/presets';
-import { FRAME_ACCENTS, POSTER_HEIGHT, POSTER_WIDTH } from '../poster/PosterRenderer';
+import {
+  FRAME_ACCENTS,
+  POSTER_HEIGHT,
+  POSTER_WIDTH,
+  circleFramePath,
+} from '../poster/PosterRenderer';
 
 type FrameTheme = keyof typeof FRAME_ACCENTS;
 type FrameLayout = 'arch' | 'oval' | 'editorial' | 'circle';
@@ -23,6 +28,17 @@ const FONT_REQUESTS: Array<[string, string]> = [
   ['800 32px "Noto Serif Khmer"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
   ['600 20px "Kantumruy Pro"', 'គណៈកម្មាធិការរៀបចំពិធី រាជធានីភ្នំពេញ'],
   ['700 20px "Kantumruy Pro"', 'គណៈកម្មាធិការរៀបចំពិធី រាជធានីភ្នំពេញ'],
+  ['400 48px "Preahvihear"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
+  ['400 48px "Kdam Thmor Pro"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
+  ['400 48px "Odor Mean Chey"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
+  ['400 48px "Moulpali"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
+  ['400 48px "Dangrek"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
+  ['400 48px "Taprom"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
+  ['400 48px "Freehand"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
+  ['400 32px "Koh Santepheap"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
+  ['700 32px "Koh Santepheap"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
+  ['400 32px "Suwannaphum"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
+  ['700 32px "Suwannaphum"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
 ];
 
 export async function ensureFontsAndImages(node: HTMLElement) {
@@ -64,6 +80,16 @@ export async function settleComposition(node: HTMLElement) {
   }
 }
 
+function posterSize(node: HTMLElement): { width: number; height: number } {
+  const poster = node.querySelector<HTMLElement>('.poster') ?? node.closest<HTMLElement>('.poster');
+  const width = Number(poster?.dataset.width);
+  const height = Number(poster?.dataset.height);
+  if (Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0) {
+    return { width, height };
+  }
+  return { width: POSTER_WIDTH, height: POSTER_HEIGHT };
+}
+
 function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: number) {
   const poster = node.querySelector<HTMLElement>('.poster') ?? node.closest<HTMLElement>('.poster');
   if (!poster) return;
@@ -73,6 +99,7 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
   const accent = FRAME_ACCENTS[theme];
   if (!accent) return;
   if (!BORDERS[border]?.features.frame) return;
+  const { width, height } = posterSize(node);
 
   const context = canvas.getContext('2d');
   if (!context) return;
@@ -83,9 +110,9 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
 
   if (layout === 'circle') {
     context.lineWidth = 3;
-    context.stroke(new Path2D('M100 48 H980 Q989 98 1032 108 V1512 Q989 1522 980 1572 H100 Q91 1522 48 1512 V108 Q91 98 100 48 Z'));
+    context.stroke(new Path2D(circleFramePath(width, height)));
     context.globalAlpha = 0.75;
-    context.stroke(new Path2D('M64 66 H1016 V1554 H64 Z'));
+    context.stroke(new Path2D(`M64 66 H${width - 64} V${height - 66} H64 Z`));
   } else {
     const [outer, inner, outerWidth, innerWidth] = layout === 'arch'
       ? [30, 45, 3.5, 1.3]
@@ -94,11 +121,11 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
         : [24, 37, 2.6, 1];
     context.lineWidth = outerWidth;
     context.strokeRect(outer + outerWidth / 2, outer + outerWidth / 2,
-      POSTER_WIDTH - (outer * 2 + outerWidth), POSTER_HEIGHT - (outer * 2 + outerWidth));
+      width - (outer * 2 + outerWidth), height - (outer * 2 + outerWidth));
     context.globalAlpha = 0.76;
     context.lineWidth = innerWidth;
     context.strokeRect(inner + innerWidth / 2, inner + innerWidth / 2,
-      POSTER_WIDTH - (inner * 2 + innerWidth), POSTER_HEIGHT - (inner * 2 + innerWidth));
+      width - (inner * 2 + innerWidth), height - (inner * 2 + innerWidth));
   }
   context.restore();
 }
@@ -106,9 +133,10 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
 export async function renderPosterToCanvas(node: HTMLElement, scale: 1 | 2 | 3): Promise<HTMLCanvasElement> {
   await ensureFontsAndImages(node);
   await settleComposition(node);
+  const { width, height } = posterSize(node);
   const options = {
-    width: POSTER_WIDTH,
-    height: POSTER_HEIGHT,
+    width,
+    height,
     pixelRatio: scale,
     cacheBust: true,
     backgroundColor: '#0b2340',
@@ -116,8 +144,8 @@ export async function renderPosterToCanvas(node: HTMLElement, scale: 1 | 2 | 3):
       transform: 'none',
       transformOrigin: 'top left',
       margin: '0',
-      width: `${POSTER_WIDTH}px`,
-      height: `${POSTER_HEIGHT}px`,
+      width: `${width}px`,
+      height: `${height}px`,
     },
   };
 
@@ -141,6 +169,32 @@ export async function renderPosterToCanvas(node: HTMLElement, scale: 1 | 2 | 3):
 export async function renderPosterToPng(node: HTMLElement, scale: 1 | 2 | 3): Promise<string> {
   const canvas = await renderPosterToCanvas(node, scale);
   return canvas.toDataURL('image/png');
+}
+
+export function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error(`Could not encode ${mime}.`));
+      },
+      mime,
+      quality,
+    );
+  });
+}
+
+export function scaleCanvas(source: HTMLCanvasElement, scale: number): HTMLCanvasElement {
+  if (scale === 1) return source;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) return source;
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 export function downloadBlob(blob: Blob, filename: string) {

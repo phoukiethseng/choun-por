@@ -8,18 +8,23 @@ Everything runs in the browser. There is no backend, account or upload step. The
 
 ## What it does
 
-- **Poster library as its own page** — every poster is a separate instance with its own text, portrait, logo, layout, theme, pattern, border, typefaces, text size and framing.
+- **Poster library as its own page** — every poster is a separate instance with its own text, portrait, logo, layout, theme, pattern, border, typefaces, text size, artboard format and framing.
 - **Composable template system** — layout, theme palette, background pattern and border/kbach are independent axes that can be mixed freely, with ten curated presets as starting recipes.
+- **Occasion Quick Start** — 14 occasion packs with ready Khmer copy and 28 curated looks; browse by occasion, then apply a full recipe, apply style only, or create a new poster.
+- **Four artboard formats** — 2:3 poster/print, 4:5 feed, 1:1 square and 9:16 story/reel, reflowed from the same content.
+- **Brand kits** — save an organisation's or client's logo/seal, fonts, colours, pattern, border and sign-off, then apply identity only or the full style as one undoable step.
+- **Batch personalisation** — paste names or import CSV (name, role, headline, footer, photo), optionally match photos by file name, preview warnings, then export images in a ZIP and/or a multi-page print PDF. Up to 100 recipients, processed locally.
 - **Layout & order controls** — four text/portrait arrangements, independent relative sizes for every text role, spacing/line-height controls, and reordering of text blocks within each layout’s stacks.
 - **In-depth theme controls** — ten palettes, ten background patterns with a strength slider, four border/kbach treatments and depth/shadow controls.
-- **Khmer typeface control** — 5 display faces × 5 reading faces, with a live type sample.
+- **Khmer typeface control** — 12 display faces × 7 reading faces, with a live type sample.
 - **Custom content** — opening line, occasion/headline, honoree name, title, wishing message, sign-off, portrait, custom logo and seal toggle.
-- **Three ready messages** — New Year, Appointment and Wedding samples in Khmer.
+- **Ready messages** — 14 occasion samples in Khmer, including New Year, Pchum Ben, Water Festival, Visak Bochea, Women's Day, birthday, graduation, retirement, opening, thank-you, appointment, wedding, anniversary and condolence.
 - **Clarity tools** — automatic text fitting, 1:1 preview with scrolling/panning, crisp webfonts and high-resolution export.
-- **PNG export** at 1080 × 1620, 2160 × 3240 or 3240 × 4860 px with fonts embedded.
+- **Image export** at 1×, 2× or 3× as PNG, JPG or WebP, in the active artboard format.
 - **Print PDF export** at 300 DPI with A4/A5/A3/Letter and exact 2:3 photo/poster sizes, optional 3 mm or 5 mm bleed, crop marks and trim/bleed boxes.
+- **Preview motion** — Still, Gentle, Ceremonial and Festive motion presets with a speed slider and pause/play control. Animates the live editor preview only; exports stay static for now.
 - **Khmer / English UI toggle** for the whole interface, remembered on the device.
-- **Project backup** — export every poster (text, styles, fonts, portraits, logos) as a JSON file and import it on another device.
+- **Project backup** — export every poster and brand kit (text, styles, fonts, portraits, logos) as a JSON file and import it on another device.
 - **IndexedDB storage** for large portraits, with localStorage fallback and automatic migration of older saves.
 - **Installable PWA** with an offline app shell and a mobile **Preview / Edit** pane switch.
 - **Autosave** in the browser, with undo/redo per poster.
@@ -69,7 +74,7 @@ The editor has three tabs — **Content**, **Style** and **Portrait** — at the
 - **Wishing message**
 - **Sign-off / footer**
 
-Each field belongs only to the current poster. The composition has a designed semantic hierarchy — honoree name largest, followed by headline, message, opening/address and footer. All message text shares one base size; each layout supplies role multipliers over that base (and a theme may optionally add its own multiplier), with the per-role steppers applied on top. This means 100% always means “the active layout/theme’s default for this role”, and new layouts/themes can define their own typographic hierarchy without editing CSS. Text has natural height: long copy wraps instead of being squeezed into a fixed-height box. A shared final fit scales the entire composition only when the chosen sizes and spacing cannot fit, rather than silently collapsing one section. If the poster is still full at the minimum scale, shorten the copy or reduce portrait size. Block spacing, recipient-line spacing and line height are separately adjustable. The address line sits directly above the name in the same recipient block. Every field supports explicit line breaks, and Khmer word wrapping and vertical padding protect stacked vowels and subscripts.
+Each field belongs only to the current poster. The composition has a designed semantic hierarchy built on a **modular type scale**: all message text shares one base size (30 px at fit 1) and every role sits on a whole-number step of one constant ratio, so there are only five sizes for seven roles instead of arbitrary per-field values. The default step map is sign-off at −1; opening, address and message at 0; role at +1; occasion/headline at +2; and honoree name at +4. Opening and address therefore sit at body size instead of dropping to a tiny label size. Each layout sets the scale ratio (arch 1.125, oval 1.11, editorial 1.13, circle 1.115) and each theme adds a small ratio shift (Ivory Lotus is the tightest at −0.02, Ruby Crown the widest at +0.01) — hierarchy stays geometric for every layout and style. Per-role steppers apply on top of that. Each role also has its own leading derived from the line-height slider — display lines and labels sit tighter (about 1.5) while the wishing message keeps the full reading line height (1.75 by default) — and each typeface carries an optical size correction so Moul, Koulen, Freehand and the other faces keep a consistent perceived size. This means 100% always means “the active layout/theme/font default for this role”, and new layouts, themes and faces can define their own typographic hierarchy without editing CSS. Text has natural height: long copy wraps instead of being squeezed into a fixed-height box. A shared final fit scales the entire composition only when the chosen sizes and spacing cannot fit, rather than silently collapsing one section. If the poster is still full at the minimum scale, shorten the copy or reduce portrait size. Block spacing, recipient-line spacing and line height are separately adjustable. The address line sits directly above the name in the same recipient block. Every field supports explicit line breaks, and Khmer word wrapping and vertical padding protect stacked vowels and subscripts.
 
 ### Style
 
@@ -78,9 +83,9 @@ Each field belongs only to the current poster. The composition has a designed se
 - **Background pattern** — None, Diamond lattice, Silk weave, Sunburst, Silk + sunburst, Lattice + rays, Paper grain, Saffron bloom, Peacock stars or Rose arches, with a 0–100% strength slider. Pattern colours follow the active theme.
 - **Border & kbach** — Frame + kbach, Frame only, Kbach corners or None. Frame geometry follows the active layout.
 - **Text order** — move text blocks up/down within the stacks the active layout supports (heading order, honoree block order, and role/message order below the oval portrait). Auto-fit keeps the composition inside the frame.
-- **Khmer typeface** — separate Display face and Reading face selectors with a live sample.
-- **Text size** — 88%–114% overall scale, plus independent 60–160% relative-size steppers for opening, headline, address, name, role, message and sign-off. 100% preserves the active layout/theme hierarchy; the shared base size and multipliers keep every role on one formula, and the shared fit protects the composition from overflow.
-- **Spacing & rhythm** — adjust block gaps (0–48 px), recipient line gaps (0–32 px), and line height (1.50–2.20), independently of type size.
+- **Khmer typeface** — separate Display face and Reading face selectors (12 × 7 faces) with a live sample.
+- **Text size** — 88%–114% overall scale, plus independent 60–160% relative-size steppers for opening, headline, address, name, role, message and sign-off. 100% preserves the active layout/theme hierarchy; the shared base size, modular scale (layout ratio + theme shift), and per-face optical correction keep every role on one formula, and the shared fit protects the composition from overflow.
+- **Spacing & rhythm** — adjust block gaps (0–48 px), recipient line gaps (0–32 px), and line height (1.50–2.20), independently of type size. Each role derives its own leading from this value so display lines stay tight while body copy remains airy.
 - **Line breaks** — every text field supports explicit new lines; they are preserved in the preview and PNG/PDF export.
 - **Depth & shadow** — adjustable added drop shadow (0–100%) behind the portrait, decorative frame and seal, plus an optional text drop shadow that scales with each role’s type size and the strength slider. Effects are independent of layout, saved per poster, and included in PNG and PDF exports.
 - **Show seal or logo** — toggle the mark at the foot of the poster.
@@ -128,13 +133,20 @@ See [docs/ui-design-rules.md](docs/ui-design-rules.md). In short: **a button, ta
 
 ![Khmer typeface picker](docs/previews/typefaces.jpg)
 
-**Display faces** (honoree name and the opening line in Royal Azure):
+**Display faces** (honoree name):
 
 - **Moul** — classic ceremonial rounded display
 - **Bayon** — bold, stately, geometric
 - **Koulen** — condensed and very clear on screen
 - **Angkor** — ornate and decorative
 - **Noto Serif Khmer** (800) — editorial serif
+- **Preahvihear** — temple-inspired classic
+- **Kdam Thmor Pro** — modern and bold
+- **Odor Mean Chey** — rounded traditional
+- **Moulpali** — heavy ceremonial
+- **Dangrek** — strong and condensed
+- **Taprom** — ornate flourish
+- **Freehand** — handwritten and warm
 
 **Reading faces** (headline, title, message, sign-off):
 
@@ -143,6 +155,8 @@ See [docs/ui-design-rules.md](docs/ui-design-rules.md). In short: **a button, ta
 - **Kantumruy Pro** — clear, modern sans
 - **Hanuman** — classic bookish serif
 - **Noto Sans Khmer** — clean sans-serif
+- **Koh Santepheap** — contemporary and open
+- **Suwannaphum** — traditional serif
 
 Suggested pairings:
 
@@ -153,6 +167,11 @@ Suggested pairings:
 | Bold and traditional | Bayon | Battambang |
 | Ornate and literary | Angkor | Hanuman |
 | Modern editorial | Noto Serif Khmer | Noto Sans Khmer |
+| Temple classic | Preahvihear | Koh Santepheap |
+| Bold contemporary | Kdam Thmor Pro | Koh Santepheap |
+| Warm and traditional | Odor Mean Chey | Suwannaphum |
+| Heavy ceremonial | Moulpali | Suwannaphum |
+| Handwritten greeting | Freehand | Kantumruy Pro |
 
 Font previews: [Koulen + Kantumruy Pro](docs/previews/type-koulen.jpg) · [Bayon + Battambang](docs/previews/type-bayon.jpg) · [Angkor + Hanuman](docs/previews/type-angkor.jpg) · [Noto Serif + Noto Sans](docs/previews/type-notoserif.jpg)
 
@@ -194,9 +213,11 @@ Print PDFs are rendered at 300 DPI from the full-size poster and placed inside a
 - **Crop marks** — drawn in the bleed area when bleed is enabled.
 - On A-series/Letter pages the 2:3 poster is centred inside the trim and the remaining margin is filled with the poster's edge colour; on the 10 × 15 cm and 20 × 30 cm sizes it fills the trim exactly.
 
-Exports are rendered from an unscaled full-size copy of the poster, with all used Khmer fonts and uploaded images embedded. Files are named like `chounpor-emerald-wedding-blessing-2026-12-30-2x.png` or `chounpor-azure-…-a4-bleed3mm.pdf`. Export quality is chosen independently of the open poster; filenames include the poster slug when it has Latin characters.
+Exports are rendered from an unscaled full-size copy of the poster, with all used Khmer fonts and uploaded images embedded. Files are named like `chounpor-emerald-wedding-blessing-2026-12-30-2x.png`, `chounpor-azure-…-4x5-…-1x.jpg` or `chounpor-azure-…-a4-bleed3mm.pdf`. Export quality and image format (PNG, JPG, WebP) are chosen independently of the open poster; filenames include the poster slug when it has Latin characters and the artboard ratio. Print PDF pages use the active artboard fitted inside the trim box; batch mode adds one page per recipient.
 
 ## Design research notes
+
+See [round 1 market research](docs/market-research.md) and [round 2 market research](docs/market-research-round2.md) for the competitive landscape and prioritised competitiveness ideas.
 
 The builder was shaped by studying how Khmer wishing and congratulatory posters are actually composed, alongside the two supplied references.
 
@@ -260,7 +281,7 @@ No stock photographs are used. The default portrait is an original SVG illustrat
 
 - All poster instances, text, layouts, themes, patterns, borders, text order/sizes, spacing, depth/shadow settings, fonts, framing and data-URL photos/logos are stored in **IndexedDB** (database `chounpor-wishing-studio`). This removes the old ~5 MB `localStorage` ceiling, so high-resolution portraits and logos can be kept in the library.
 - On first load after upgrading, an existing `localStorage` save (`chounpor-wishing-studio:v3`, plus the older v2/v1 and Sovann keys) is migrated into IndexedDB automatically and the old copy is removed once the new save succeeds. If IndexedDB is unavailable (for example in some private modes), autosave falls back to `localStorage` and the top bar shows **Storage full** if that also fails.
-- **Project backup** — the library has **Export project** and **Import project** buttons. Export downloads `chounpor-project-YYYY-MM-DD.json` containing every poster with its images embedded; import validates and sanitises the file, merges the posters into the current library with fresh IDs and unique names, and reports how many were added or skipped because the 24-poster limit was reached.
+- **Project backup** — the library has **Export project** and **Import project** buttons. Export downloads `chounpor-project-YYYY-MM-DD.json` containing every poster and brand kit with images embedded; import validates and sanitises the file, merges posters and kits into the current library with fresh IDs and unique names, and reports how many were added or skipped because the 24-poster limit was reached.
 - Nothing is sent to a server. Clearing site data removes the workspace.
 - The language toggle is stored under `chounpor-wishing-studio:lang`.
 - Up to 24 posters per workspace.
@@ -306,11 +327,15 @@ src/
   components/
     PosterLibrary.tsx     management page: live poster cards, backup actions
     TemplateThumb.tsx     small CSS previews for the ten style cards
-  data/presets.ts         layout/theme/pattern/border registries, text roles, presets, defaults
-  hooks/usePosterWorkspace.ts  multi-poster reducer, per-poster history, autosave, IndexedDB hydration, backup import
+    QuickStartDialog.tsx  occasion-first recipe gallery with live previews
+    BatchDialog.tsx       local batch personalisation, ZIP and multi-page PDF export
+  data/presets.ts         layout/theme/pattern/border registries, artboards, occasions, recipes, defaults
+  hooks/usePosterWorkspace.ts  multi-poster reducer, brand kits, per-poster history, autosave, IndexedDB hydration, backup import
   lib/
-    exportPoster.ts       PNG canvas rendering, frame redraw and download helpers
-    exportPdf.ts          300 DPI print PDF, page sizes, bleed, crop marks, trim/bleed boxes
+    batch.ts              CSV/list parsing, row validation, file naming
+    zip.ts                dependency-free ZIP writer for batch image exports
+    exportPoster.ts       PNG/JPG/WebP canvas rendering, frame redraw and download helpers
+    exportPdf.ts          300 DPI print PDF, page sizes, bleed, crop marks, trim/bleed boxes, incremental batch PDF
     images.ts             image validation, downscaling and data-URL handling
     i18n.tsx              Khmer/English UI dictionary and provider
     workspaceStore.ts     IndexedDB load/save helpers and persistent-storage request
@@ -321,13 +346,15 @@ src/
   styles.css              app chrome, library, responsive layout, theme tokens and poster styles
   vite-env.d.ts           Vite client types
 docs/previews/            screenshots and sample exports used in this README
-docs/market-research.md   competitive landscape notes
+docs/market-research.md   competitive landscape notes (round 1)
+docs/market-research-round2.md  2026 competitive landscape and prioritised competitiveness ideas
+docs/poster-motion.md     preview animation analysis, presets and future export notes
 docs/ui-design-rules.md   stable-controls rule: no resize on state, label, badge or language change
 ```
 
 ## Credits
 
-- **Fonts** (via Google Fonts, SIL Open Font License): Moul, Bayon, Koulen, Angkor, Noto Serif Khmer, Noto Sans Khmer, Battambang, Kantumruy Pro, Hanuman, Cormorant Garamond, DM Sans.
+- **Fonts** (via Google Fonts, SIL Open Font License): Moul, Bayon, Koulen, Angkor, Noto Serif Khmer, Noto Sans Khmer, Battambang, Kantumruy Pro, Hanuman, Preahvihear, Kdam Thmor Pro, Odor Mean Chey, Moulpali, Dangrek, Taprom, Freehand, Koh Santepheap, Suwannaphum, Cormorant Garamond, DM Sans.
 - **Icons**: [Lucide](https://lucide.dev) (ISC License).
 - **PNG export**: [html-to-image](https://github.com/bubkoo/html-to-image) (MIT).
 - **PDF export**: [jsPDF](https://github.com/parallax/jsPDF) (MIT), lazy-loaded only when a PDF is requested.

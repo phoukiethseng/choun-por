@@ -1,7 +1,8 @@
-import { Copy, Download, Pencil, PencilLine, Plus, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { Copy, Download, LayoutTemplate, Pencil, PencilLine, Plus, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
 import { useElementSize, MAX_INSTANCES, type PosterInstance } from '../hooks/usePosterWorkspace';
 import { useI18n } from '../lib/i18n';
 import {
+  ARTBOARDS,
   BODY_FONTS,
   DISPLAY_FONTS,
   LAYOUTS,
@@ -9,7 +10,7 @@ import {
   TEMPLATES,
   type PosterState,
 } from '../data/presets';
-import { POSTER_WIDTH, PosterRenderer } from '../poster/PosterRenderer';
+import { PosterRenderer } from '../poster/PosterRenderer';
 
 interface PosterLibraryProps {
   instances: PosterInstance[];
@@ -24,18 +25,30 @@ interface PosterLibraryProps {
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   onNew: () => void;
+  onQuickStart: () => void;
+  onBatch: () => void;
   onExportProject: () => void;
   onImportProject: () => void;
 }
 
 function PosterThumb({ poster }: { poster: PosterState }) {
   const { ref, size } = useElementSize<HTMLDivElement>();
-  const scale = size.width > 0 ? size.width / POSTER_WIDTH : 0;
+  const artboard = ARTBOARDS[poster.format] ?? ARTBOARDS.print;
+  const scale = size.width > 0 ? size.width / artboard.width : 0;
   return (
-    <div className="library-thumb" ref={ref}>
+    <div
+      className="library-thumb"
+      ref={ref}
+      style={{ aspectRatio: `${artboard.width} / ${artboard.height}` }}
+    >
       <div
         className="library-thumb__scale"
-        style={{ transform: `scale(${scale})`, visibility: scale > 0 ? 'visible' : 'hidden' }}
+        style={{
+          width: `${artboard.width}px`,
+          height: `${artboard.height}px`,
+          transform: `scale(${scale})`,
+          visibility: scale > 0 ? 'visible' : 'hidden',
+        }}
         aria-hidden="true"
       >
         <PosterRenderer poster={poster} logoUrl={poster.logo} />
@@ -57,6 +70,8 @@ export function PosterLibrary({
   onDuplicate,
   onDelete,
   onNew,
+  onQuickStart,
+  onBatch,
   onExportProject,
   onImportProject,
 }: PosterLibraryProps) {
@@ -73,10 +88,20 @@ export function PosterLibrary({
             <p className="library__sub">
               {t('Personal words, thoughtfully set. Open a design to refine its message, portrait and ceremonial details.')}
             </p>
-            <button type="button" className="btn btn--primary library__new" onClick={onNew}>
-              <Plus size={17} />
-              {t('New poster')}
-            </button>
+            <div className="library__cta">
+              <button type="button" className="btn btn--primary library__new" onClick={onNew}>
+                <Plus size={17} />
+                {t('New poster')}
+              </button>
+              <button type="button" className="btn btn--soft library__new" onClick={onQuickStart}>
+                <LayoutTemplate size={16} />
+                {t('Start with an occasion')}
+              </button>
+              <button type="button" className="btn btn--soft library__new" onClick={onBatch}>
+                <Users size={16} />
+                {t('Batch posters')}
+              </button>
+            </div>
             <div className="library__intro-note">
               <span className="library__intro-rule" aria-hidden="true" />
               <p>{t('Each design keeps its own words, portrait, typefaces and style.')}</p>
@@ -178,7 +203,7 @@ export function PosterLibrary({
                   <p className="poster-card__meta">
                     <strong>{displayFont}</strong> + <strong>{bodyFont}</strong>
                     <br />
-                    {t(LAYOUTS[poster.layout].name)} · {t(PATTERNS[poster.pattern].name)}
+                    {t(LAYOUTS[poster.layout].name)} · {t(PATTERNS[poster.pattern].name)} · {ARTBOARDS[poster.format]?.ratio ?? '2:3'}
                   </p>
 
                   <div className="poster-card__actions">

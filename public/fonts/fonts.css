@@ -821,3 +821,235 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+
+/* --- Added Khmer typefaces --- */
+
+/* preahvihear khmer normal 400 */
+@font-face {
+  font-family: 'Preahvihear';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/preahvihear-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* preahvihear latin normal 400 */
+@font-face {
+  font-family: 'Preahvihear';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/preahvihear-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* kdam-thmor-pro khmer normal 400 */
+@font-face {
+  font-family: 'Kdam Thmor Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/kdam-thmor-pro-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* kdam-thmor-pro latin-ext normal 400 */
+@font-face {
+  font-family: 'Kdam Thmor Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/kdam-thmor-pro-latin-ext-normal-400.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* kdam-thmor-pro latin normal 400 */
+@font-face {
+  font-family: 'Kdam Thmor Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/kdam-thmor-pro-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* odor-mean-chey khmer normal 400 */
+@font-face {
+  font-family: 'Odor Mean Chey';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/odor-mean-chey-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* odor-mean-chey latin normal 400 */
+@font-face {
+  font-family: 'Odor Mean Chey';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/odor-mean-chey-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* moulpali khmer normal 400 */
+@font-face {
+  font-family: 'Moulpali';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/moulpali-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* moulpali latin normal 400 */
+@font-face {
+  font-family: 'Moulpali';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/moulpali-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* taprom khmer normal 400 */
+@font-face {
+  font-family: 'Taprom';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/taprom-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* taprom latin normal 400 */
+@font-face {
+  font-family: 'Taprom';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/taprom-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* dangrek khmer normal 400 */
+@font-face {
+  font-family: 'Dangrek';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/dangrek-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* dangrek latin normal 400 */
+@font-face {
+  font-family: 'Dangrek';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/dangrek-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* freehand khmer normal 400 */
+@font-face {
+  font-family: 'Freehand';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/freehand-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* freehand latin normal 400 */
+@font-face {
+  font-family: 'Freehand';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/freehand-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* koh-santepheap khmer normal 400 */
+@font-face {
+  font-family: 'Koh Santepheap';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/koh-santepheap-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* koh-santepheap latin normal 400 */
+@font-face {
+  font-family: 'Koh Santepheap';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/koh-santepheap-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* koh-santepheap khmer normal 700 */
+@font-face {
+  font-family: 'Koh Santepheap';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/koh-santepheap-khmer-normal-700.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* koh-santepheap latin normal 700 */
+@font-face {
+  font-family: 'Koh Santepheap';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/koh-santepheap-latin-normal-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* suwannaphum khmer normal 400 */
+@font-face {
+  font-family: 'Suwannaphum';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/suwannaphum-khmer-normal-400.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* suwannaphum latin normal 400 */
+@font-face {
+  font-family: 'Suwannaphum';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/suwannaphum-latin-normal-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* suwannaphum khmer normal 700 */
+@font-face {
+  font-family: 'Suwannaphum';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/suwannaphum-khmer-normal-700.woff2') format('woff2');
+  unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D, U+25CC;
+}
+
+/* suwannaphum latin normal 700 */
+@font-face {
+  font-family: 'Suwannaphum';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/suwannaphum-latin-normal-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}

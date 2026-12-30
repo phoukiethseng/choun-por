@@ -155,6 +155,8 @@ interface JsPdfLike {
     alias?: string,
     compression?: string,
   ) => void;
+  addPage: (format?: [number, number], orientation?: 'portrait' | 'landscape') => void;
+  getNumberOfPages?: () => number;
   setDrawColor: (r: number, g: number, b: number) => void;
   setLineWidth: (width: number) => void;
   line: (x1: number, y1: number, x2: number, y2: number) => void;
@@ -167,6 +169,92 @@ interface JsPdfLike {
   };
 }
 
+export interface PrintPdfBuilder {
+  addPoster: (posterCanvas: HTMLCanvasElement) => void;
+  finish: () => Blob;
+  pageCount: () => number;
+}
+
+/**
+ * Incremental print-PDF builder. Batch mode can render one poster at a time
+ * and add it immediately instead of holding every 300 DPI canvas in memory.
+ */
+export async function createPrintPdf(
+  options: PdfExportOptions,
+  title: string,
+): Promise<PrintPdfBuilder> {
+  const size = getPrintSize(options.sizeId);
+  const bleedMm = options.bleedMm;
+  const pageWidthMm = size.widthMm + bleedMm * 2;
+  const pageHeightMm = size.heightMm + bleedMm * 2;
+  const { jsPDF } = await import('jspdf');
+  let pdf: JsPdfLike | null = null;
+  let pages = 0;
+
+  const addPoster = (posterCanvas: HTMLCanvasElement) => {
+    const pageCanvas = drawPosterPage(posterCanvas, size, bleedMm);
+    const jpegDataUrl = pageCanvas.toDataURL('image/jpeg', 0.95);
+    const [edgeRed, edgeGreen, edgeBlue] = sampleEdgeColor(posterCanvas);
+    const luminance = (0.299 * edgeRed + 0.587 * edgeGreen + 0.114 * edgeBlue) / 255;
+
+    if (!pdf) {
+      pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: [pageWidthMm, pageHeightMm],
+        compress: true,
+      }) as unknown as JsPdfLike;
+      pdf.setProperties({
+        title,
+        subject: 'Choun Por print poster',
+        creator: 'Choun Por — Khmer Wishing Studio',
+      });
+    } else {
+      pdf.addPage([pageWidthMm, pageHeightMm], 'portrait');
+    }
+
+    const document = pdf;
+    document.addImage(jpegDataUrl, 'JPEG', 0, 0, pageWidthMm, pageHeightMm, undefined, 'FAST');
+    pages += 1;
+
+    if (bleedMm > 0) {
+      drawCropMarks(document, size, bleedMm, luminance > 0.55);
+      // Tell print shops where the trim and bleed edges are.
+      try {
+        const pageNumber = document.getNumberOfPages?.() ?? pages;
+        const pageContext = document.getPageInfo?.(pageNumber)?.pageContext;
+        if (pageContext) {
+          const trimLeft = bleedMm * PDF_POINTS_PER_MM;
+          const trimBottom = bleedMm * PDF_POINTS_PER_MM;
+          const trimRight = (bleedMm + size.widthMm) * PDF_POINTS_PER_MM;
+          const trimTop = (bleedMm + size.heightMm) * PDF_POINTS_PER_MM;
+          pageContext.trimBox = {
+            bottomLeftX: trimLeft,
+            bottomLeftY: trimBottom,
+            topRightX: trimRight,
+            topRightY: trimTop,
+          };
+          pageContext.bleedBox = {
+            bottomLeftX: 0,
+            bottomLeftY: 0,
+            topRightX: pageWidthMm * PDF_POINTS_PER_MM,
+            topRightY: pageHeightMm * PDF_POINTS_PER_MM,
+          };
+        }
+      } catch {
+        // Page boxes are a convenience for print shops; the PDF is still valid.
+      }
+    }
+  };
+
+  const finish = () => {
+    if (!pdf) throw new Error('No posters were added to the PDF.');
+    return pdf.output('blob');
+  };
+
+  return { addPoster, finish, pageCount: () => pages };
+}
+
 export async function renderPosterToPdf(
   node: HTMLElement,
   options: PdfExportOptions,
@@ -175,56 +263,7 @@ export async function renderPosterToPdf(
   const size = getPrintSize(options.sizeId);
   const bleedMm = options.bleedMm;
   const posterCanvas = await renderPosterToCanvas(node, 3);
-  const pageCanvas = drawPosterPage(posterCanvas, size, bleedMm);
-  const jpegDataUrl = pageCanvas.toDataURL('image/jpeg', 0.95);
-  const [edgeRed, edgeGreen, edgeBlue] = sampleEdgeColor(posterCanvas);
-  const luminance = (0.299 * edgeRed + 0.587 * edgeGreen + 0.114 * edgeBlue) / 255;
-
-  const pageWidthMm = size.widthMm + bleedMm * 2;
-  const pageHeightMm = size.heightMm + bleedMm * 2;
-
-  const { jsPDF } = await import('jspdf');
-  const pdf = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: [pageWidthMm, pageHeightMm],
-    compress: true,
-  }) as unknown as JsPdfLike;
-
-  pdf.setProperties({
-    title,
-    subject: 'Choun Por print poster',
-    creator: 'Choun Por — Khmer Wishing Studio',
-  });
-  pdf.addImage(jpegDataUrl, 'JPEG', 0, 0, pageWidthMm, pageHeightMm, undefined, 'FAST');
-
-  if (bleedMm > 0) {
-    drawCropMarks(pdf, size, bleedMm, luminance > 0.55);
-    // Tell print shops where the trim and bleed edges are.
-    try {
-      const pageContext = pdf.getPageInfo?.(1)?.pageContext;
-      if (pageContext) {
-        const trimLeft = bleedMm * PDF_POINTS_PER_MM;
-        const trimBottom = bleedMm * PDF_POINTS_PER_MM;
-        const trimRight = (bleedMm + size.widthMm) * PDF_POINTS_PER_MM;
-        const trimTop = (bleedMm + size.heightMm) * PDF_POINTS_PER_MM;
-        pageContext.trimBox = {
-          bottomLeftX: trimLeft,
-          bottomLeftY: trimBottom,
-          topRightX: trimRight,
-          topRightY: trimTop,
-        };
-        pageContext.bleedBox = {
-          bottomLeftX: 0,
-          bottomLeftY: 0,
-          topRightX: pageWidthMm * PDF_POINTS_PER_MM,
-          topRightY: pageHeightMm * PDF_POINTS_PER_MM,
-        };
-      }
-    } catch {
-      // Page boxes are a convenience for print shops; the PDF is still valid.
-    }
-  }
-
-  return { blob: pdf.output('blob'), size, bleedMm };
+  const builder = await createPrintPdf(options, title);
+  builder.addPoster(posterCanvas);
+  return { blob: builder.finish(), size, bleedMm };
 }

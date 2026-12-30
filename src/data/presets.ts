@@ -25,28 +25,137 @@ export type PatternId =
 
 export type BorderId = 'kbach' | 'frame' | 'corners' | 'none';
 
+export type ArtboardFormat = 'print' | 'feed' | 'square' | 'story';
+
+export interface ArtboardDefinition {
+  id: ArtboardFormat;
+  label: string;
+  khmerLabel: string;
+  width: number;
+  height: number;
+  ratio: string;
+  hint: string;
+}
+
+/** Output artboards. Geometry is authored at 1080px wide and reflows by format. */
+export const ARTBOARDS: Record<ArtboardFormat, ArtboardDefinition> = {
+  print: {
+    id: 'print',
+    label: '2:3 Poster',
+    khmerLabel: '2:3 បញ្ឈរ',
+    width: 1080,
+    height: 1620,
+    ratio: '2:3',
+    hint: 'Classic poster and print format',
+  },
+  feed: {
+    id: 'feed',
+    label: '4:5 Feed',
+    khmerLabel: '4:5 ហ្វីត',
+    width: 1080,
+    height: 1350,
+    ratio: '4:5',
+    hint: 'Facebook and Instagram feed posts',
+  },
+  square: {
+    id: 'square',
+    label: '1:1 Square',
+    khmerLabel: '1:1 ការ៉េ',
+    width: 1080,
+    height: 1080,
+    ratio: '1:1',
+    hint: 'Square posts and profile cards',
+  },
+  story: {
+    id: 'story',
+    label: '9:16 Story',
+    khmerLabel: '9:16 ស្តូរី',
+    width: 1080,
+    height: 1920,
+    ratio: '9:16',
+    hint: 'Stories, Reels and TikTok covers',
+  },
+};
+
+export const ARTBOARD_IDS: ArtboardFormat[] = ['print', 'feed', 'square', 'story'];
+
+export type MotionId = 'none' | 'ceremonial' | 'gentle' | 'festive';
+
+export interface MotionDefinition {
+  id: MotionId;
+  label: string;
+  khmerLabel: string;
+  hint: string;
+}
+
+export const MOTIONS: Record<MotionId, MotionDefinition> = {
+  none: {
+    id: 'none',
+    label: 'Still',
+    khmerLabel: 'គ្មានចលនា',
+    hint: 'No motion — a classic still poster.',
+  },
+  ceremonial: {
+    id: 'ceremonial',
+    label: 'Ceremonial',
+    khmerLabel: 'ពិធី',
+    hint: 'Pattern, portrait and text pop in one after another, with a soft glow and sheen.',
+  },
+  gentle: {
+    id: 'gentle',
+    label: 'Gentle',
+    khmerLabel: 'ទន់ភ្លន់',
+    hint: 'Ambient motion only — pattern drift, portrait float, soft glow and a slow frame sheen.',
+  },
+  festive: {
+    id: 'festive',
+    label: 'Festive',
+    khmerLabel: 'បុណ្យ',
+    hint: 'A faster pop-in reveal with a stronger sheen and sparkling kbach corners.',
+  },
+};
+
+export const MOTION_IDS: MotionId[] = ['none', 'gentle', 'ceremonial', 'festive'];
+
 export type TextRole = 'opening' | 'headline' | 'address' | 'name' | 'role' | 'message' | 'footer';
 export type TextOrderId = TextRole;
 export type TextSizes = Record<TextRole, number>;
 export type TypeScale = Record<TextRole, number>;
+/** Whole-number steps on a modular scale, relative to the base (message) size. */
+export type TypeSteps = Record<TextRole, number>;
 
 /** Shared base size (in em of the composition root) for all message text. */
 export const TYPE_BASE_EM = 30;
 
 /**
- * Default role multipliers over the shared base. These preserve the original
- * designed hierarchy (message = 1, name = 1.8, etc.) and can be overridden per
- * layout and optionally per theme.
+ * Modular type scale: every role sits on a whole-number step above or below the
+ * base size, so sizes grow by one constant ratio instead of arbitrary per-role
+ * pixel values. `base * ratio^step` gives the size; the returned multipliers
+ * are relative to the shared base. Seven roles map onto five sizes:
+ * sign-off (-1), opening/address/message (0), role (+1), headline (+2) and
+ * name (+4). Opening and address stay at body size so they never recede.
  */
-export const DEFAULT_TYPE_SCALE: TypeScale = {
-  opening: 32 / 30,
-  headline: 38 / 30,
-  address: 28 / 30,
-  name: 54 / 30,
-  role: 32 / 30,
-  message: 1,
-  footer: 28 / 30,
+export function modularTypeScale(steps: TypeSteps, ratio: number): TypeScale {
+  const scale = {} as TypeScale;
+  for (const role of Object.keys(steps) as TextRole[]) {
+    scale[role] = ratio ** steps[role];
+  }
+  return scale;
+}
+
+export const DEFAULT_TYPE_STEPS: TypeSteps = {
+  opening: 0,
+  headline: 2,
+  address: 0,
+  name: 4,
+  role: 1,
+  message: 0,
+  footer: -1,
 };
+
+/** Major-second reference ratio (1.125): gentle, readable hierarchy. */
+export const DEFAULT_TYPE_RATIO = 1.125;
+export const DEFAULT_TYPE_SCALE: TypeScale = modularTypeScale(DEFAULT_TYPE_STEPS, DEFAULT_TYPE_RATIO);
 
 export type OrderGroup = {
   id: string;
@@ -61,6 +170,11 @@ export const LAYOUTS: Record<
     description: string;
     preview: TemplateId;
     orderGroups: OrderGroup[];
+    /** Role-to-step mapping on the modular scale. */
+    steps: TypeSteps;
+    /** Scale ratio for this layout (around the 1.11–1.13 major-second range). */
+    ratio: number;
+    /** Derived role multipliers; kept for consumers that read the ramp directly. */
     typeScale: TypeScale;
   }
 > = {
@@ -72,7 +186,11 @@ export const LAYOUTS: Record<
       { id: 'header', label: 'Heading', blocks: ['opening', 'headline'] },
       { id: 'honoree', label: 'Honoree block', blocks: ['address', 'name', 'role'] },
     ],
-    typeScale: { ...DEFAULT_TYPE_SCALE },
+    // Arch is the ceremonial hero layout: the name sits below the portrait and
+    // gets the strongest step on the ramp, on the 1.125 reference ratio.
+    steps: DEFAULT_TYPE_STEPS,
+    ratio: 1.125,
+    typeScale: modularTypeScale(DEFAULT_TYPE_STEPS, 1.125),
   },
   oval: {
     name: 'Oval court',
@@ -83,25 +201,56 @@ export const LAYOUTS: Record<
       { id: 'honoree', label: 'Honoree block', blocks: ['address', 'name'] },
       { id: 'body', label: 'Below the portrait', blocks: ['role', 'message'] },
     ],
-    typeScale: { ...DEFAULT_TYPE_SCALE },
+    // Oval court splits the name above the portrait and the role below it:
+    // a slightly tighter ratio keeps both ends reading as a pair.
+    steps: DEFAULT_TYPE_STEPS,
+    ratio: 1.11,
+    typeScale: modularTypeScale(DEFAULT_TYPE_STEPS, 1.11),
   },
   editorial: {
     name: 'Editorial',
     description: 'Opening, occasion, name and role above a smaller portrait.',
     preview: 'ivory',
     orderGroups: [{ id: 'honoree', label: 'Honoree block', blocks: ['address', 'name', 'role'] }],
-    typeScale: { ...DEFAULT_TYPE_SCALE },
+    // Editorial has no large portrait break in the middle, so a slightly wider
+    // ratio lets the occasion lead while labels stay on the same label step.
+    steps: DEFAULT_TYPE_STEPS,
+    ratio: 1.13,
+    typeScale: modularTypeScale(DEFAULT_TYPE_STEPS, 1.13),
   },
   circle: {
     name: 'Circular blessing',
     description: 'Name and role above; occasion below the portrait, with a boxed sign-off.',
     preview: 'emerald-blessing',
     orderGroups: [{ id: 'honoree', label: 'Honoree block', blocks: ['address', 'name', 'role'] }],
-    typeScale: { ...DEFAULT_TYPE_SCALE },
+    // Circular blessing puts the occasion below the portrait between rules;
+    // the name and occasion share the upper steps at a balanced ratio.
+    steps: DEFAULT_TYPE_STEPS,
+    ratio: 1.115,
+    typeScale: modularTypeScale(DEFAULT_TYPE_STEPS, 1.115),
   },
 };
-export type DisplayFontId = 'moul' | 'bayon' | 'koulen' | 'angkor' | 'noto-serif';
-export type BodyFontId = 'noto-serif' | 'battambang' | 'kantumruy' | 'hanuman' | 'noto-sans';
+export type DisplayFontId =
+  | 'moul'
+  | 'bayon'
+  | 'koulen'
+  | 'angkor'
+  | 'noto-serif'
+  | 'preahvihear'
+  | 'kdam-thmor'
+  | 'odor-mean-chey'
+  | 'moulpali'
+  | 'dangrek'
+  | 'taprom'
+  | 'freehand';
+export type BodyFontId =
+  | 'noto-serif'
+  | 'battambang'
+  | 'kantumruy'
+  | 'hanuman'
+  | 'noto-sans'
+  | 'koh-santepheap'
+  | 'suwannaphum';
 
 export interface KhmerFontOption<T extends string> {
   id: T;
@@ -115,6 +264,13 @@ export const DISPLAY_FONTS: Array<KhmerFontOption<DisplayFontId>> = [
   { id: 'koulen', name: 'Koulen', note: 'Condensed & clear' },
   { id: 'angkor', name: 'Angkor', note: 'Ornate & decorative' },
   { id: 'noto-serif', name: 'Noto Serif Khmer', note: 'Editorial serif' },
+  { id: 'preahvihear', name: 'Preahvihear', note: 'Temple-inspired classic' },
+  { id: 'kdam-thmor', name: 'Kdam Thmor Pro', note: 'Modern & bold' },
+  { id: 'odor-mean-chey', name: 'Odor Mean Chey', note: 'Rounded traditional' },
+  { id: 'moulpali', name: 'Moulpali', note: 'Heavy ceremonial' },
+  { id: 'dangrek', name: 'Dangrek', note: 'Strong & condensed' },
+  { id: 'taprom', name: 'Taprom', note: 'Ornate flourish' },
+  { id: 'freehand', name: 'Freehand', note: 'Handwritten & warm' },
 ];
 
 export const BODY_FONTS: Array<KhmerFontOption<BodyFontId>> = [
@@ -123,6 +279,8 @@ export const BODY_FONTS: Array<KhmerFontOption<BodyFontId>> = [
   { id: 'kantumruy', name: 'Kantumruy Pro', note: 'Clear & modern' },
   { id: 'hanuman', name: 'Hanuman', note: 'Classic bookish' },
   { id: 'noto-sans', name: 'Noto Sans Khmer', note: 'Clean sans-serif' },
+  { id: 'koh-santepheap', name: 'Koh Santepheap', note: 'Contemporary & open' },
+  { id: 'suwannaphum', name: 'Suwannaphum', note: 'Traditional serif' },
 ];
 
 export const DEFAULT_TEXT_ORDER: TextOrderId[] = [
@@ -251,6 +409,12 @@ export interface PosterState {
   /** Color theme; retained as `template` for compatibility with saved workspaces. */
   template: TemplateId;
   layout: LayoutId;
+  /** Output artboard: 2:3 print, 4:5 feed, 1:1 square or 9:16 story. */
+  format: ArtboardFormat;
+  /** Preview motion preset. Exports stay still until an export path is added. */
+  motion: MotionId;
+  /** Motion speed multiplier (0.75 slow – 1.5 fast). */
+  motionSpeed: number;
   pattern: PatternId;
   patternStrength: number;
   border: BorderId;
@@ -286,7 +450,50 @@ export interface SampleContent {
   id: string;
   label: string;
   khmerLabel: string;
+  description: string;
   content: Pick<PosterState, 'kicker' | 'headline' | 'salutation' | 'name' | 'role' | 'message' | 'footer'>;
+}
+
+/** A reusable organisation identity. Applied as one undoable change. */
+export interface BrandKit {
+  id: string;
+  name: string;
+  logo: string | null;
+  showLogo: boolean;
+  template: TemplateId;
+  pattern: PatternId;
+  patternStrength: number;
+  border: BorderId;
+  displayFont: DisplayFontId;
+  bodyFont: BodyFontId;
+  footer: string;
+}
+
+export type RecipeLookId =
+  | 'royal'
+  | 'festive'
+  | 'ruby'
+  | 'emerald'
+  | 'ivory'
+  | 'rose'
+  | 'peacock'
+  | 'saffron'
+  | 'midnight'
+  | 'plum'
+  | 'solemn';
+
+export interface Recipe {
+  id: string;
+  occasionId: string;
+  label: string;
+  khmerLabel: string;
+  description: string;
+  template: TemplateId;
+  layout: LayoutId;
+  pattern: PatternId;
+  border: BorderId;
+  displayFont: DisplayFontId;
+  bodyFont: BodyFontId;
 }
 
 export const SAMPLE_PHOTO = '/images/sample-portrait.svg';
@@ -294,11 +501,12 @@ export const SAMPLE_PHOTO = '/images/sample-portrait.svg';
 export const SAMPLE_CONTENT: SampleContent[] = [
   {
     id: 'new-year',
-    label: 'New Year',
+    label: 'Khmer New Year',
     khmerLabel: 'ចូលឆ្នាំថ្មី',
+    description: 'Traditional Khmer New Year greeting for 2027.',
     content: {
       kicker: 'សារលិខិតអបអរសាទរ',
-      headline: 'ក្នុងឱកាសពិធីបុណ្យចូលឆ្នាំថ្មី\nប្រពៃណីជាតិខ្មែរ ឆ្នាំមមី ព.ស. ២៥៧០',
+      headline: 'ក្នុងឱកាសពិធីបុណ្យចូលឆ្នាំថ្មី\nប្រពៃណីជាតិខ្មែរ ឆ្នាំមមែ ព.ស. ២៥៧០',
       salutation: 'សូមគោរពជូនចំពោះ',
       name: 'ឯកឧត្តម បណ្ឌិត សុខ ចន្ទរស្មី',
       role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
@@ -308,9 +516,154 @@ export const SAMPLE_CONTENT: SampleContent[] = [
     },
   },
   {
+    id: 'pchum-ben',
+    label: 'Pchum Ben',
+    khmerLabel: 'ភ្ជុំបិណ្ឌ',
+    description: 'Respectful Pchum Ben wishes for family and colleagues.',
+    content: {
+      kicker: 'សារលិខិតជូនពរ',
+      headline: 'ក្នុងឱកាសពិធីបុណ្យភ្ជុំបិណ្ឌ\nប្រពៃណីជាតិខ្មែរ',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី',
+      role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមបួងសួងដល់គុណព្រះរតនត្រ័យ និងវត្ថុសក្តិសិទ្ធិទាំងឡាយ សូមជូនពរដល់ឯកឧត្តម និងគ្រួសារ ក្នុងឱកាសបុណ្យភ្ជុំបិណ្ឌ ប្រកបដោយសុខភាពល្អ សេចក្តីសុខ និងពរជ័យគ្រប់ប្រការ។ សូមឱ្យគ្រួសារទទួលបានសេចក្តីសុខ និងការគាំទ្រពីមិត្តភក្តិ និងសាច់ញាតិទាំងអស់គ្នា។',
+      footer: 'សូមគោរពជូនពរដោយស្មោះស្ម័គ្រ — គណៈកម្មាធិការរៀបចំពិធី',
+    },
+  },
+  {
+    id: 'water-festival',
+    label: 'Water Festival',
+    khmerLabel: 'បុណ្យអុំទូក',
+    description: 'Bon Om Touk greetings for the boat racing and moon festival.',
+    content: {
+      kicker: 'សារលិខិតអបអរសាទរ',
+      headline: 'ក្នុងឱកាសពិធីបុណ្យអុំទូក\nបណ្តែតប្រទីប អកអំបុក និងសំពះព្រះខែ',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'ឯកឧត្តម បណ្ឌិត សុខ ចន្ទរស្មី',
+      role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរពិធីបុណ្យអុំទូក ហើយសូមបួងសួងជូនពរដល់ឯកឧត្តម និងគ្រួសារ ទទួលបានសុខភាពល្អ សុភមង្គល និងជោគជ័យគ្រប់ប្រការ។ សូមឱ្យពិធីបុណ្យនេះនាំមកនូវសេចក្តីរីករាយ និងពរជ័យដល់គ្រប់គ្នា។',
+      footer: 'សូមគោរពជូនពរដោយស្មោះស្ម័គ្រ — គណៈកម្មាធិការរៀបចំពិធី',
+    },
+  },
+  {
+    id: 'visak-bochea',
+    label: 'Visak Bochea',
+    khmerLabel: 'វិសាខបូជា',
+    description: 'Serene wishes for Visak Bochea.',
+    content: {
+      kicker: 'សារលិខិតជូនពរ',
+      headline: 'ក្នុងឱកាសពិធីបុណ្យវិសាខបូជា\nដ៏មហាសក្ការៈ',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី',
+      role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមបួងសួងដល់គុណព្រះរតនត្រ័យ សូមជូនពរដល់ឯកឧត្តម និងគ្រួសារ ក្នុងឱកាសបុណ្យវិសាខបូជា ប្រកបដោយសុខភាពល្អ ចិត្តស្ងប់ស្ងាត់ និងសេចក្តីសុខ។ សូមឱ្យពុទ្ធពរទាំងឡាយប្រកបដោយសិរីមង្គលដល់គ្រប់គ្នា។',
+      footer: 'សូមគោរពជូនពរដោយស្មោះស្ម័គ្រ — គណៈកម្មាធិការរៀបចំពិធី',
+    },
+  },
+  {
+    id: 'womens-day',
+    label: "Women's Day",
+    khmerLabel: 'ទិវានារីអន្តរជាតិ',
+    description: 'International Women’s Day congratulations.',
+    content: {
+      kicker: 'សារលិខិតអបអរសាទរ',
+      headline: 'ក្នុងឱកាសទិវាអន្តរជាតិនារី\n៨ មីនា',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'លោកស្រី សុភា ចន្ទរស្មី',
+      role: 'នាយិកាប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមគោរពអបអរសាទរទិវាអន្តរជាតិនារី ៨ មីនា និងសូមជូនពរលោកស្រី និងក្រុមគ្រួសារ ទទួលបានសុខភាពល្អ ជោគជ័យ និងសេចក្តីសុខគ្រប់ប្រការ។ សូមឱ្យលោកស្រីបន្តបំពេញតួនាទីដ៏ថ្លៃថ្នូររបស់ខ្លួនដោយជោគជ័យ។',
+      footer: 'គណៈគ្រប់គ្រង និងបុគ្គលិកទាំងអស់គ្នា',
+    },
+  },
+  {
+    id: 'birthday',
+    label: 'Birthday',
+    khmerLabel: 'ខួបកំណើត',
+    description: 'Warm birthday wishes for a colleague or leader.',
+    content: {
+      kicker: 'សារលិខិតអបអរសាទរ',
+      headline: 'ក្នុងឱកាសអបអរសាទរពិធីខួបកំណើត',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី',
+      role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរពិធីខួបកំណើតរបស់ឯកឧត្តម ហើយសូមបួងសួងជូនពរ ឱ្យទទួលបានសុខភាពល្អ អាយុវែង ជោគជ័យ និងសុភមង្គលគ្រប់ប្រការ។ សូមឱ្យឆ្នាំថ្មីនៃជីវិតនេះនាំមកនូវសេចក្តីរីករាយ និងពរជ័យដល់ឯកឧត្តម និងគ្រួសារ។',
+      footer: 'គណៈគ្រប់គ្រង និងបុគ្គលិកទាំងអស់គ្នា',
+    },
+  },
+  {
+    id: 'graduation',
+    label: 'Graduation',
+    khmerLabel: 'បញ្ចប់ការសិក្សា',
+    description: 'Graduation and degree ceremony congratulations.',
+    content: {
+      kicker: 'សារលិខិតអបអរសាទរ',
+      headline: 'ក្នុងឱកាសអបអរសាទរពិធីបញ្ចប់ការសិក្សា\nនិងប្រគល់សញ្ញាបត្រ',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'កញ្ញា សុភា សុខា',
+      role: 'បណ្ឌិត នៃសាកលវិទ្យាល័យភូមិន្ទភ្នំពេញ',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរយ៉ាងផុសផុលចំពោះជោគជ័យនៃការបញ្ចប់ការសិក្សា។ សូមបួងសួងជូនពរឱ្យកញ្ញា ទទួលបានសុខភាពល្អ ជោគជ័យក្នុងអាជីព និងភាពរីកចម្រើនគ្រប់ប្រការ។ សូមឱ្យចំណេះដឹងដែលទទួលបាននាំមកនូវឱកាសល្អៗជាច្រើន។',
+      footer: 'គ្រួសារ និងមិត្តភក្តិទាំងអស់គ្នា',
+    },
+  },
+  {
+    id: 'retirement',
+    label: 'Retirement',
+    khmerLabel: 'ចូលនិវត្តន៍',
+    description: 'Respectful retirement congratulations.',
+    content: {
+      kicker: 'សារលិខិតអបអរសាទរ',
+      headline: 'ក្នុងឱកាសអបអរសាទរពិធីចូលនិវត្តន៍',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'ឯកឧត្តម សេង វណ្ណៈ',
+      role: 'អតីតនាយកប្រតិបត្តិ នៃក្រសួងអប់រំ យុវជន និងកីឡា',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមគោរពអបអរសាទរពិធីចូលនិវត្តន៍របស់ឯកឧត្តម និងសូមជូនពរ ឱ្យទទួលបានសុខភាពល្អ សេចក្តីសុខ និងពេលវេលាដ៏ផ្អែមល្ហែមជាមួយគ្រួសារ។ សូមរក្សាទុកនូវការគោរព និងការចងចាំដ៏ល្អពីស្ថាប័នយើងខ្ញុំ។',
+      footer: 'គណៈគ្រប់គ្រង និងបុគ្គលិកទាំងអស់គ្នា',
+    },
+  },
+  {
+    id: 'housewarming',
+    label: 'Opening',
+    khmerLabel: 'សម្ពោធ',
+    description: 'Grand opening and new business wishes.',
+    content: {
+      kicker: 'សារលិខិតអបអរសាទរ',
+      headline: 'ក្នុងឱកាសអបអរសាទរពិធីសម្ពោធ\nនិងបើកដំណើរការថ្មី',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'លោក សុខ ចន្ទរស្មី',
+      role: 'នាយកប្រតិបត្តិ នៃក្រុមហ៊ុន អង្គរសូរិយា ឯ.ក',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរពិធីសម្ពោធ និងបើកដំណើរការថ្មី។ សូមបួងសួងជូនពរឱ្យអាជីវកម្មរីកចម្រើន មានអតិថិជនច្រើន និងទទួលបានជោគជ័យគ្រប់ប្រការ។ សូមឱ្យការចាប់ផ្តើមថ្មីនេះនាំមកនូវវិបុលសុខ និងពរជ័យដល់គ្រប់គ្នា។',
+      footer: 'គណៈគ្រប់គ្រង និងបុគ្គលិកទាំងអស់គ្នា',
+    },
+  },
+  {
+    id: 'appreciation',
+    label: 'Thank you',
+    khmerLabel: 'ថ្លែងអំណរគុណ',
+    description: 'Formal appreciation letter for support and trust.',
+    content: {
+      kicker: 'សារលិខិតថ្លែងអំណរគុណ',
+      headline: 'សារលិខិតថ្លែងអំណរគុណ\nចំពោះការគាំទ្រ និងការជឿទុកចិត្ត',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី',
+      role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមថ្លែងអំណរគុណយ៉ាងជ្រាលជ្រៅចំពោះការគាំទ្រ និងការជឿទុកចិត្តរបស់ឯកឧត្តម។ សូមបួងសួងជូនពរឱ្យទទួលបានសុខភាពល្អ ជោគជ័យ និងសេចក្តីសុខគ្រប់ប្រការ។ យើងខ្ញុំសូមសន្យាបន្តបម្រើដោយទំនុកចិត្ត និងគុណភាពខ្ពស់។',
+      footer: 'គណៈគ្រប់គ្រង និងបុគ្គលិកទាំងអស់គ្នា',
+    },
+  },
+  {
     id: 'appointment',
     label: 'Appointment',
     khmerLabel: 'តែងតាំង',
+    description: 'Congratulations on a new appointment or promotion.',
     content: {
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសពិធីប្រគល់សច្ចាប័ន\nតែងតាំងជានាយកប្រតិបត្តិ',
@@ -326,6 +679,7 @@ export const SAMPLE_CONTENT: SampleContent[] = [
     id: 'wedding',
     label: 'Wedding',
     khmerLabel: 'មង្គលការ',
+    description: 'Warm wedding congratulations for a new couple.',
     content: {
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសពិធីមង្គលការរបស់\nកញ្ញា សុភា និង លោក រិទ្ធី',
@@ -337,11 +691,46 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       footer: 'គ្រួសារ និងមិត្តភក្តិទាំងអស់គ្នា',
     },
   },
+  {
+    id: 'anniversary',
+    label: 'Anniversary',
+    khmerLabel: 'ខួបអាពាហ៍ពិពាហ៍',
+    description: 'Wedding anniversary wishes for a couple.',
+    content: {
+      kicker: 'សារលិខិតអបអរសាទរ',
+      headline: 'ក្នុងឱកាសអបអរសាទរខួបអាពាហ៍ពិពាហ៍\nគម្រប់ ១០ ឆ្នាំ',
+      salutation: 'ជូនចំពោះ',
+      name: 'លោក រិទ្ធី វីរៈ\nនិង លោកស្រី សុភា សុខា',
+      role: 'គូស្វាមីភរិយា',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរខួបអាពាហ៍ពិពាហ៍គម្រប់ ១០ ឆ្នាំរបស់លោក និងលោកស្រី។ សូមបួងសួងជូនពរឱ្យគ្រួសារប្រកបដោយសុភមង្គល សេចក្តីស្រលាញ់ និងការយោគយល់គ្នារហូតតទៅ។',
+      footer: 'គ្រួសារ និងមិត្តភក្តិទាំងអស់គ្នា',
+    },
+  },
+  {
+    id: 'condolence',
+    label: 'Condolence',
+    khmerLabel: 'រំលែកទុក្ខ',
+    description: 'Respectful message of condolence.',
+    content: {
+      kicker: 'សារលិខិតរំលែកទុក្ខ',
+      headline: 'សារលិខិតរំលែកទុក្ខយ៉ាងជ្រាលជ្រៅ\nចំពោះការបាត់បង់ដ៏គួរឱ្យសោកស្តាយ',
+      salutation: 'សូមគោរពជូនចំពោះ',
+      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី និងក្រុមគ្រួសារ',
+      role: 'ក្រុមគ្រួសារសព',
+      message:
+        'យើងខ្ញុំទាំងអស់គ្នា សូមរួមរំលែកទុក្ខយ៉ាងជ្រាលជ្រៅចំពោះការបាត់បង់របស់ឯកឧត្តម។ សូមបួងសួងដល់វិញ្ញាណក្ខន្ធអ្នកស្លាប់ ឱ្យបានទៅកាន់សុគតិភព ហើយសូមជូនពរក្រុមគ្រួសារ ទទួលបានកម្លាំងចិត្ត និងការគាំទ្រក្នុងគ្រាដ៏លំបាកនេះ។',
+      footer: 'គណៈគ្រប់គ្រង និងបុគ្គលិកទាំងអស់គ្នា',
+    },
+  },
 ];
 
 export const DEFAULT_STATE: PosterState = {
   template: 'azure',
   layout: 'arch',
+  format: 'print',
+  motion: 'ceremonial',
+  motionSpeed: 1,
   pattern: 'lattice',
   patternStrength: 1,
   border: 'kbach',
@@ -360,7 +749,7 @@ export const DEFAULT_STATE: PosterState = {
   textOrder: [...DEFAULT_TEXT_ORDER],
   blockGap: 14,
   recipientGap: 6,
-  lineHeight: 1.85,
+  lineHeight: 1.75,
   shadowStrength: 0.35,
   textShadow: false,
 };
@@ -379,8 +768,8 @@ export const TEMPLATES: Record<
     pattern: PatternId;
     patternOpacity: number;
     border: BorderId;
-    /** Optional theme-level typography multipliers applied over the layout ramp. */
-    typeScale?: Partial<TypeScale>;
+    /** Optional shift to the layout's modular scale ratio (+0.01 = more contrast). */
+    typeRatioShift?: number;
   }
 > = {
   azure: {
@@ -393,6 +782,8 @@ export const TEMPLATES: Record<
     pattern: 'lattice',
     patternOpacity: 1,
     border: 'kbach',
+    // Radiant, ceremonial: a touch more contrast on the modular scale.
+    typeRatioShift: 0.005,
   },
   emerald: {
     name: 'Emerald Court',
@@ -404,6 +795,8 @@ export const TEMPLATES: Record<
     pattern: 'weave',
     patternOpacity: 1,
     border: 'kbach',
+    // Courtly restraint: keep the reference ratio unchanged.
+    typeRatioShift: 0,
   },
   'emerald-blessing': {
     name: 'Emerald Blessing',
@@ -415,6 +808,8 @@ export const TEMPLATES: Record<
     pattern: 'lattice',
     patternOpacity: 0.35,
     border: 'kbach',
+    // The occasion is the feature below the portrait; keep the scale compact.
+    typeRatioShift: -0.005,
   },
   ruby: {
     name: 'Ruby Crown',
@@ -426,6 +821,8 @@ export const TEMPLATES: Record<
     pattern: 'weave-sunburst',
     patternOpacity: 1,
     border: 'kbach',
+    // Festive emphasis: the widest ratio of the ten styles.
+    typeRatioShift: 0.01,
   },
   midnight: {
     name: 'Midnight Gold',
@@ -437,6 +834,8 @@ export const TEMPLATES: Record<
     pattern: 'lattice-sunburst',
     patternOpacity: 1,
     border: 'kbach',
+    // Regal and nocturnal: keep the reference ratio unchanged.
+    typeRatioShift: 0,
   },
   plum: {
     name: 'Royal Plum',
@@ -448,6 +847,8 @@ export const TEMPLATES: Record<
     pattern: 'weave-sunburst',
     patternOpacity: 1,
     border: 'kbach',
+    // Graceful and noble: a slightly more compact ratio.
+    typeRatioShift: -0.005,
   },
   ivory: {
     name: 'Ivory Lotus',
@@ -459,6 +860,8 @@ export const TEMPLATES: Record<
     pattern: 'paper',
     patternOpacity: 1,
     border: 'kbach',
+    // Gallery-style restraint: the tightest ratio of the ten styles.
+    typeRatioShift: -0.02,
   },
   saffron: {
     name: 'Saffron Dawn',
@@ -470,6 +873,8 @@ export const TEMPLATES: Record<
     pattern: 'saffron-bloom',
     patternOpacity: 1,
     border: 'kbach',
+    // Joyous and bright: a touch more contrast, like Royal Azure.
+    typeRatioShift: 0.005,
   },
   peacock: {
     name: 'Peacock Teal',
@@ -481,6 +886,8 @@ export const TEMPLATES: Record<
     pattern: 'peacock-stars',
     patternOpacity: 1,
     border: 'kbach',
+    // Elegant and celestial: a slightly more compact ratio.
+    typeRatioShift: -0.005,
   },
   rose: {
     name: 'Rose Quartz',
@@ -492,7 +899,172 @@ export const TEMPLATES: Record<
     pattern: 'rose-arches',
     patternOpacity: 1,
     border: 'kbach',
+    // Romantic and refined: keep the reference ratio unchanged.
+    typeRatioShift: 0,
   },
 };
+
+/* ------------------------------------------------------------------ */
+/*  Curated occasion recipes                                           */
+/* ------------------------------------------------------------------ */
+
+interface RecipeLook extends Omit<Recipe, 'id' | 'occasionId' | 'label' | 'khmerLabel' | 'description'> {
+  lookLabel: string;
+  lookKhmer: string;
+}
+
+const RECIPE_LOOKS: Record<RecipeLookId, RecipeLook> = {
+  royal: {
+    lookLabel: 'Royal Classic',
+    lookKhmer: 'រាជបុរាណ',
+    template: 'azure',
+    layout: 'arch',
+    pattern: 'lattice',
+    border: 'kbach',
+    displayFont: 'moul',
+    bodyFont: 'noto-serif',
+  },
+  festive: {
+    lookLabel: 'Festive Court',
+    lookKhmer: 'បុណ្យរាជវាំង',
+    template: 'ruby',
+    layout: 'oval',
+    pattern: 'weave-sunburst',
+    border: 'kbach',
+    displayFont: 'moul',
+    bodyFont: 'battambang',
+  },
+  ruby: {
+    lookLabel: 'Ruby Celebration',
+    lookKhmer: 'គុសុមជ័យ',
+    template: 'ruby',
+    layout: 'oval',
+    pattern: 'weave-sunburst',
+    border: 'kbach',
+    displayFont: 'bayon',
+    bodyFont: 'battambang',
+  },
+  emerald: {
+    lookLabel: 'Emerald Court',
+    lookKhmer: 'មរកតរាជវាំង',
+    template: 'emerald',
+    layout: 'oval',
+    pattern: 'weave',
+    border: 'kbach',
+    displayFont: 'preahvihear',
+    bodyFont: 'koh-santepheap',
+  },
+  ivory: {
+    lookLabel: 'Ivory Editorial',
+    lookKhmer: 'អក្សរសាស្ត្រសូត្រ',
+    template: 'ivory',
+    layout: 'editorial',
+    pattern: 'paper',
+    border: 'kbach',
+    displayFont: 'noto-serif',
+    bodyFont: 'noto-sans',
+  },
+  rose: {
+    lookLabel: 'Rose Arch',
+    lookKhmer: 'ក្លោងផ្កាកុលាប',
+    template: 'rose',
+    layout: 'arch',
+    pattern: 'rose-arches',
+    border: 'kbach',
+    displayFont: 'freehand',
+    bodyFont: 'kantumruy',
+  },
+  peacock: {
+    lookLabel: 'Peacock Star',
+    lookKhmer: 'ក្ងោករស្មី',
+    template: 'peacock',
+    layout: 'oval',
+    pattern: 'peacock-stars',
+    border: 'kbach',
+    displayFont: 'kdam-thmor',
+    bodyFont: 'koh-santepheap',
+  },
+  saffron: {
+    lookLabel: 'Saffron Blessing',
+    lookKhmer: 'ស្នោរជូនពរ',
+    template: 'saffron',
+    layout: 'circle',
+    pattern: 'saffron-bloom',
+    border: 'kbach',
+    displayFont: 'bayon',
+    bodyFont: 'kantumruy',
+  },
+  midnight: {
+    lookLabel: 'Midnight Gold',
+    lookKhmer: 'ខ្មៅមាសប្រណីត',
+    template: 'midnight',
+    layout: 'arch',
+    pattern: 'lattice-sunburst',
+    border: 'kbach',
+    displayFont: 'moul',
+    bodyFont: 'noto-serif',
+  },
+  plum: {
+    lookLabel: 'Royal Plum',
+    lookKhmer: 'ស្វាយរាជវាំង',
+    template: 'plum',
+    layout: 'oval',
+    pattern: 'weave-sunburst',
+    border: 'kbach',
+    displayFont: 'angkor',
+    bodyFont: 'hanuman',
+  },
+  solemn: {
+    lookLabel: 'Solemn',
+    lookKhmer: 'ស្ងប់ស្ងាត់',
+    template: 'midnight',
+    layout: 'editorial',
+    pattern: 'paper',
+    border: 'frame',
+    displayFont: 'noto-serif',
+    bodyFont: 'noto-serif',
+  },
+};
+
+const OCCASION_LOOKS: Record<string, [RecipeLookId, RecipeLookId]> = {
+  'new-year': ['royal', 'festive'],
+  'pchum-ben': ['emerald', 'ivory'],
+  'water-festival': ['peacock', 'royal'],
+  'visak-bochea': ['ivory', 'emerald'],
+  'womens-day': ['rose', 'saffron'],
+  birthday: ['saffron', 'ruby'],
+  graduation: ['midnight', 'ivory'],
+  retirement: ['ivory', 'emerald'],
+  housewarming: ['festive', 'royal'],
+  appreciation: ['ivory', 'peacock'],
+  appointment: ['emerald', 'midnight'],
+  wedding: ['rose', 'ivory'],
+  anniversary: ['rose', 'plum'],
+  condolence: ['ivory', 'solemn'],
+};
+
+export const RECIPES: Recipe[] = SAMPLE_CONTENT.flatMap((sample) => {
+  const looks = OCCASION_LOOKS[sample.id] ?? (['royal', 'ivory'] as [RecipeLookId, RecipeLookId]);
+  return looks.map((lookId) => {
+    const look = RECIPE_LOOKS[lookId];
+    return {
+      id: `${sample.id}-${lookId}`,
+      occasionId: sample.id,
+      label: `${sample.label} · ${look.lookLabel}`,
+      khmerLabel: `${sample.khmerLabel} · ${look.lookKhmer}`,
+      description: `${sample.description} ${TEMPLATES[look.template].name} look.`,
+      template: look.template,
+      layout: look.layout,
+      pattern: look.pattern,
+      border: look.border,
+      displayFont: look.displayFont,
+      bodyFont: look.bodyFont,
+    };
+  });
+});
+
+export function recipesForOccasion(occasionId: string): Recipe[] {
+  return RECIPES.filter((recipe) => recipe.occasionId === occasionId);
+}
 
 

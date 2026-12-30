@@ -113,8 +113,8 @@ const KM: Record<string, string> = {
     'ជ្រើសរើសពណ៌ និងលំនាំសម្គាល់។ ការជ្រើសរើសមួយនឹងកំណត់ពណ៌ លំនាំ និងស៊ុមជាមួយគ្នា។ រចនាបថទាំងអស់ប្រើបានជាមួយប្លង់ទាំងបួន។',
   'Move blocks within the stacks this layout supports. Auto-fit keeps everything inside the frame.':
     'ផ្លាស់ទីប្លុកអត្ថបទក្នុងជង់ដែលប្លង់នេះគាំទ្រ។ ការសមទំហំស្វ័យប្រវត្តិរក្សាអ្វីៗក្នុងស៊ុម។',
-  'All message text shares one base size; the active layout and theme apply their own role multipliers on top. 100% means the default for that role.':
-    'អត្ថបទសារទាំងអស់ប្រើទំហំមូលដ្ឋានតែមួយ។ ប្លង់ និងពណ៌សកម្មអនុវត្តមេគុណតួនាទីរៀងៗខ្លួនបន្ថែម។ 100% មានន័យថាលំនាំដើមសម្រាប់តួនាទីនោះ។',
+  'All message text shares one base size and one modular scale; each role sits on a scale step and the active layout and theme set the ratio. 100% means the default for that role.':
+    'អត្ថបទសារទាំងអស់ប្រើទំហំមូលដ្ឋានតែមួយ និងមាត្រដ្ឋានអក្សរតែមួយ។ តួនាទីនីមួយៗស្ថិតលើជំហាននៃមាត្រដ្ឋាន ហើយប្លង់ និងពណ៌សកម្មកំណត់សមាមាត្ររបស់វា។ 100% មានន័យថាលំនាំដើមសម្រាប់តួនាទីនោះ។',
   'Resize the portrait and its frame. Text below adjusts to the available space.':
     'ប្តូរទំហំរូបថត និងស៊ុម។ អត្ថបទខាងក្រោមនឹងសមតាមទំហំដែលនៅសល់។',
   'Drag the portrait directly on the poster to reposition it. Zoom in for more room to move.':
@@ -301,6 +301,134 @@ const KM: Record<string, string> = {
   'Could not read that backup file.': 'មិនអាចអានឯកសារបម្រុងទុកនេះបានទេ។',
   'App installed. You can open Choun Por from your home screen.':
     'បានដំឡើងកម្មវិធី។ អ្នកអាចបើក Choun Por ពីអេក្រង់ដើម។',
+
+  // P0: artboards, brand kits, quick start, batch
+  'Export image': 'នាំចេញរូបភាព',
+  'Export {format}': 'នាំចេញ {format}',
+  Image: 'រូបភាព',
+  'Image format': 'ទម្រង់រូបភាព',
+  'Image scale': 'មាត្រដ្ឋានរូបភាព',
+  'Image up to 3×': 'រូបភាពរហូតដល់ 3×',
+  Artboard: 'ទំហំផ្ទាំង',
+  'Artboard format': 'ទម្រង់ផ្ទាំង',
+  '2:3 Poster': '2:3 ផ្ទាំងរូបភាព',
+  '4:5 Feed': '4:5 ហ្វីត',
+  '1:1 Square': '1:1 ការ៉េ',
+  '9:16 Story': '9:16 ស្តូរី',
+  'Classic poster and print format': 'ទម្រង់ផ្ទាំងរូបភាព និងបោះពុម្ពបុរាណ',
+  'Facebook and Instagram feed posts': 'ផុស Facebook និង Instagram',
+  'Square posts and profile cards': 'ផុសការ៉េ និងកាតប្រវត្តិរូប',
+  'Stories, Reels and TikTok covers': 'ស្តូរី Reels និងគម្រប TikTok',
+  'Switch the output format without retyping. The layout reflows for each ratio; text and portraits stay editable.':
+    'ប្តូរទម្រង់នាំចេញដោយមិនបាច់វាយឡើងវិញ។ ប្លង់នឹងសមតាមសមាមាត្រនីមួយៗ ហើយអត្ថបទ និងរូបថតនៅតែកែបាន។',
+  'Start with an occasion': 'ចាប់ផ្តើមតាមឱកាស',
+  'Browse all {count} occasions & looks': 'មើលឱកាស និងរចនាបថទាំង {count}',
+  'Pick an occasion, choose a curated look, and make it your own. Everything stays editable.':
+    'ជ្រើសរើសឱកាស រួចជ្រើសរចនាបថដែលបានរៀបចំ ហើយកែតាមអ្នក។ អ្វីៗនៅតែកែបាន។',
+  Occasions: 'ឱកាស',
+  'Selected occasion': 'ឱកាសដែលបានជ្រើស',
+  '{count} curated looks': 'រចនាបថរៀបចំរួច {count}',
+  'Create poster': 'បង្កើតផ្ទាំងរូបភាព',
+  'Apply full recipe': 'ប្រើរូបមន្តពេញលេញ',
+  'Style only': 'រចនាបថតែប៉ុណ្ណោះ',
+  'Created “{name}” from the “{recipe}” recipe.': 'បានបង្កើត “{name}” ពីរូបមន្ត “{recipe}”។',
+  'Applied the “{recipe}” recipe. Press Undo to restore your previous design.':
+    'បានប្រើរូបមន្ត “{recipe}”។ ចុច ត្រឡប់ក្រោយ ដើម្បីស្តារការរចនាមុន។',
+  'Brand kit': 'ឈុតម៉ាក',
+  'Brand kit name': 'ឈ្មោះឈុតម៉ាក',
+  'Save this poster’s logo, fonts, colours, pattern and sign-off as a reusable kit for your organisation or client.':
+    'រក្សាទុកឡូហ្គោ ពុម្ពអក្សរ ពណ៌ លំនាំ និងហត្ថលេខារបស់ផ្ទាំងនេះជាឈុតដែលអាចប្រើឡើងវិញបានសម្រាប់ស្ថាប័ន ឬអតិថិជន។',
+  'Apply identity': 'ប្រើអត្តសញ្ញាណ',
+  'Apply full style': 'ប្រើរចនាបថពេញលេញ',
+  'Save current': 'រក្សាទុកបច្ចុប្បន្ន',
+  'Delete brand kit': 'លុបឈុតម៉ាក',
+  'No brand kits yet. Save the current poster to create your first one.':
+    'មិនទាន់មានឈុតម៉ាកទេ។ រក្សាទុកផ្ទាំងបច្ចុប្បន្នដើម្បីបង្កើតឈុតដំបូង។',
+  'Kit name, e.g. Ministry seal': 'ឈ្មោះឈុត ឧ. ត្រាក្រសួង',
+  'Give this brand kit a name first.': 'សូមដាក់ឈ្មោះឈុតម៉ាកជាមុនសិន។',
+  'Saved brand kit “{name}” from the current poster.': 'បានរក្សាទុកឈុតម៉ាក “{name}” ពីផ្ទាំងបច្ចុប្បន្ន។',
+  'Applied brand kit “{name}” ({mode}). Press Undo to restore the previous design.':
+    'បានប្រើឈុតម៉ាក “{name}” ({mode})។ ចុច ត្រឡប់ក្រោយ ដើម្បីស្តារការរចនាមុន។',
+  'full style': 'រចនាបថពេញលេញ',
+  'identity only': 'អត្តសញ្ញាណតែប៉ុណ្ណោះ',
+  'Delete brand kit “{name}”? Posters that already use it are not changed.':
+    'លុបឈុតម៉ាក “{name}” មែនទេ? ផ្ទាំងដែលបានប្រើវារួចមិនផ្លាស់ប្តូរទេ។',
+  'Deleted brand kit “{name}”.': 'បានលុបឈុតម៉ាក “{name}”។',
+  'You can keep up to {max} brand kits. Delete an unused kit first.':
+    'អ្នកអាចរក្សាឈុតម៉ាកបានរហូតដល់ {max}។ សូមលុបឈុតដែលមិនប្រើជាមុនសិន។',
+  'Imported {count} poster(s) and {kits} brand kit(s). {skipped} skipped because the library is full.':
+    'បាននាំចូលផ្ទាំងរូបភាព {count} និងឈុតម៉ាក {kits}។ រំលង {skipped} ព្រោះបណ្ណាល័យពេញ។',
+  'Batch posters': 'ផ្ទាំងរូបភាពជាបាច់',
+  'Batch posters…': 'ផ្ទាំងរូបភាពជាបាច់…',
+  'Personalise this design for a list of recipients': 'កែរចនានេះសម្រាប់បញ្ជីអ្នកទទួល',
+  'One design, many recipients. Everything is processed in this browser.':
+    'ការរចនាមួយ អ្នកទទួលច្រើន។ អ្វីៗដំណើរការក្នុងកម្មវិធីរុករកនេះ។',
+  'Base poster': 'ផ្ទាំងគោល',
+  'Up to {max} recipients per batch': 'រហូតដល់ {max} អ្នកទទួលក្នុងមួយបាច់',
+  Recipients: 'អ្នកទទួល',
+  'Paste names one per line, or import a CSV': 'បិទភ្ជាប់ឈ្មោះម្នាក់ក្នុងមួយជួរ ឬនាំចូល CSV',
+  'Sokha Chanthorn\nSeng Vanna\nSophea Sokha': 'សុខា ចន្ទរស្មី\nសេង វណ្ណៈ\nសុភា សុខា',
+  'Import CSV': 'នាំចូល CSV',
+  'Add photos': 'បន្ថែមរូបថត',
+  Clear: 'សម្អាត',
+  'CSV columns: name, role, headline, footer, photo. The photo column matches an uploaded file name; rows without a match use the base portrait.':
+    'ជួរឈរ CSV៖ name, role, headline, footer, photo។ ជួរឈរ photo ផ្គូផ្គងឈ្មោះឯកសារដែលបានបញ្ចូល។ ជួរដែលគ្មានផ្គូផ្គងប្រើរូបថតគោល។',
+  'CSV needs a “name” column. Paste names one per line if you only need names.':
+    'CSV ត្រូវការជួរឈរ “name”។ ប្រសិនបើគ្រាន់តែចង់បានឈ្មោះ សូមបិទភ្ជាប់ម្នាក់ក្នុងមួយជួរ។',
+  'Could not read that CSV file.': 'មិនអាចអានឯកសារ CSV នោះបានទេ។',
+  '{count} extra row(s) were ignored — the limit is {max}.':
+    'បានបោះបង់ជួរបន្ថែម {count} — ដែនកំណត់គឺ {max}។',
+  Output: 'លទ្ធផល',
+  'Choose images, a print PDF, or both': 'ជ្រើសរូបភាព PDF បោះពុម្ព ឬទាំងពីរ',
+  'Images in a ZIP': 'រូបភាពក្នុង ZIP',
+  'Print PDF · one page per recipient': 'PDF បោះពុម្ព · មួយទំព័រក្នុងម្នាក់',
+  '{count} recipient(s) ready': 'អ្នកទទួលរួចរាល់ {count}',
+  '{count} warning(s) — check the preview below.': 'ការព្រមាន {count} — សូមពិនិត្យមើលខាងក្រោម។',
+  'No warnings found.': 'រកមិនឃើញការព្រមានទេ។',
+  'Add at least one recipient name to continue.': 'បន្ថែមឈ្មោះអ្នកទទួលយ៉ាងតិចមួយដើម្បីបន្ត។',
+  '(missing name)': '(ខ្វះឈ្មោះ)',
+  '+ {count} more': '+ {count} ទៀត',
+  'Missing name — row skipped': 'ខ្វះឈ្មោះ — រំលងជួរនេះ',
+  'Long name — auto-fit will shrink it': 'ឈ្មោះវែង — ការសមទំហំនឹងបង្រួមវា',
+  'Duplicate name': 'ឈ្មោះស្ទួន',
+  'Long role — auto-fit will shrink it': 'តំណែងវែង — ការសមទំហំនឹងបង្រួមវា',
+  'Long headline — auto-fit will shrink it': 'ចំណងជើងវែង — ការសមទំហំនឹងប្រួមវា',
+  'Photo file not found — base portrait used': 'រកមិនឃើញឯកសាររូបថត — ប្រើរូបថតគោល',
+  'Rendering {current} of {total}…': 'កំពុងបង្កើត {current} ក្នុងចំណោម {total}…',
+  'Packaging downloads…': 'កំពុងវេចខ្ចប់ការទាញយក…',
+  'Batch cancelled. Nothing was downloaded.': 'បានបោះបង់បាច់។ គ្មានអ្វីត្រូវបានទាញយកទេ។',
+  'Done: {images} image(s) and {pages} PDF page(s). Check your downloads.':
+    'រួចរាល់៖ រូបភាព {images} និងទំព័រ PDF {pages}។ ពិនិត្យការទាញយករបស់អ្នក។',
+  'Render batch': 'បង្កើតជាបាច់',
+  'Cancel batch': 'បោះបង់បាច់',
+  'Batch export failed. Please try fewer rows or a lower image scale.':
+    'ការនាំចេញជាបាច់បរាជ័យ។ សូមសាកល្បងជួរតិចជាង ឬមាត្រដ្ឋានរូបភាពទាបជាង។',
+  'Poster is not ready yet.': 'ផ្ទាំងរូបភាពមិនទាន់រួចរាល់ទេ។',
+  Close: 'បិទ',
+
+  // Preview motion
+  Motion: 'ចលនា',
+  'Motion style': 'រចនាបថចលនា',
+  'Motion speed': 'ល្បឿនចលនា',
+  Still: 'គ្មានចលនា',
+  Ceremonial: 'ពិធី',
+  Gentle: 'ទន់ភ្លន់',
+  Festive: 'បុណ្យ',
+  'No motion — a classic still poster.': 'គ្មានចលនា — ផ្ទាំងរូបភាពបុរាណស្ងប់ស្ងាត់។',
+  'Pattern, portrait and text pop in one after another, with a soft glow and sheen.':
+    'លំនាំផ្ទៃ រូបថត និងអត្ថបទលេចឡើងម្តងមួយៗ ជាមួយពន្លឺទន់ និងពន្លឺរាយ។',
+  'Ambient motion only — pattern drift, portrait float, soft glow and a slow frame sheen.':
+    'ចលនាស្រាលៗតែប៉ុណ្ណោះ — លំនាំផ្ទៃរំកិល រូបថតអណ្តែត ពន្លឺទន់ និងពន្លឺរាយលើស៊ុមយឺតៗ។',
+  'A faster pop-in reveal with a stronger sheen and sparkling kbach corners.':
+    'ការលេចឡើងលឿនជាងមុន ជាមួយពន្លឺរាយខ្លាំង និងក្បាច់ជ្រុងផ្លែងពន្លឺ។',
+  'Bring the preview to life with a gentle loop. Motion is preview-only for now — exports stay still until animated export is added.':
+    'ធ្វើឱ្យការមើលជាមុនរស់រវើកជាមួយចលនារង្វិលថ្នមៗ។ ចលនានេះសម្រាប់តែការមើលជាមុនប៉ុណ្ណោះ — ការនាំចេញនៅតែជារូបភាពនិង PDF រហូតដល់បន្ថែមការនាំចេញចលនា។',
+  'Pause motion': 'ផ្អាកចលនា',
+  'Play motion': 'លេងចលនា',
+  'Motion is off': 'ចលនាត្រូវបានបិទ',
+  motion: 'ចលនា',
+  Slow: 'យឺត',
+  Lively: 'រស់រវើក',
 };
 
 type Vars = Record<string, string | number>;

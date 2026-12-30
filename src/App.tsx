@@ -21,27 +21,37 @@ import {
   Image as ImageIcon,
   Info,
   Languages,
+  LayoutTemplate,
   Loader2,
   Minus,
   Move,
   Palette,
+  Pause,
+  Play,
   Plus,
   RotateCcw,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Trash2,
   Type,
   Undo2,
   Redo2,
   Upload,
+  Users,
 } from 'lucide-react';
 import {
+  ARTBOARDS,
+  ARTBOARD_IDS,
   BODY_FONTS,
   BORDERS,
   BORDER_IDS,
+  DEFAULT_STATE,
   DEFAULT_TEXT_SIZES,
   DISPLAY_FONTS,
   LAYOUTS,
+  MOTIONS,
+  MOTION_IDS,
   PATTERNS,
   PATTERN_IDS,
   SAMPLE_CONTENT,
@@ -49,12 +59,16 @@ import {
   TEMPLATES,
   TEXT_ROLE_OPTIONS,
   orderBlocks,
+  type ArtboardFormat,
   type BodyFontId,
   type BorderId,
+  type BrandKit,
   type DisplayFontId,
   type LayoutId,
+  type MotionId,
   type PatternId,
   type PosterState,
+  type Recipe,
   type SampleContent,
   type TemplateId,
   type TextOrderId,
@@ -67,7 +81,11 @@ import {
   useMediaQuery,
   usePosterWorkspace,
 } from './hooks/usePosterWorkspace';
-import { downloadBlob, downloadDataUrl, renderPosterToPng } from './lib/exportPoster';
+import {
+  canvasToBlob,
+  downloadBlob,
+  renderPosterToCanvas,
+} from './lib/exportPoster';
 import {
   BLEED_OPTIONS,
   PRINT_SIZES,
@@ -78,15 +96,18 @@ import {
 import { useI18n } from './lib/i18n';
 import { prepareLogo, preparePortrait } from './lib/images';
 import { BrandMark, DefaultSeal } from './poster/Ornaments';
-import { POSTER_HEIGHT, POSTER_WIDTH, PosterRenderer } from './poster/PosterRenderer';
+import { PosterRenderer } from './poster/PosterRenderer';
 import { TemplateThumb } from './components/TemplateThumb';
 import { PosterLibrary } from './components/PosterLibrary';
+import { BatchDialog } from './components/BatchDialog';
+import { QuickStartDialog } from './components/QuickStartDialog';
 
 type TabId = 'content' | 'style' | 'photo';
 type ViewId = 'library' | 'editor';
 type ToastKind = 'success' | 'error' | 'info';
 type ExportScale = 1 | 2 | 3;
-type ExportFormat = 'png' | 'pdf';
+type ImageFormat = 'png' | 'jpeg' | 'webp';
+type ExportFormat = ImageFormat | 'pdf';
 type MobilePane = 'preview' | 'edit';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -103,13 +124,18 @@ interface ToastState {
 const RESOLUTIONS: Array<{
   scale: ExportScale;
   label: string;
-  dims: string;
   hint: string;
   tag?: string;
 }> = [
-  { scale: 1, label: 'Standard', dims: '1080 × 1620 px', hint: 'Fast sharing for chats & stories' },
-  { scale: 2, label: 'High', dims: '2160 × 3240 px', hint: 'Crisp for Facebook & A4 print', tag: 'Recommended' },
-  { scale: 3, label: 'Ultra', dims: '3240 × 4860 px', hint: 'Large-format printing' },
+  { scale: 1, label: 'Standard', hint: 'Fast sharing for chats & stories' },
+  { scale: 2, label: 'High', hint: 'Crisp for social feeds & A4 print', tag: 'Recommended' },
+  { scale: 3, label: 'Ultra', hint: 'Large-format printing' },
+];
+
+const IMAGE_FORMATS: Array<{ id: ImageFormat; label: string }> = [
+  { id: 'png', label: 'PNG' },
+  { id: 'jpeg', label: 'JPG' },
+  { id: 'webp', label: 'WebP' },
 ];
 
 const ZOOM_MIN = 0.5;
@@ -220,6 +246,7 @@ export default function App() {
   const { t, isKm, toggleLang } = useI18n();
   const {
     instances,
+    brandKits,
     activeId,
     activeInstance,
     poster,
@@ -236,8 +263,10 @@ export default function App() {
     renameInstance,
     switchInstance,
     importWorkspace,
+    saveBrandKit,
+    deleteBrandKit,
   } = usePosterWorkspace();
-  const { savedAt, saveError } = useAutoSave(instances, activeId, hydrated);
+  const { savedAt, saveError } = useAutoSave(instances, activeId, brandKits, hydrated);
 
   const [view, setView] = useState<ViewId>('library');
   const [tab, setTab] = useState<TabId>('content');
@@ -252,6 +281,13 @@ export default function App() {
   const [pdfCropMarks, setPdfCropMarks] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [quickStartOpen, setQuickStartOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [motionPlaying, setMotionPlaying] = useState(
+    () => typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const [brandKitName, setBrandKitName] = useState('');
+  const [selectedKitId, setSelectedKitId] = useState('');
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -367,19 +403,31 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [undo, redo]);
 
+  const artboard = ARTBOARDS[poster.format] ?? ARTBOARDS.print;
+
+  useEffect(() => {
+    if (brandKits.length === 0) {
+      if (selectedKitId) setSelectedKitId('');
+      return;
+    }
+    if (!brandKits.some((kit) => kit.id === selectedKitId)) {
+      setSelectedKitId(brandKits[0].id);
+    }
+  }, [brandKits, selectedKitId]);
+
   const fitScale = useMemo(() => {
     if (canvasSize.width <= 0 || canvasSize.height <= 0) return 0;
     const padX = compactStage ? 28 : 56;
     const padY = compactStage ? 16 : 24;
     const widthLimit = Math.max(80, canvasSize.width - padX - 10);
     const heightLimit = Math.max(80, canvasSize.height - padY - 10);
-    return Math.min(widthLimit / POSTER_WIDTH, heightLimit / POSTER_HEIGHT);
-  }, [canvasSize, compactStage]);
+    return Math.min(widthLimit / artboard.width, heightLimit / artboard.height);
+  }, [canvasSize, compactStage, artboard.width, artboard.height]);
 
   const previewScale = fitScale * zoom;
   const zoomPercent = Math.round(previewScale * 100);
-  const shellWidth = Math.max(1, POSTER_WIDTH * previewScale);
-  const shellHeight = Math.max(1, POSTER_HEIGHT * previewScale);
+  const shellWidth = Math.max(1, artboard.width * previewScale);
+  const shellHeight = Math.max(1, artboard.height * previewScale);
 
   const applyZoom = useCallback((nextZoom: number) => {
     const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nextZoom));
@@ -443,6 +491,103 @@ export default function App() {
       }),
       'info',
     );
+  };
+
+  const handleQuickStartApply = (
+    sample: SampleContent,
+    recipe: Recipe,
+    target: 'new' | 'current',
+    styleOnly: boolean,
+  ) => {
+    const style = {
+      template: recipe.template,
+      layout: recipe.layout,
+      pattern: recipe.pattern,
+      border: recipe.border,
+      displayFont: recipe.displayFont,
+      bodyFont: recipe.bodyFont,
+    };
+    const patch: Partial<PosterState> = styleOnly ? style : { ...sample.content, ...style };
+    if (target === 'new') {
+      const created = addInstance(
+        { ...DEFAULT_STATE, ...patch },
+        styleOnly ? recipe.label : `${sample.label} · ${recipe.label.split('·').pop()?.trim() ?? 'Recipe'}`,
+      );
+      if (!created) {
+        showToast(
+          t('You can keep up to {max} posters in one workspace. Delete an unused poster first.', { max: MAX_INSTANCES }),
+          'error',
+        );
+        return;
+      }
+      zoomAnchorRef.current = null;
+      setZoom(1);
+      setTab('content');
+      setMobilePane('edit');
+      setView('editor');
+      showToast(t('Created “{name}” from the “{recipe}” recipe.', { name: created.name, recipe: isKm ? recipe.khmerLabel : recipe.label }), 'success');
+    } else {
+      update(patch, `recipe-${recipe.id}`, false);
+      setTab('content');
+      showToast(
+        t('Applied the “{recipe}” recipe. Press Undo to restore your previous design.', {
+          recipe: isKm ? recipe.khmerLabel : recipe.label,
+        }),
+        'info',
+      );
+    }
+  };
+
+  const handleApplyBrandKit = (kit: BrandKit, mode: 'identity' | 'full') => {
+    const identity: Partial<PosterState> = {
+      logo: kit.logo,
+      showLogo: kit.showLogo,
+      displayFont: kit.displayFont,
+      bodyFont: kit.bodyFont,
+    };
+    if (kit.footer.trim()) identity.footer = kit.footer;
+    const patch: Partial<PosterState> = mode === 'full'
+      ? {
+          ...identity,
+          template: kit.template,
+          pattern: kit.pattern,
+          patternStrength: kit.patternStrength,
+          border: kit.border,
+        }
+      : identity;
+    update(patch, 'brand-kit', false);
+    showToast(
+      t('Applied brand kit “{name}” ({mode}). Press Undo to restore the previous design.', {
+        name: kit.name,
+        mode: mode === 'full' ? t('full style') : t('identity only'),
+      }),
+      'info',
+    );
+  };
+
+  const handleSaveBrandKit = () => {
+    const name = brandKitName.trim();
+    if (!name) {
+      showToast(t('Give this brand kit a name first.'), 'error');
+      return;
+    }
+    const kit = saveBrandKit(name);
+    if (!kit) {
+      showToast(t('You can keep up to {max} brand kits. Delete an unused kit first.', { max: 24 }), 'error');
+      return;
+    }
+    setSelectedKitId(kit.id);
+    setBrandKitName('');
+    showToast(t('Saved brand kit “{name}” from the current poster.', { name: kit.name }), 'success');
+  };
+
+  const handleDeleteBrandKit = () => {
+    const kit = brandKits.find((item) => item.id === selectedKitId);
+    if (!kit) return;
+    const confirmed = window.confirm(t('Delete brand kit “{name}”? Posters that already use it are not changed.', { name: kit.name }));
+    if (!confirmed) return;
+    deleteBrandKit(kit.id);
+    showToast(t('Deleted brand kit “{name}”.', { name: kit.name }), 'info');
   };
 
   const handleTemplate = (template: TemplateId) => {
@@ -670,21 +815,27 @@ export default function App() {
     return { date, slug };
   };
 
-  const handleExportPng = async (scale: ExportScale) => {
+  const handleExportImage = async (scale: ExportScale, format: ImageFormat) => {
     if (exporting) return;
     setExportOpen(false);
-    setExportFormat('png');
+    setExportFormat(format);
     setExporting(true);
     try {
       const node = exportNodeRef.current;
       if (!node) throw new Error('Poster is not ready yet.');
-      const dataUrl = await renderPosterToPng(node, scale);
+      const canvas = await renderPosterToCanvas(node, scale);
+      const mime = format === 'png' ? 'image/png' : format === 'jpeg' ? 'image/jpeg' : 'image/webp';
+      const blob = await canvasToBlob(canvas, mime, format === 'png' ? undefined : 0.92);
       const { date, slug } = posterFilenameParts();
-      downloadDataUrl(dataUrl, `chounpor-${poster.template}${slug ? `-${slug}` : ''}-${date}-${scale}x.png`);
+      const ext = format === 'jpeg' ? 'jpg' : format;
+      downloadBlob(
+        blob,
+        `chounpor-${poster.template}${slug ? `-${slug}` : ''}-${artboard.ratio.replace(':', 'x')}-${date}-${scale}x.${ext}`,
+      );
       showToast(
         t('Poster exported at {w} × {h} px. Check your downloads.', {
-          w: POSTER_WIDTH * scale,
-          h: POSTER_HEIGHT * scale,
+          w: artboard.width * scale,
+          h: artboard.height * scale,
         }),
         'success',
       );
@@ -731,14 +882,21 @@ export default function App() {
 
   const handleMainExport = () => {
     if (exportFormat === 'pdf') void handleExportPdf();
-    else void handleExportPng(exportScale);
+    else void handleExportImage(exportScale, exportFormat);
+  };
+
+  const imageFormatLabel = (format: ExportFormat) => {
+    if (format === 'pdf') return 'PDF';
+    if (format === 'jpeg') return 'JPG';
+    if (format === 'webp') return 'WebP';
+    return 'PNG';
   };
 
   /* --------------------------- project backup --------------------------- */
 
   const handleExportProject = () => {
     try {
-      const backup = createWorkspaceBackup(instances, activeId);
+      const backup = createWorkspaceBackup(instances, activeId, brandKits);
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const filename = `chounpor-project-${new Date().toISOString().slice(0, 10)}.json`;
       downloadBlob(blob, filename);
@@ -759,17 +917,18 @@ export default function App() {
         showToast(t('That file is not a Choun Por project backup.'), 'error');
         return;
       }
-      if (result.added === 0) {
+      if (result.added === 0 && result.kitsAdded === 0) {
         showToast(
           t('You can keep up to {max} posters in one workspace. Delete an unused poster first.', { max: MAX_INSTANCES }),
           'error',
         );
         return;
       }
-      if (result.skipped > 0) {
+      if (result.skipped > 0 || result.kitsAdded > 0) {
         showToast(
-          t('Imported {count} poster(s). {skipped} skipped because the library is full.', {
+          t('Imported {count} poster(s) and {kits} brand kit(s). {skipped} skipped because the library is full.', {
             count: result.added,
+            kits: result.kitsAdded,
             skipped: result.skipped,
           }),
           'info',
@@ -792,6 +951,15 @@ export default function App() {
   /* ------------------------------- render ------------------------------- */
 
   const saveLabel = saveError ? t('Storage full') : savedAt ? t('Saved') : t('Autosave on');
+  const quickIds = ['new-year', 'pchum-ben', 'appointment', 'wedding', 'birthday', 'graduation'];
+  const quickBase = quickIds
+    .map((id) => SAMPLE_CONTENT.find((sample) => sample.id === id))
+    .filter((sample): sample is SampleContent => Boolean(sample));
+  const activeSample = SAMPLE_CONTENT.find((sample) => sample.id === activeSampleId);
+  const quickSamples = activeSample && !quickBase.some((sample) => sample.id === activeSample.id)
+    ? [...quickBase.slice(0, 5), activeSample]
+    : quickBase;
+  const selectedKit = brandKits.find((kit) => kit.id === selectedKitId) ?? brandKits[0];
   // Short, fixed-width badges keep the export button stable across page sizes.
   const pdfSizeShort =
     pdfSizeId === 'photo-10x15'
@@ -867,7 +1035,7 @@ export default function App() {
               className="btn btn--primary export__main"
               onClick={handleMainExport}
               disabled={exporting}
-              aria-label={exportFormat === 'pdf' ? t('Export PDF') : t('Export PNG')}
+              aria-label={exportFormat === 'pdf' ? t('Export PDF') : t('Export image')}
             >
               {exporting ? (
                 <Loader2 size={16} className="spin" />
@@ -877,7 +1045,11 @@ export default function App() {
                 <Download size={16} />
               )}
               <span className="export__label">
-                {exporting ? t('Rendering…') : exportFormat === 'pdf' ? t('Export PDF') : t('Export PNG')}
+                {exporting
+                  ? t('Rendering…')
+                  : exportFormat === 'pdf'
+                    ? t('Export PDF')
+                    : t('Export {format}', { format: imageFormatLabel(exportFormat) })}
               </span>
               {!exporting ? (
                 <span className="export__badge">{exportFormat === 'pdf' ? pdfSizeShort : `${exportScale}×`}</span>
@@ -897,33 +1069,54 @@ export default function App() {
 
             {exportOpen ? (
               <div className="export__menu" role="menu" aria-label={t('Export resolution')}>
-                <div className="export__menu-title">{t('Image · PNG')}</div>
-                {RESOLUTIONS.map((option) => (
-                  <button
-                    key={option.scale}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={exportFormat === 'png' && exportScale === option.scale}
-                    className={`export-option ${exportFormat === 'png' && exportScale === option.scale ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setExportScale(option.scale);
-                      void handleExportPng(option.scale);
-                    }}
-                  >
-                    <span className="export-option__radio">
-                      <Check size={11} strokeWidth={3} />
-                    </span>
-                    <span className="export-option__body">
-                      <strong>
-                        {t(option.label)} · {option.scale}×
-                      </strong>
-                      <span>
-                        {option.dims} — {t(option.hint)}
+                <div className="export__menu-title">{t('Image')}</div>
+                <div className="export-format-tabs" role="radiogroup" aria-label={t('Image format')}>
+                  {IMAGE_FORMATS.map((item) => {
+                    const active = exportFormat === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`export-format-tab ${active ? 'is-active' : ''}`}
+                        onClick={() => setExportFormat(item.id)}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {RESOLUTIONS.map((option) => {
+                  const imageActive = exportFormat !== 'pdf' && exportScale === option.scale;
+                  return (
+                    <button
+                      key={option.scale}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={imageActive}
+                      className={`export-option ${imageActive ? 'is-active' : ''}`}
+                      onClick={() => {
+                        setExportScale(option.scale);
+                        const format: ImageFormat = exportFormat === 'pdf' ? 'png' : exportFormat;
+                        void handleExportImage(option.scale, format);
+                      }}
+                    >
+                      <span className="export-option__radio">
+                        <Check size={11} strokeWidth={3} />
                       </span>
-                    </span>
-                    {option.tag ? <span className="export-option__tag">{t(option.tag)}</span> : null}
-                  </button>
-                ))}
+                      <span className="export-option__body">
+                        <strong>
+                          {t(option.label)} · {option.scale}×
+                        </strong>
+                        <span>
+                          {artboard.width * option.scale} × {artboard.height * option.scale} px — {t(option.hint)}
+                        </span>
+                      </span>
+                      {option.tag ? <span className="export-option__tag">{t(option.tag)}</span> : null}
+                    </button>
+                  );
+                })}
 
                 <div className="export__menu-divider" />
                 <div className="export__menu-title">{t('Print · PDF')}</div>
@@ -984,6 +1177,21 @@ export default function App() {
                     {exporting ? t('Rendering…') : t('Export PDF')}
                   </button>
                 </div>
+                <div className="export__menu-divider" />
+                <button
+                  type="button"
+                  className="export-batch-link"
+                  onClick={() => {
+                    setExportOpen(false);
+                    setBatchOpen(true);
+                  }}
+                >
+                  <Users size={15} />
+                  <span>
+                    <strong>{t('Batch posters…')}</strong>
+                    <em>{t('Personalise this design for a list of recipients')}</em>
+                  </span>
+                </button>
               </div>
             ) : null}
           </div>
@@ -1011,6 +1219,8 @@ export default function App() {
           onDuplicate={handleDuplicateInstance}
           onDelete={handleDeleteInstance}
           onNew={handleNewInstance}
+          onQuickStart={() => setQuickStartOpen(true)}
+          onBatch={() => setBatchOpen(true)}
           onExportProject={handleExportProject}
           onImportProject={() => importInputRef.current?.click()}
         />
@@ -1086,7 +1296,7 @@ export default function App() {
                 <Section title="Quick start" khmer="គំរូសារ" className="section--quick">
                   <p className="section__hint">{t('Choose a traditional message, then make it your own.')}</p>
                   <div className="sample-row">
-                    {SAMPLE_CONTENT.map((sample) => (
+                    {quickSamples.map((sample) => (
                       <button
                         key={sample.id}
                         type="button"
@@ -1101,6 +1311,84 @@ export default function App() {
                         {activeSampleId === sample.id ? <Check size={14} strokeWidth={2.5} /> : null}
                       </button>
                     ))}
+                  </div>
+                  <button type="button" className="btn btn--soft btn--sm quickstart-open" onClick={() => setQuickStartOpen(true)}>
+                    <LayoutTemplate size={14} />
+                    {t('Browse all {count} occasions & looks', { count: SAMPLE_CONTENT.length })}
+                  </button>
+                </Section>
+
+                <Section title="Brand kit" khmer="ឈុតម៉ាក">
+                  <p className="section__hint">
+                    {t('Save this poster’s logo, fonts, colours, pattern and sign-off as a reusable kit for your organisation or client.')}
+                  </p>
+                  {brandKits.length > 0 ? (
+                    <>
+                      <div className="brand-kit-row">
+                        <span className="select-wrap">
+                          <select
+                            className="select"
+                            aria-label={t('Brand kit')}
+                            value={selectedKitId}
+                            onChange={(event) => setSelectedKitId(event.target.value)}
+                          >
+                            {brandKits.map((kit) => (
+                              <option key={kit.id} value={kit.id}>{kit.name}</option>
+                            ))}
+                          </select>
+                          <ChevronDown size={14} aria-hidden="true" />
+                        </span>
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn--tiny"
+                          title={t('Delete brand kit')}
+                          aria-label={t('Delete brand kit')}
+                          onClick={handleDeleteBrandKit}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                      <div className="brand-kit-actions">
+                        <button
+                          type="button"
+                          className="btn btn--soft btn--sm"
+                          disabled={!selectedKit}
+                          onClick={() => selectedKit && handleApplyBrandKit(selectedKit, 'identity')}
+                        >
+                          {t('Apply identity')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--primary btn--sm"
+                          disabled={!selectedKit}
+                          onClick={() => selectedKit && handleApplyBrandKit(selectedKit, 'full')}
+                        >
+                          {t('Apply full style')}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="seg-hint">{t('No brand kits yet. Save the current poster to create your first one.')}</p>
+                  )}
+                  <div className="brand-kit-save">
+                    <input
+                      className="input"
+                      value={brandKitName}
+                      maxLength={40}
+                      onChange={(event) => setBrandKitName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          handleSaveBrandKit();
+                        }
+                      }}
+                      placeholder={t('Kit name, e.g. Ministry seal')}
+                      aria-label={t('Brand kit name')}
+                    />
+                    <button type="button" className="btn btn--soft btn--sm" onClick={handleSaveBrandKit}>
+                      <Plus size={14} />
+                      {t('Save current')}
+                    </button>
                   </div>
                 </Section>
 
@@ -1230,6 +1518,94 @@ export default function App() {
 
             {tab === 'style' ? (
               <>
+                <Section title="Artboard" khmer="ទំហំផ្ទាំង">
+                  <p className="section__hint">
+                    {t('Switch the output format without retyping. The layout reflows for each ratio; text and portraits stay editable.')}
+                  </p>
+                  <div className="artboard-grid" role="radiogroup" aria-label={t('Artboard format')}>
+                    {ARTBOARD_IDS.map((id) => {
+                      const item = ARTBOARDS[id];
+                      const active = poster.format === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`artboard-card ${active ? 'is-active' : ''}`}
+                          onClick={() => update({ format: id }, 'format', false)}
+                        >
+                          <span
+                            className="artboard-card__shape"
+                            style={{ aspectRatio: `${item.width} / ${item.height}` }}
+                            aria-hidden="true"
+                          />
+                          <span className="artboard-card__copy">
+                            <strong>{t(item.label)}</strong>
+                            <span>{isKm ? item.khmerLabel : `${item.width} × ${item.height} px`}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="seg-hint">{t(artboard.hint)}</p>
+                </Section>
+
+                <Section title="Motion" khmer="ចលនា">
+                  <p className="section__hint">
+                    {t('Bring the preview to life with a gentle loop. Motion is preview-only for now — exports stay still until animated export is added.')}
+                  </p>
+                  <div className="motion-grid" role="radiogroup" aria-label={t('Motion style')}>
+                    {MOTION_IDS.map((id) => {
+                      const item = MOTIONS[id];
+                      const active = poster.motion === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`motion-card ${active ? 'is-active' : ''}`}
+                          onClick={() => {
+                            update({ motion: id }, 'motion', false);
+                            if (id !== 'none') setMotionPlaying(true);
+                          }}
+                        >
+                          <span className={`motion-card__dot motion-card__dot--${id}`} aria-hidden="true" />
+                          <span className="motion-card__copy">
+                            <strong>{isKm ? item.khmerLabel : item.label}</strong>
+                            <span lang={isKm ? 'en' : 'km'}>{isKm ? item.label : item.khmerLabel}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="seg-hint">{t(MOTIONS[poster.motion].hint)}</p>
+                  {poster.motion !== 'none' ? (
+                    <div className="compact-setting motion-speed">
+                      <label htmlFor="motion-speed">{t('Motion speed')}</label>
+                      <div className="slider-row">
+                        <input
+                          id="motion-speed"
+                          type="range"
+                          min={75}
+                          max={150}
+                          step={5}
+                          value={Math.round(poster.motionSpeed * 100)}
+                          onChange={(event) =>
+                            update({ motionSpeed: Number(event.target.value) / 100 }, 'motion-speed', true)
+                          }
+                        />
+                        <output className="slider-row__value">{poster.motionSpeed.toFixed(2)}×</output>
+                      </div>
+                      <div className="range-labels">
+                        <span>{t('Slow')}</span>
+                        <span>{t('Lively')}</span>
+                      </div>
+                    </div>
+                  ) : null}
+                </Section>
+
                 <Section title="Layout" khmer="ប្លង់">
                   <div className="template-grid layout-grid" role="radiogroup" aria-label={t('Text and portrait layout')}>
                     {(Object.keys(LAYOUTS) as LayoutId[]).map((id) => (
@@ -1824,6 +2200,17 @@ export default function App() {
             <div className="zoom" aria-label={t('Preview scale on screen')}>
               <button
                 type="button"
+                className={`zoom__step motion-toggle ${motionPlaying && poster.motion !== 'none' ? 'is-active' : ''}`}
+                onClick={() => setMotionPlaying((playing) => !playing)}
+                disabled={poster.motion === 'none'}
+                aria-label={motionPlaying ? t('Pause motion') : t('Play motion')}
+                title={poster.motion === 'none' ? t('Motion is off') : motionPlaying ? t('Pause motion') : t('Play motion')}
+              >
+                {motionPlaying ? <Pause size={14} /> : <Play size={14} />}
+              </button>
+              <span className="zoom__divider" aria-hidden="true" />
+              <button
+                type="button"
                 className="zoom__step"
                 onClick={() => applyZoom(zoom / 1.2)}
                 disabled={zoom <= ZOOM_MIN + 0.001}
@@ -1875,11 +2262,13 @@ export default function App() {
                   visibility: previewScale > 0 ? 'visible' : 'hidden',
                 }}
               >
-                <div className="poster-scale" style={{ transform: `scale(${previewScale})` }}>
+                <div className="poster-scale" style={{ width: `${artboard.width}px`, height: `${artboard.height}px`, transform: `scale(${previewScale})` }}>
                   <PosterRenderer
                     poster={poster}
                     logoUrl={poster.logo}
                     interactive
+                    animated={poster.motion !== 'none'}
+                    paused={!motionPlaying}
                     onPhotoPointerDown={handlePhotoPointerDown}
                   />
                 </div>
@@ -1897,11 +2286,11 @@ export default function App() {
                   : t('Zoom the portrait in to drag and reposition it')}
             </span>
             <span className="stage__spec">
-              <span>1080 × 1620 px</span>
+              <span>{artboard.width} × {artboard.height} px</span>
               <span className="dot" />
-              <span>{t('2:3 portrait')}</span>
+              <span>{t(artboard.label)}</span>
               <span className="dot" />
-              <span>{t('PNG up to 3×')} · PDF</span>
+              <span>{poster.motion === 'none' ? t('Still') : `${t(MOTIONS[poster.motion].label)} ${t('motion')}`}</span>
             </span>
           </div>
         </main>
@@ -1919,12 +2308,32 @@ export default function App() {
         onChange={(event) => void handleImportProjectFile(event.target.files?.[0])}
       />
 
-      {/* Full-size, unscaled copy used for PNG export */}
+      {/* Full-size, unscaled copy used for image and PDF export */}
       <div className="export-holder" aria-hidden="true">
-        <div className="export-poster" ref={exportNodeRef}>
+        <div
+          className="export-poster"
+          ref={exportNodeRef}
+          style={{ width: `${artboard.width}px`, height: `${artboard.height}px` }}
+        >
           <PosterRenderer poster={poster} logoUrl={poster.logo} />
         </div>
       </div>
+
+      <QuickStartDialog
+        open={quickStartOpen}
+        onClose={() => setQuickStartOpen(false)}
+        mode={view === 'library' ? 'library' : 'editor'}
+        format={poster.format}
+        onApply={handleQuickStartApply}
+      />
+
+      <BatchDialog
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+        basePoster={poster}
+        baseName={activeInstance.name}
+        pdfDefaults={{ sizeId: pdfSizeId, bleedMm: pdfBleed, cropMarks: pdfCropMarks }}
+      />
 
       {toast ? (
         <div className={`toast ${toast.kind === 'error' ? 'is-error' : ''}`} role="status" aria-live="polite">

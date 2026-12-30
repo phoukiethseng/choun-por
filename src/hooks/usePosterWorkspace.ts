@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
+  ARTBOARDS,
   BODY_FONTS,
   BORDERS,
   DEFAULT_STATE,
@@ -7,10 +8,13 @@ import {
   DEFAULT_TEXT_SIZES,
   DISPLAY_FONTS,
   LAYOUTS,
+  MOTIONS,
   PATTERNS,
   TEMPLATES,
   TEXT_ROLE_OPTIONS,
+  type BrandKit,
   type BorderId,
+  type MotionId,
   type PatternId,
   type PosterState,
   type TextOrderId,
@@ -32,7 +36,8 @@ const LEGACY_KEYS = [
 const MAX_HISTORY = 50;
 const COALESCE_MS = 700;
 export const MAX_INSTANCES = 24;
-const BACKUP_VERSION = 4;
+const BACKUP_VERSION = 5;
+const MAX_BRAND_KITS = 24;
 
 export interface WorkspaceBackup {
   app: 'chounpor';
@@ -40,6 +45,7 @@ export interface WorkspaceBackup {
   exportedAt: string;
   activeId: string;
   instances: PosterInstance[];
+  brandKits?: BrandKit[];
 }
 
 function clearLocalStorageCopies() {
@@ -68,6 +74,7 @@ interface WorkspaceState {
   instances: PosterInstance[];
   activeId: string;
   histories: Record<string, InstanceHistory>;
+  brandKits: BrandKit[];
 }
 
 type Action =
@@ -80,7 +87,11 @@ type Action =
   | { type: 'hydrate'; workspace: WorkspaceState }
   | { type: 'delete'; id: string }
   | { type: 'rename'; id: string; name: string }
-  | { type: 'switch'; id: string };
+  | { type: 'switch'; id: string }
+  | { type: 'saveBrandKit'; kit: BrandKit }
+  | { type: 'renameBrandKit'; id: string; name: string }
+  | { type: 'deleteBrandKit'; id: string }
+  | { type: 'addBrandKits'; kits: BrandKit[] };
 
 /* ------------------------------------------------------------------ */
 /*  Sanitising + persistence                                           */
@@ -171,9 +182,18 @@ function sanitizePoster(raw: unknown): PosterState {
   const border = typeof rawBorder === 'string' && Object.hasOwn(BORDERS, rawBorder)
     ? (rawBorder as BorderId)
     : 'kbach';
+  const format = typeof value.format === 'string' && Object.hasOwn(ARTBOARDS, value.format)
+    ? (value.format as PosterState['format'])
+    : 'print';
+  const motion = typeof value.motion === 'string' && Object.hasOwn(MOTIONS, value.motion)
+    ? (value.motion as MotionId)
+    : DEFAULT_STATE.motion;
   return {
     template,
     layout: value.layout && Object.hasOwn(LAYOUTS, value.layout) ? value.layout : TEMPLATES[template].layout,
+    format,
+    motion,
+    motionSpeed: clampNumber(value.motionSpeed, 0.75, 1.5, 1),
     pattern,
     patternStrength: clampNumber(value.patternStrength, 0, 1, 1),
     border,
@@ -198,9 +218,42 @@ function sanitizePoster(raw: unknown): PosterState {
     textOrder: sanitizeTextOrder(value.textOrder),
     blockGap: clampNumber(value.blockGap, 0, 48, DEFAULT_STATE.blockGap),
     recipientGap: clampNumber(value.recipientGap, 0, 32, DEFAULT_STATE.recipientGap),
-    lineHeight: clampNumber(value.lineHeight, 1.5, 2.2, DEFAULT_STATE.lineHeight),
+    lineHeight: clampNumber(value.lineHeight, 1.5, 2.2, 1.75),
     shadowStrength: clampNumber(value.shadowStrength, 0, 1, DEFAULT_STATE.shadowStrength),
     textShadow: typeof value.textShadow === 'boolean' ? value.textShadow : DEFAULT_STATE.textShadow,
+  };
+}
+
+function sanitizeBrandKit(raw: unknown, index = 0): BrandKit | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Partial<BrandKit>;
+  const templateId = typeof value.template === 'string' && Object.hasOwn(TEMPLATES, value.template)
+    ? (value.template as BrandKit['template'])
+    : 'azure';
+  const displayFont = DISPLAY_FONTS.some((font) => font.id === value.displayFont)
+    ? (value.displayFont as BrandKit['displayFont'])
+    : 'moul';
+  const bodyFont = BODY_FONTS.some((font) => font.id === value.bodyFont)
+    ? (value.bodyFont as BrandKit['bodyFont'])
+    : 'noto-serif';
+  const pattern = typeof value.pattern === 'string' && Object.hasOwn(PATTERNS, value.pattern)
+    ? (value.pattern as BrandKit['pattern'])
+    : TEMPLATES[templateId].pattern;
+  const border = typeof value.border === 'string' && Object.hasOwn(BORDERS, value.border)
+    ? (value.border as BrandKit['border'])
+    : 'kbach';
+  return {
+    id: typeof value.id === 'string' && value.id ? value.id : makeId(),
+    name: sanitizeName(value.name, `Brand kit ${index + 1}`),
+    logo: typeof value.logo === 'string' && value.logo ? value.logo : null,
+    showLogo: typeof value.showLogo === 'boolean' ? value.showLogo : true,
+    template: templateId,
+    pattern,
+    patternStrength: clampNumber(value.patternStrength, 0, 1, 1),
+    border,
+    displayFont,
+    bodyFont,
+    footer: typeof value.footer === 'string' ? value.footer : '',
   };
 }
 
@@ -236,9 +289,36 @@ function emptyHistory(): InstanceHistory {
   return { past: [], future: [], lastKey: null, lastTime: 0 };
 }
 
+function sanitizeBrandKits(raw: unknown): BrandKit[] {
+  if (!Array.isArray(raw)) return [];
+  const usedIds = new Set<string>();
+  const usedNames = new Set<string>();
+  const kits: BrandKit[] = [];
+  raw.slice(0, MAX_BRAND_KITS).forEach((entry, index) => {
+    const kit = sanitizeBrandKit(entry, index);
+    if (!kit) return;
+    if (usedIds.has(kit.id)) kit.id = makeId();
+    usedIds.add(kit.id);
+    let name = kit.name;
+    if (usedNames.has(name)) {
+      const stem = name.slice(0, 48);
+      let suffix = 2;
+      let candidate = `${stem} ${suffix}`;
+      while (usedNames.has(candidate)) {
+        suffix += 1;
+        candidate = `${stem} ${suffix}`;
+      }
+      name = candidate;
+    }
+    usedNames.add(name);
+    kits.push({ ...kit, name });
+  });
+  return kits;
+}
+
 function sanitizeWorkspace(raw: unknown): WorkspaceState | null {
   if (!raw || typeof raw !== 'object') return null;
-  const value = raw as { instances?: unknown; activeId?: unknown };
+  const value = raw as { instances?: unknown; activeId?: unknown; brandKits?: unknown };
   if (!Array.isArray(value.instances)) return null;
 
   const usedIds = new Set<string>();
@@ -270,7 +350,7 @@ function sanitizeWorkspace(raw: unknown): WorkspaceState | null {
   if (instances.length === 0) return null;
   const activeId =
     typeof value.activeId === 'string' && usedIds.has(value.activeId) ? value.activeId : instances[0].id;
-  return { instances, activeId, histories: {} };
+  return { instances, activeId, histories: {}, brandKits: sanitizeBrandKits(value.brandKits) };
 }
 
 function loadWorkspace(): WorkspaceState {
@@ -298,14 +378,14 @@ function loadWorkspace(): WorkspaceState {
         name: 'Poster 1',
         poster: sanitizePoster(raw),
       };
-      return { instances: [first], activeId: first.id, histories: {} };
+      return { instances: [first], activeId: first.id, histories: {}, brandKits: [] };
     } catch {
       // ignore a broken legacy save and try the next one
     }
   }
 
   const first: PosterInstance = { id: makeId(), name: 'Poster 1', poster: DEFAULT_STATE };
-  return { instances: [first], activeId: first.id, histories: {} };
+  return { instances: [first], activeId: first.id, histories: {}, brandKits: [] };
 }
 
 /* ------------------------------------------------------------------ */
@@ -438,6 +518,7 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
         instances: [...state.instances, action.instance],
         activeId: action.instance.id,
         histories: { ...state.histories, [action.instance.id]: emptyHistory() },
+        brandKits: state.brandKits,
       };
     }
 
@@ -455,6 +536,7 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
         instances: [...state.instances, ...incoming],
         activeId: incoming[0].id,
         histories,
+        brandKits: state.brandKits,
       };
     }
 
@@ -473,7 +555,7 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
       if (state.activeId === action.id) {
         activeId = (remaining[Math.min(index, remaining.length - 1)] ?? remaining[0]).id;
       }
-      return { instances: remaining, activeId, histories };
+      return { instances: remaining, activeId, histories, brandKits: state.brandKits };
     }
 
     case 'rename': {
@@ -494,6 +576,35 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
       return { ...state, activeId: action.id };
     }
 
+    case 'saveBrandKit': {
+      if (state.brandKits.length >= MAX_BRAND_KITS) return state;
+      const kits = state.brandKits.some((kit) => kit.id === action.kit.id)
+        ? state.brandKits.map((kit) => (kit.id === action.kit.id ? action.kit : kit))
+        : [...state.brandKits, action.kit];
+      return { ...state, brandKits: kits };
+    }
+
+    case 'renameBrandKit': {
+      const name = sanitizeName(action.name, '');
+      if (!name) return state;
+      return {
+        ...state,
+        brandKits: state.brandKits.map((kit) => (kit.id === action.id ? { ...kit, name } : kit)),
+      };
+    }
+
+    case 'deleteBrandKit': {
+      return { ...state, brandKits: state.brandKits.filter((kit) => kit.id !== action.id) };
+    }
+
+    case 'addBrandKits': {
+      const room = MAX_BRAND_KITS - state.brandKits.length;
+      if (room <= 0) return state;
+      const incoming = action.kits.slice(0, room);
+      if (incoming.length === 0) return state;
+      return { ...state, brandKits: [...state.brandKits, ...incoming] };
+    }
+
     default:
       return state;
   }
@@ -503,24 +614,31 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
 /*  Backup helpers                                                     */
 /* ------------------------------------------------------------------ */
 
-export function createWorkspaceBackup(instances: PosterInstance[], activeId: string): WorkspaceBackup {
+export function createWorkspaceBackup(
+  instances: PosterInstance[],
+  activeId: string,
+  brandKits: BrandKit[] = [],
+): WorkspaceBackup {
   return {
     app: 'chounpor',
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     activeId,
     instances,
+    brandKits,
   };
 }
 
 /** Parses a project backup file, tolerating older `{ instances }` saves. */
-export function parseWorkspaceBackup(raw: unknown): { instances: PosterInstance[]; activeId?: string } | null {
+export function parseWorkspaceBackup(
+  raw: unknown,
+): { instances: PosterInstance[]; activeId?: string; brandKits: BrandKit[] } | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const value = raw as { instances?: unknown; activeId?: unknown };
+  const value = raw as { instances?: unknown; activeId?: unknown; brandKits?: unknown };
   if (!Array.isArray(value.instances)) return null;
   const workspace = sanitizeWorkspace(value);
   if (!workspace) return null;
-  return { instances: workspace.instances, activeId: workspace.activeId };
+  return { instances: workspace.instances, activeId: workspace.activeId, brandKits: workspace.brandKits };
 }
 
 /* ------------------------------------------------------------------ */
@@ -556,6 +674,7 @@ export function usePosterWorkspace() {
               version: BACKUP_VERSION,
               activeId: current.activeId,
               instances: current.instances,
+              brandKits: current.brandKits,
               savedAt: Date.now(),
             });
             clearLocalStorageCopies();
@@ -583,16 +702,19 @@ export function usePosterWorkspace() {
   const redo = useCallback(() => dispatch({ type: 'redo' }), []);
   const reset = useCallback(() => dispatch({ type: 'reset' }), []);
 
-  const addInstance = useCallback(() => {
-    if (state.instances.length >= MAX_INSTANCES) return null;
-    const instance: PosterInstance = {
-      id: makeId(),
-      name: nextPosterName(state.instances),
-      poster: sanitizePoster(DEFAULT_STATE),
-    };
-    dispatch({ type: 'add', instance });
-    return instance;
-  }, [state.instances]);
+  const addInstance = useCallback(
+    (seed?: Partial<PosterState>, name?: string) => {
+      if (state.instances.length >= MAX_INSTANCES) return null;
+      const instance: PosterInstance = {
+        id: makeId(),
+        name: sanitizeName(name, '') || nextPosterName(state.instances),
+        poster: sanitizePoster({ ...DEFAULT_STATE, ...seed }),
+      };
+      dispatch({ type: 'add', instance });
+      return instance;
+    },
+    [state.instances],
+  );
 
   const duplicateInstance = useCallback(
     (sourceId?: string) => {
@@ -617,45 +739,104 @@ export function usePosterWorkspace() {
   const switchInstance = useCallback((id: string) => dispatch({ type: 'switch', id }), []);
 
   const importWorkspace = useCallback(
-    (raw: unknown): { added: number; skipped: number; invalid?: boolean } => {
+    (raw: unknown): { added: number; skipped: number; kitsAdded: number; invalid?: boolean } => {
       const parsed = parseWorkspaceBackup(raw);
-      if (!parsed) return { added: 0, skipped: 0, invalid: true };
+      if (!parsed) return { added: 0, skipped: 0, kitsAdded: 0, invalid: true };
       const room = MAX_INSTANCES - state.instances.length;
-      if (room <= 0) return { added: 0, skipped: parsed.instances.length };
-
       const usedNames = new Set(state.instances.map((instance) => instance.name));
       const usedIds = new Set(state.instances.map((instance) => instance.id));
       const incoming: PosterInstance[] = [];
 
-      for (const item of parsed.instances) {
-        if (incoming.length >= room) break;
-        let id = makeId();
-        while (usedIds.has(id)) id = makeId();
-        usedIds.add(id);
+      if (room > 0) {
+        for (const item of parsed.instances) {
+          if (incoming.length >= room) break;
+          let id = makeId();
+          while (usedIds.has(id)) id = makeId();
+          usedIds.add(id);
 
-        let name = sanitizeName(item.name, `Poster ${state.instances.length + incoming.length + 1}`);
-        if (usedNames.has(name)) {
-          const stem = name.slice(0, 48);
-          let suffix = 2;
-          let candidate = `${stem} ${suffix}`;
-          while (usedNames.has(candidate)) {
-            suffix += 1;
-            candidate = `${stem} ${suffix}`;
+          let name = sanitizeName(item.name, `Poster ${state.instances.length + incoming.length + 1}`);
+          if (usedNames.has(name)) {
+            const stem = name.slice(0, 48);
+            let suffix = 2;
+            let candidate = `${stem} ${suffix}`;
+            while (usedNames.has(candidate)) {
+              suffix += 1;
+              candidate = `${stem} ${suffix}`;
+            }
+            name = candidate;
           }
-          name = candidate;
+          usedNames.add(name);
+          incoming.push({ id, name, poster: sanitizePoster(item.poster) });
         }
-        usedNames.add(name);
-        incoming.push({ id, name, poster: sanitizePoster(item.poster) });
+      }
+
+      const kitRoom = MAX_BRAND_KITS - state.brandKits.length;
+      const kitNames = new Set(state.brandKits.map((kit) => kit.name));
+      const kitIds = new Set(state.brandKits.map((kit) => kit.id));
+      const incomingKits: BrandKit[] = [];
+      if (kitRoom > 0) {
+        for (const kit of parsed.brandKits) {
+          if (incomingKits.length >= kitRoom) break;
+          let id = makeId();
+          while (kitIds.has(id)) id = makeId();
+          kitIds.add(id);
+          let name = kit.name;
+          if (kitNames.has(name)) {
+            const stem = name.slice(0, 48);
+            let suffix = 2;
+            let candidate = `${stem} ${suffix}`;
+            while (kitNames.has(candidate)) {
+              suffix += 1;
+              candidate = `${stem} ${suffix}`;
+            }
+            name = candidate;
+          }
+          kitNames.add(name);
+          incomingKits.push({ ...kit, id, name });
+        }
       }
 
       if (incoming.length > 0) dispatch({ type: 'addMany', instances: incoming });
-      return { added: incoming.length, skipped: parsed.instances.length - incoming.length };
+      if (incomingKits.length > 0) dispatch({ type: 'addBrandKits', kits: incomingKits });
+      return {
+        added: incoming.length,
+        skipped: parsed.instances.length - incoming.length,
+        kitsAdded: incomingKits.length,
+      };
     },
-    [state.instances],
+    [state.instances, state.brandKits],
   );
+
+  const saveBrandKit = useCallback(
+    (name: string): BrandKit | null => {
+      if (state.brandKits.length >= MAX_BRAND_KITS) return null;
+      const current = state.instances.find((instance) => instance.id === state.activeId) ?? state.instances[0];
+      const source = current.poster;
+      const kit: BrandKit = {
+        id: makeId(),
+        name: sanitizeName(name, `Brand kit ${state.brandKits.length + 1}`),
+        logo: source.logo,
+        showLogo: source.showLogo,
+        template: source.template,
+        pattern: source.pattern,
+        patternStrength: source.patternStrength,
+        border: source.border,
+        displayFont: source.displayFont,
+        bodyFont: source.bodyFont,
+        footer: source.footer,
+      };
+      dispatch({ type: 'saveBrandKit', kit });
+      return kit;
+    },
+    [state.instances, state.activeId, state.brandKits.length],
+  );
+
+  const deleteBrandKit = useCallback((id: string) => dispatch({ type: 'deleteBrandKit', id }), []);
+  const renameBrandKit = useCallback((id: string, name: string) => dispatch({ type: 'renameBrandKit', id, name }), []);
 
   return {
     instances: state.instances,
+    brandKits: state.brandKits,
     activeId,
     activeInstance,
     poster,
@@ -672,6 +853,9 @@ export function usePosterWorkspace() {
     renameInstance,
     switchInstance,
     importWorkspace,
+    saveBrandKit,
+    deleteBrandKit,
+    renameBrandKit,
   };
 }
 
@@ -679,7 +863,12 @@ export function usePosterWorkspace() {
 /*  Workspace autosave                                                 */
 /* ------------------------------------------------------------------ */
 
-export function useAutoSave(instances: PosterInstance[], activeId: string, hydrated: boolean) {
+export function useAutoSave(
+  instances: PosterInstance[],
+  activeId: string,
+  brandKits: BrandKit[],
+  hydrated: boolean,
+) {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [saveError, setSaveError] = useState(false);
   const firstRun = useRef(true);
@@ -694,7 +883,7 @@ export function useAutoSave(instances: PosterInstance[], activeId: string, hydra
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
-        const payload = { version: BACKUP_VERSION, activeId, instances, savedAt: Date.now() };
+        const payload = { version: BACKUP_VERSION, activeId, instances, brandKits, savedAt: Date.now() };
         try {
           await saveWorkspaceToDb(payload);
           clearLocalStorageCopies();
@@ -704,7 +893,7 @@ export function useAutoSave(instances: PosterInstance[], activeId: string, hydra
           try {
             window.localStorage.setItem(
               STORAGE_KEY,
-              JSON.stringify({ version: 3, activeId, instances }),
+              JSON.stringify({ version: 4, activeId, instances, brandKits }),
             );
             if (!cancelled) setSavedAt(Date.now());
           } catch {
@@ -717,7 +906,7 @@ export function useAutoSave(instances: PosterInstance[], activeId: string, hydra
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [instances, activeId, hydrated]);
+  }, [instances, activeId, brandKits, hydrated]);
 
   return { savedAt, saveError };
 }
