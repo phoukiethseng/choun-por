@@ -14,10 +14,10 @@ import {
 } from '../lib/batch';
 import {
   canvasToBlob,
-  downloadBlob,
   renderPosterToCanvas,
   scaleCanvas,
 } from '../lib/exportPoster';
+import { saveBlob } from '../platform';
 import {
   BLEED_OPTIONS,
   PRINT_SIZES,
@@ -271,20 +271,28 @@ export function BatchDialog({
         setProgress((current) => ({ ...current, phase: 'package' }));
         const date = new Date().toISOString().slice(0, 10);
         const pdfBlob = pdfBuilder && pdfPages > 0 ? pdfBuilder.finish() : null;
+        let output: { blob: Blob; name: string } | null = null;
         if (imageEnabled && zipFiles.length > 0 && pdfBlob) {
           // One download avoids browsers blocking the second automatic file.
           const pdfBytes = new Uint8Array(await pdfBlob.arrayBuffer());
-          downloadBlob(
-            createZipBlob([
+          output = {
+            blob: createZipBlob([
               ...zipFiles,
               { name: `batch-print-${pdfPages}p.pdf`, data: pdfBytes },
             ]),
-            `chounpor-batch-${date}-${zipFiles.length}-images-${pdfPages}p.zip`,
-          );
+            name: `chounpor-batch-${date}-${zipFiles.length}-images-${pdfPages}p.zip`,
+          };
         } else if (imageEnabled && zipFiles.length > 0) {
-          downloadBlob(createZipBlob(zipFiles), `chounpor-batch-${date}-${zipFiles.length}.zip`);
+          output = {
+            blob: createZipBlob(zipFiles),
+            name: `chounpor-batch-${date}-${zipFiles.length}.zip`,
+          };
         } else if (pdfBlob) {
-          downloadBlob(pdfBlob, `chounpor-batch-${date}-${pdfPages}p.pdf`);
+          output = { blob: pdfBlob, name: `chounpor-batch-${date}-${pdfPages}p.pdf` };
+        }
+        if (output) {
+          const saved = await saveBlob(output.blob, output.name);
+          if (saved.canceled) cancelled = true;
         }
       }
     } catch (runError) {

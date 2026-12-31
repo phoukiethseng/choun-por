@@ -97,9 +97,9 @@ import {
 } from './hooks/usePosterWorkspace';
 import {
   canvasToBlob,
-  downloadBlob,
   renderPosterToCanvas,
 } from './lib/exportPoster';
+import { saveBlob } from './platform';
 import { getGifExportSpec, renderPosterToGif } from './lib/exportGif';
 import {
   BLEED_OPTIONS,
@@ -1138,10 +1138,14 @@ export default function App() {
       const blob = await canvasToBlob(canvas, mime, format === 'png' ? undefined : 0.92);
       const { date, slug } = posterFilenameParts();
       const ext = format === 'jpeg' ? 'jpg' : format;
-      downloadBlob(
+      const saved = await saveBlob(
         blob,
         `chounpor-${poster.template}${slug ? `-${slug}` : ''}-${artboard.ratio.replace(':', 'x')}-${date}-${scale}x.${ext}`,
       );
+      if (saved.canceled) {
+        showToast(t('Export cancelled. Nothing was downloaded.'), 'info');
+        return;
+      }
       showToast(
         t('Poster exported at {w} × {h} px. Check your downloads.', {
           w: artboard.width * scale,
@@ -1178,11 +1182,14 @@ export default function App() {
         onProgress: (current, total) => setGifProgress({ current, total }),
       });
       const { date, slug } = posterFilenameParts();
-      downloadBlob(
+      const saved = await saveBlob(
         blob,
         `chounpor-${poster.template}${slug ? `-${slug}` : ''}-${artboard.ratio.replace(':', 'x')}-${date}-${gifDurationLabel}.gif`,
-        120000,
       );
+      if (saved.canceled) {
+        showToast(t('Export cancelled. Nothing was downloaded.'), 'info');
+        return;
+      }
       showToast(
         t('Animated GIF exported ({w} × {h}, {duration}). Check your downloads.', {
           w: gifSpec.width,
@@ -1219,10 +1226,14 @@ export default function App() {
         `${activeInstance.name} — Choun Por`,
       );
       const { date, slug } = posterFilenameParts();
-      downloadBlob(
+      const saved = await saveBlob(
         blob,
         `chounpor-${poster.template}${slug ? `-${slug}` : ''}-${date}-${size.id}${bleedMm ? `-bleed${bleedMm}mm` : ''}.pdf`,
       );
+      if (saved.canceled) {
+        showToast(t('Export cancelled. Nothing was downloaded.'), 'info');
+        return;
+      }
       showToast(
         t('PDF exported ({size}, {bleed}). Check your downloads.', {
           size: size.label,
@@ -1254,12 +1265,16 @@ export default function App() {
 
   /* --------------------------- project backup --------------------------- */
 
-  const handleExportProject = () => {
+  const handleExportProject = async () => {
     try {
       const backup = createWorkspaceBackup(instances, activeId, brandKits, signoffs, recipients);
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const filename = `chounpor-project-${new Date().toISOString().slice(0, 10)}.json`;
-      downloadBlob(blob, filename);
+      const saved = await saveBlob(blob, filename);
+      if (saved.canceled) {
+        showToast(t('Export cancelled. Nothing was downloaded.'), 'info');
+        return;
+      }
       showToast(t('Project exported as {filename}.', { filename }), 'success');
     } catch (error) {
       console.error('Project export failed', error);

@@ -5,10 +5,10 @@ import { ARTBOARDS, type PosterState, type SignOff } from '../data/presets';
 import { slugify } from '../lib/batch';
 import {
   canvasToBlob,
-  downloadBlob,
   renderPosterToCanvas,
   scaleCanvas,
 } from '../lib/exportPoster';
+import { saveBlob } from '../platform';
 import {
   BLEED_OPTIONS,
   PRINT_SIZES,
@@ -215,19 +215,24 @@ export function SignOffDialog({
         const date = new Date().toISOString().slice(0, 10);
         const stem = `chounpor-${slugify(baseName, 'poster')}-signoffs-${date}`;
         const pdfBlob = pdfBuilder && pdfPages > 0 ? pdfBuilder.finish() : null;
+        let output: { blob: Blob; name: string } | null = null;
         if (imageEnabled && zipFiles.length > 0 && pdfBlob) {
           const pdfBytes = new Uint8Array(await pdfBlob.arrayBuffer());
-          downloadBlob(
-            createZipBlob([
+          output = {
+            blob: createZipBlob([
               ...zipFiles,
               { name: `signoff-versions-${pdfPages}p.pdf`, data: pdfBytes },
             ]),
-            `${stem}-${zipFiles.length}-images-${pdfPages}p.zip`,
-          );
+            name: `${stem}-${zipFiles.length}-images-${pdfPages}p.zip`,
+          };
         } else if (imageEnabled && zipFiles.length > 0) {
-          downloadBlob(createZipBlob(zipFiles), `${stem}-${zipFiles.length}.zip`);
+          output = { blob: createZipBlob(zipFiles), name: `${stem}-${zipFiles.length}.zip` };
         } else if (pdfBlob) {
-          downloadBlob(pdfBlob, `${stem}-${pdfPages}p.pdf`);
+          output = { blob: pdfBlob, name: `${stem}-${pdfPages}p.pdf` };
+        }
+        if (output) {
+          const saved = await saveBlob(output.blob, output.name);
+          if (saved.canceled) cancelled = true;
         }
       }
     } catch (runError) {

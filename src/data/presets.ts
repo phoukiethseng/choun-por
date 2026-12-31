@@ -713,7 +713,8 @@ export interface Recipe {
   bodyFont: BodyFontId;
 }
 
-export const SAMPLE_PHOTO = '/images/sample-portrait.svg';
+/** Relative so the same build works from `/` (web) and `views://mainview/` (desktop). */
+export const SAMPLE_PHOTO = './images/sample-portrait.svg';
 
 export const SAMPLE_CONTENT: SampleContent[] = [
   {
