@@ -628,6 +628,7 @@ export default function App() {
 
   const { ref: canvasRef, size: canvasSize } = useElementSize<HTMLDivElement>(view);
   const compactStage = useMediaQuery('(max-width: 980px)');
+  const shortViewport = useMediaQuery('(max-height: 520px)');
   const exportNodeRef = useRef<HTMLDivElement | null>(null);
   const exportWaitersRef = useRef<Array<(node: HTMLDivElement) => void>>([]);
   const gifCancelRef = useRef<AbortController | null>(null);
@@ -658,9 +659,7 @@ export default function App() {
     const header = panelHeaderRef.current;
     if (!workspace || !header) return;
     const measure = () => {
-      const bar = workspace.querySelector<HTMLElement>('.workspace__mobile-bar');
-      const barHeight = bar?.offsetHeight ?? 0;
-      const full = Math.max(1, workspace.clientHeight - barHeight);
+      const full = Math.max(1, workspace.clientHeight);
       const panel = panelRef.current;
       const safeBottom = panel ? parseFloat(getComputedStyle(panel).paddingBottom) || 0 : 0;
       const peek = Math.min(full, Math.max(56, header.offsetHeight + 1 + safeBottom));
@@ -896,11 +895,14 @@ export default function App() {
   const fitScale = useMemo(() => {
     if (canvasSize.width <= 0 || canvasSize.height <= 0) return 0;
     const padX = compactStage ? 28 : 56;
-    const padY = compactStage ? 16 : 24;
+    // In portrait collapsed mode the compact zoom pill floats above the
+    // poster, so reserve a little vertical breathing room for it.
+    const reserveTop = compactStage && sheetState === 'collapsed' && !shortViewport;
+    const padY = compactStage ? (reserveTop ? 92 : 16) : 24;
     const widthLimit = Math.max(80, canvasSize.width - padX - 10);
     const heightLimit = Math.max(80, canvasSize.height - padY - 10);
     return Math.min(widthLimit / artboard.width, heightLimit / artboard.height);
-  }, [canvasSize, compactStage, artboard.width, artboard.height]);
+  }, [canvasSize, compactStage, sheetState, shortViewport, artboard.width, artboard.height]);
 
   const previewScale = fitScale * zoom;
   const zoomPercent = Math.round(previewScale * 100);
@@ -1969,10 +1971,25 @@ export default function App() {
   return (
     <div className="app">
       <header
-        className={`topbar${isDesktop ? ' electrobun-webkit-app-region-drag' : ''}`}
+        className={`topbar${view === 'editor' ? ' topbar--editor' : ''}${isDesktop ? ' electrobun-webkit-app-region-drag' : ''}`}
         onDoubleClick={handleTopbarDoubleClick}
       >
-        {view === 'library' ? (
+        {view === 'editor' && compactStage ? (
+          <div className={`topbar__editor-identity${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
+            <button
+              type="button"
+              className="back-link topbar__editor-back"
+              onClick={goLibrary}
+              aria-label={t('All posters')}
+              title={t('All posters')}
+            >
+              <ArrowLeft size={18} />
+            </button>
+            <span className="editor-bar__name" title={activeInstance.name}>
+              {activeInstance.name}
+            </span>
+          </div>
+        ) : view === 'library' ? (
           <button
             type="button"
             className={`brand brand--button${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
@@ -2080,27 +2097,6 @@ export default function App() {
         className={`workspace is-sheet-${sheetState}${sheetDragging ? ' is-sheet-dragging' : ''}`}
         style={compactStage ? ({ '--sheet-height': `${currentSheetHeight}px` } as CSSProperties) : undefined}
       >
-        {/* Compact mobile-only bar: keeps back navigation and the poster name
-            visible while the control panel overlays the preview from below. */}
-        <header className="workspace__mobile-bar">
-          <div className="workspace__identity">
-            <button
-              type="button"
-              className="back-link"
-              onClick={goLibrary}
-              aria-label={t('All posters')}
-              title={t('All posters')}
-            >
-              <ArrowLeft size={16} />
-              <span className="back-link__label">{t('All posters')}</span>
-            </button>
-            <span className="workspace__divider" aria-hidden="true" />
-            <span className="editor-bar__name" title={activeInstance.name}>
-              {activeInstance.name}
-            </span>
-          </div>
-        </header>
-
         <aside
           className="panel"
           ref={panelRef}

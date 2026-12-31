@@ -570,17 +570,6 @@ input[type='checkbox']:disabled {
   grid-template-rows: minmax(0, 1fr);
 }
 
-.workspace__mobile-bar {
-  display: none;
-}
-
-.workspace__identity {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
 .workspace__divider {
   width: 1px;
   height: 18px;
@@ -7649,21 +7638,6 @@ input[type='checkbox']:disabled {
     height: auto;
   }
 
-  .workspace__mobile-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    position: sticky;
-    top: calc(62px + env(safe-area-inset-top));
-    z-index: 30;
-    order: 0;
-    min-height: 50px;
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--line);
-    background: var(--paper);
-  }
-
   .stage {
     order: 1;
     flex: none;
@@ -7787,14 +7761,6 @@ input[type='checkbox']:disabled {
 
   .export__main .export__label {
     font-size: 0.875rem;
-  }
-
-  .workspace__mobile-bar {
-    padding: 8px 16px;
-  }
-
-  .workspace__identity {
-    min-height: 28px;
   }
 
   .library__inner {
@@ -8939,13 +8905,43 @@ label,
 
 @media (max-width: 980px) {
   :root {
-    --mobile-topbar-h: 62px;
-    --mobile-bar-h: 56px;
+    --mobile-topbar-h: 56px;
   }
 
   .topbar {
     height: calc(var(--mobile-topbar-h) + env(safe-area-inset-top));
     background: #fbfcf9;
+  }
+
+  /* Editor identity lives in the single top bar on mobile, so no second
+     workspace bar is needed above the preview. */
+  .topbar__editor-identity {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .topbar__editor-back {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 10px;
+    color: #405049;
+  }
+
+  .topbar__editor-back:hover {
+    background: #f1eadf;
+    color: var(--ink);
+  }
+
+  .topbar__editor-identity .editor-bar__name {
+    flex: 1 1 auto;
+    font-size: 0.9375rem;
   }
 
   /* Top bar controls need comfortable touch targets on phones and tablets. */
@@ -8976,39 +8972,8 @@ label,
     min-height: 38px;
   }
 
-  /* Workspace bar: keep back navigation and the poster name on one row
-     without wrapping, including long Khmer labels. */
-  .workspace__mobile-bar {
-    position: relative;
-    top: auto;
-    flex: none;
-    height: var(--mobile-bar-h);
-    min-height: var(--mobile-bar-h);
-    gap: 8px;
-    padding: 8px 12px;
-  }
-
-  .workspace__identity {
-    flex: 1 1 auto;
-    gap: 8px;
-  }
-
-  .workspace__identity .workspace__divider {
-    display: none;
-  }
-
-  .workspace__mobile-bar .back-link {
-    flex: none;
-    padding: 8px 4px 8px 2px;
-  }
-
-  .workspace__mobile-bar .editor-bar__name {
-    flex: 1 1 auto;
-    font-size: 0.9375rem;
-  }
-
-  /* The workspace fills the area under the two mobile bars. The preview stays
-     visible while the control panel overlays it as a draggable bottom sheet. */
+  /* The workspace fills the viewport under the single top bar. The preview
+     stays visible while the control panel overlays it as a bottom sheet. */
   .workspace {
     position: relative;
     display: flex;
@@ -9115,6 +9080,7 @@ label,
   }
 
   .stage {
+    position: relative;
     order: 1;
     flex: 1 1 auto;
     display: flex;
@@ -9139,9 +9105,21 @@ label,
     padding: 6px 16px 10px;
   }
 
+  /* Zoom/motion controls float over the stage instead of taking a whole row
+     between the poster and the sheet. */
   .stage__foot {
-    min-height: 54px;
-    padding: 0 12px max(8px, env(safe-area-inset-bottom));
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    left: auto;
+    bottom: auto;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 0;
+    padding: 0;
+    pointer-events: none;
   }
 
   .workspace.is-sheet-full .stage__foot {
@@ -9149,25 +9127,64 @@ label,
   }
 
   .zoom {
-    padding: 4px;
+    pointer-events: auto;
+    padding: 3px;
+    background: rgba(252, 250, 245, 0.94);
+    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.5);
   }
 
   .zoom__step {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
   }
 
   .zoom__fit {
-    height: 36px;
-    padding: 0 10px;
+    height: 32px;
+    padding: 0 8px;
+    font-size: 0.75rem;
   }
 
   .zoom__value {
-    min-width: 48px;
+    min-width: 42px;
+    font-size: 0.75rem;
   }
 
   .zoom__divider {
     margin: 0 2px;
+  }
+
+  /* At half height the poster fills most of the width, so the zoom controls
+     turn into a narrow vertical rail in the side margin. */
+  .workspace.is-sheet-half .stage__foot {
+    top: calc((100% - var(--sheet-height, 0px)) / 2);
+    right: 8px;
+    transform: translateY(-50%);
+  }
+
+  .workspace.is-sheet-half .zoom {
+    flex-direction: column;
+    padding: 4px;
+    border-radius: 20px;
+  }
+
+  .workspace.is-sheet-half .zoom__step,
+  .workspace.is-sheet-half .zoom__fit {
+    width: 34px;
+    height: 30px;
+    padding: 0 4px;
+  }
+
+  .workspace.is-sheet-half .zoom__value {
+    min-width: 0;
+    width: 34px;
+    text-align: center;
+    font-size: 0.6875rem;
+  }
+
+  .workspace.is-sheet-half .zoom__divider {
+    width: 16px;
+    height: 1px;
+    margin: 2px 0;
   }
 
   .toast {
@@ -9176,20 +9193,24 @@ label,
   }
 }
 
-/* Short landscape screens: tighten the mobile bars and sheet header so the
-   preview still has useful room above the collapsed control sheet. */
+/* Short landscape screens: tighten the top bar and sheet header so the
+   preview still has useful room above the control sheet. */
 @media (max-width: 980px) and (max-height: 520px) {
   :root {
-    --mobile-bar-h: 46px;
+    --mobile-topbar-h: 50px;
   }
 
-  .workspace__mobile-bar {
-    padding: 4px 12px;
-  }
-
-  .workspace__mobile-bar .back-link {
+  .topbar__editor-back {
+    width: 34px;
+    height: 34px;
     min-height: 34px;
-    padding: 4px 4px 4px 2px;
+  }
+
+  .topbar--editor .topbar__actions > .icon-btn,
+  .topbar--editor .lang-toggle {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
   }
 
   .sheet-handle {
@@ -9205,22 +9226,69 @@ label,
     padding: 4px;
   }
 
+  /* Collapsed: a vertical rail fits the side margin; at half height it turns
+     horizontal above the small poster because the stage is too short. */
   .stage__foot {
-    min-height: 46px;
+    top: calc((100% - var(--sheet-height, 0px)) / 2);
+    right: 8px;
+    transform: translateY(-50%);
   }
 
   .zoom {
-    padding: 3px;
+    flex-direction: column;
+    padding: 4px;
+    border-radius: 20px;
   }
 
-  .zoom__step {
-    width: 32px;
-    height: 32px;
-  }
-
+  .zoom__step,
   .zoom__fit {
-    height: 32px;
-    padding: 0 8px;
+    width: 34px;
+    height: 30px;
+    padding: 0 4px;
+  }
+
+  .zoom__value {
+    min-width: 0;
+    width: 34px;
+    text-align: center;
+    font-size: 0.6875rem;
+  }
+
+  .zoom__divider {
+    width: 16px;
+    height: 1px;
+    margin: 2px 0;
+  }
+
+  .workspace.is-sheet-half .stage__foot {
+    top: 6px;
+    right: 8px;
+    transform: none;
+  }
+
+  .workspace.is-sheet-half .zoom {
+    flex-direction: row;
+    padding: 3px;
+    border-radius: 999px;
+  }
+
+  .workspace.is-sheet-half .zoom__step,
+  .workspace.is-sheet-half .zoom__fit {
+    width: 32px;
+    height: 30px;
+    padding: 0 6px;
+  }
+
+  .workspace.is-sheet-half .zoom__value {
+    width: auto;
+    min-width: 38px;
+    font-size: 0.75rem;
+  }
+
+  .workspace.is-sheet-half .zoom__divider {
+    width: 1px;
+    height: 14px;
+    margin: 0 2px;
   }
 }
 
@@ -9299,11 +9367,54 @@ label,
     height: 40px;
   }
 
+  /* Keep the editor top bar compact enough for the back button, poster name
+     and actions to share one row, even on 320px phones. */
+  .topbar--editor .topbar__actions {
+    gap: 2px;
+  }
+
+  .topbar--editor .topbar__actions > .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .topbar--editor .lang-toggle {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .topbar--editor .lang-toggle span {
+    display: none;
+  }
+
+  .topbar--editor .lang-toggle svg {
+    display: block;
+  }
+
+  .topbar--editor .export__main {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .topbar--editor .export__caret {
+    width: 32px;
+    height: 36px;
+  }
+
+  .topbar--editor .export__label,
+  .topbar--editor .export__badge {
+    display: none;
+  }
+
   .export__menu {
-    top: calc(66px + env(safe-area-inset-top));
+    top: calc(62px + env(safe-area-inset-top));
     left: max(10px, env(safe-area-inset-left));
     right: max(10px, env(safe-area-inset-right));
-    max-height: calc(100dvh - 82px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 78px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
   }
 

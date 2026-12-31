@@ -70,7 +70,7 @@ Both libraries are shared across every poster, saved with the workspace (SQLite 
 
 ![Editor](previews/editor.jpg)
 
-The editor has three tabs — **Content**, **Style** and **Portrait** — at the top of the right-hand panel and a live preview. Back navigation (**← All posters**) sits in the top-left corner of the canvas bar; the theme name and poster name appear next to it. On mobile, a compact bar above the workspace keeps **← All posters** and the poster name visible while the controls live in a bottom sheet that overlays the live preview.
+The editor has three tabs — **Content**, **Style** and **Portrait** — at the top of the right-hand panel and a live preview. Back navigation (**← All posters**) sits in the top-left corner of the canvas bar; the theme name and poster name appear next to it. On mobile, one compact top bar combines **← All posters**, the poster name, language, undo/redo and export, while the controls live in a bottom sheet over the live preview and the zoom controls float over the stage.
 
 ### Content
 
@@ -371,7 +371,7 @@ Troubleshooting:
 
 - `public/manifest.webmanifest` and the icons in `public/icons/` make the studio installable. Chromium browsers offer an install button in the top bar of the library when available; iOS uses the standard **Add to Home Screen** action and the supplied Apple touch icon.
 - `public/sw.js` is registered only in production builds. It precaches the app shell, serves navigations network-first with a cached fallback, and serves static assets (scripts, styles, fonts, images) cache-first with a background refresh. After the first successful load the studio opens and works offline.
-- On screens up to 980 px the live preview stays on screen and the control panel overlays it as a bottom sheet. Drag the handle (or tap it) to move between collapsed, half-height and full-height positions; the poster and zoom controls stay above the sheet. Tapping a tab while collapsed opens the sheet, and opening a poster starts at half height on phones (collapsed on short landscape screens).
+- On screens up to 980 px the live preview stays on screen and the control panel overlays it as a bottom sheet. Drag the handle (or tap it) to move between collapsed, half-height and full-height positions; the poster and floating zoom controls stay clear of the sheet. Tapping a tab while collapsed opens the sheet, and opening a poster starts at half height on phones (collapsed on short landscape screens).
 - Safe-area padding is applied for notched devices, and the export menu becomes a full-width sheet on small screens.
 
 ## Khmer / English interface
