@@ -3,11 +3,15 @@ import {
   ARTBOARDS,
   BODY_FONTS,
   BORDERS,
+  DEFAULT_RECIPIENTS,
+  DEFAULT_SIGNOFFS,
   DEFAULT_STATE,
   DEFAULT_TEXT_ORDER,
   DEFAULT_TEXT_SIZES,
   DISPLAY_FONTS,
   LAYOUTS,
+  MAX_RECIPIENTS,
+  MAX_SIGNOFFS,
   MOTIONS,
   PATTERNS,
   TEMPLATES,
@@ -19,6 +23,8 @@ import {
   type MotionId,
   type PatternId,
   type PosterState,
+  type Recipient,
+  type SignOff,
   type TextOrderId,
   type TextRole,
 } from '../data/presets';
@@ -38,7 +44,7 @@ const LEGACY_KEYS = [
 const MAX_HISTORY = 50;
 const COALESCE_MS = 700;
 export const MAX_INSTANCES = 24;
-const BACKUP_VERSION = 5;
+const BACKUP_VERSION = 7;
 const MAX_BRAND_KITS = 24;
 
 export interface WorkspaceBackup {
@@ -48,6 +54,8 @@ export interface WorkspaceBackup {
   activeId: string;
   instances: PosterInstance[];
   brandKits?: BrandKit[];
+  signoffs?: SignOff[];
+  recipients?: Recipient[];
 }
 
 function clearLocalStorageCopies() {
@@ -77,6 +85,8 @@ interface WorkspaceState {
   activeId: string;
   histories: Record<string, InstanceHistory>;
   brandKits: BrandKit[];
+  signoffs: SignOff[];
+  recipients: Recipient[];
 }
 
 type Action =
@@ -88,12 +98,21 @@ type Action =
   | { type: 'addMany'; instances: PosterInstance[] }
   | { type: 'hydrate'; workspace: WorkspaceState }
   | { type: 'delete'; id: string }
+  | { type: 'deleteMany'; ids: string[] }
   | { type: 'rename'; id: string; name: string }
   | { type: 'switch'; id: string }
   | { type: 'saveBrandKit'; kit: BrandKit }
   | { type: 'renameBrandKit'; id: string; name: string }
   | { type: 'deleteBrandKit'; id: string }
-  | { type: 'addBrandKits'; kits: BrandKit[] };
+  | { type: 'addBrandKits'; kits: BrandKit[] }
+  | { type: 'addSignoff'; signoff: SignOff }
+  | { type: 'updateSignoff'; id: string; patch: Partial<Pick<SignOff, 'label' | 'text'>> }
+  | { type: 'deleteSignoff'; id: string }
+  | { type: 'addSignoffs'; signoffs: SignOff[] }
+  | { type: 'addRecipient'; recipient: Recipient }
+  | { type: 'updateRecipient'; id: string; patch: Partial<Pick<Recipient, 'label' | 'salutation' | 'name' | 'role'>> }
+  | { type: 'deleteRecipient'; id: string }
+  | { type: 'addRecipients'; recipients: Recipient[] };
 
 /* ------------------------------------------------------------------ */
 /*  Sanitising + persistence                                           */
@@ -134,6 +153,101 @@ function sanitizeTextOrder(raw: unknown): TextOrderId[] {
     else order.push(role);
   }
   return order;
+}
+
+function sanitizeSignOffs(raw: unknown): SignOff[] {
+  const signoffs: SignOff[] = [];
+  if (!Array.isArray(raw)) return signoffs;
+  const usedIds = new Set<string>();
+  raw.slice(0, MAX_SIGNOFFS).forEach((entry, index) => {
+    if (!entry || typeof entry !== 'object') return;
+    const item = entry as Partial<SignOff>;
+    let id = typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 80) : `signoff-${index + 1}`;
+    while (usedIds.has(id)) id = `${id}-${index + 1}`;
+    usedIds.add(id);
+    signoffs.push({
+      id,
+      label: typeof item.label === 'string' ? item.label.slice(0, 60) : '',
+      text: typeof item.text === 'string' ? item.text : '',
+    });
+  });
+  return signoffs;
+}
+
+/** Collects existing poster footers (and legacy per-poster sign-offs) into the app-wide library. */
+function deriveSignOffsFromRawInstances(rawInstances: unknown[]): SignOff[] {
+  const signoffs: SignOff[] = [];
+  const seenTexts = new Set<string>();
+  const add = (label: string, text: string) => {
+    if (!text.trim() || seenTexts.has(text) || signoffs.length >= MAX_SIGNOFFS) return;
+    seenTexts.add(text);
+    signoffs.push({ id: `signoff-${signoffs.length + 1}`, label: label.slice(0, 60), text });
+  };
+  for (const entry of rawInstances) {
+    if (!entry || typeof entry !== 'object') continue;
+    const poster = (entry as { poster?: unknown }).poster;
+    if (!poster || typeof poster !== 'object') continue;
+    const value = poster as { signoffs?: unknown; footer?: unknown };
+    if (Array.isArray(value.signoffs)) {
+      for (const item of value.signoffs) {
+        if (!item || typeof item !== 'object') continue;
+        const signoff = item as Partial<SignOff>;
+        add(typeof signoff.label === 'string' ? signoff.label : '', typeof signoff.text === 'string' ? signoff.text : '');
+      }
+    }
+    if (typeof value.footer === 'string') add('', value.footer);
+    if (signoffs.length >= MAX_SIGNOFFS) break;
+  }
+  return signoffs;
+}
+
+function sanitizeRecipients(raw: unknown): Recipient[] {
+  const recipients: Recipient[] = [];
+  if (!Array.isArray(raw)) return recipients;
+  const usedIds = new Set<string>();
+  raw.slice(0, MAX_RECIPIENTS).forEach((entry, index) => {
+    if (!entry || typeof entry !== 'object') return;
+    const item = entry as Partial<Recipient>;
+    let id = typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 80) : `recipient-${index + 1}`;
+    while (usedIds.has(id)) id = `${id}-${index + 1}`;
+    usedIds.add(id);
+    recipients.push({
+      id,
+      label: typeof item.label === 'string' ? item.label.slice(0, 60) : '',
+      salutation: typeof item.salutation === 'string' ? item.salutation : '',
+      name: typeof item.name === 'string' ? item.name : '',
+      role: typeof item.role === 'string' ? item.role : '',
+    });
+  });
+  return recipients;
+}
+
+/** Collects distinct recipient blocks from existing posters into the app-wide library. */
+function deriveRecipientsFromRawInstances(rawInstances: unknown[]): Recipient[] {
+  const recipients: Recipient[] = [];
+  const seen = new Set<string>();
+  for (const entry of rawInstances) {
+    if (!entry || typeof entry !== 'object') continue;
+    const poster = (entry as { poster?: unknown }).poster;
+    if (!poster || typeof poster !== 'object') continue;
+    const value = poster as { salutation?: unknown; name?: unknown; role?: unknown };
+    const salutation = typeof value.salutation === 'string' ? value.salutation : '';
+    const name = typeof value.name === 'string' ? value.name : '';
+    const role = typeof value.role === 'string' ? value.role : '';
+    if (!salutation.trim() && !name.trim() && !role.trim()) continue;
+    const key = `${salutation}\u0000${name}\u0000${role}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    recipients.push({
+      id: `recipient-${recipients.length + 1}`,
+      label: '',
+      salutation,
+      name,
+      role,
+    });
+    if (recipients.length >= MAX_RECIPIENTS) break;
+  }
+  return recipients;
 }
 
 function sanitizePoster(raw: unknown): PosterState {
@@ -318,7 +432,13 @@ function sanitizeBrandKits(raw: unknown): BrandKit[] {
 
 function sanitizeWorkspace(raw: unknown): WorkspaceState | null {
   if (!raw || typeof raw !== 'object') return null;
-  const value = raw as { instances?: unknown; activeId?: unknown; brandKits?: unknown };
+  const value = raw as {
+    instances?: unknown;
+    activeId?: unknown;
+    brandKits?: unknown;
+    signoffs?: unknown;
+    recipients?: unknown;
+  };
   if (!Array.isArray(value.instances)) return null;
 
   const usedIds = new Set<string>();
@@ -350,7 +470,26 @@ function sanitizeWorkspace(raw: unknown): WorkspaceState | null {
   if (instances.length === 0) return null;
   const activeId =
     typeof value.activeId === 'string' && usedIds.has(value.activeId) ? value.activeId : instances[0].id;
-  return { instances, activeId, histories: {}, brandKits: sanitizeBrandKits(value.brandKits) };
+  const signoffs = Array.isArray(value.signoffs)
+    ? sanitizeSignOffs(value.signoffs)
+    : (() => {
+        const derived = deriveSignOffsFromRawInstances(value.instances);
+        return derived.length > 0 ? derived : DEFAULT_SIGNOFFS.map((item) => ({ ...item }));
+      })();
+  const recipients = Array.isArray(value.recipients)
+    ? sanitizeRecipients(value.recipients)
+    : (() => {
+        const derived = deriveRecipientsFromRawInstances(value.instances);
+        return derived.length > 0 ? derived : DEFAULT_RECIPIENTS.map((item) => ({ ...item }));
+      })();
+  return {
+    instances,
+    activeId,
+    histories: {},
+    brandKits: sanitizeBrandKits(value.brandKits),
+    signoffs,
+    recipients,
+  };
 }
 
 function loadWorkspace(): WorkspaceState {
@@ -373,19 +512,39 @@ function loadWorkspace(): WorkspaceState {
       if (workspace) return workspace;
       // A v1 save is a single poster; skip anything else that is not a poster object.
       if (!raw || typeof raw !== 'object' || Array.isArray(raw) || 'instances' in raw) continue;
+      const poster = sanitizePoster(raw);
       const first: PosterInstance = {
         id: makeId(),
         name: 'Poster 1',
-        poster: sanitizePoster(raw),
+        poster,
       };
-      return { instances: [first], activeId: first.id, histories: {}, brandKits: [] };
+      const signoffs = poster.footer.trim()
+        ? [{ id: 'signoff-1', label: '', text: poster.footer }]
+        : DEFAULT_SIGNOFFS.map((item) => ({ ...item }));
+      const recipients = poster.salutation.trim() || poster.name.trim() || poster.role.trim()
+        ? [{
+            id: 'recipient-1',
+            label: '',
+            salutation: poster.salutation,
+            name: poster.name,
+            role: poster.role,
+          }]
+        : DEFAULT_RECIPIENTS.map((item) => ({ ...item }));
+      return { instances: [first], activeId: first.id, histories: {}, brandKits: [], signoffs, recipients };
     } catch {
       // ignore a broken legacy save and try the next one
     }
   }
 
   const first: PosterInstance = { id: makeId(), name: 'Poster 1', poster: DEFAULT_STATE };
-  return { instances: [first], activeId: first.id, histories: {}, brandKits: [] };
+  return {
+    instances: [first],
+    activeId: first.id,
+    histories: {},
+    brandKits: [],
+    signoffs: DEFAULT_SIGNOFFS.map((item) => ({ ...item })),
+    recipients: DEFAULT_RECIPIENTS.map((item) => ({ ...item })),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -519,6 +678,8 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
         activeId: action.instance.id,
         histories: { ...state.histories, [action.instance.id]: emptyHistory() },
         brandKits: state.brandKits,
+        signoffs: state.signoffs,
+        recipients: state.recipients,
       };
     }
 
@@ -537,6 +698,8 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
         activeId: incoming[0].id,
         histories,
         brandKits: state.brandKits,
+        signoffs: state.signoffs,
+        recipients: state.recipients,
       };
     }
 
@@ -555,7 +718,36 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
       if (state.activeId === action.id) {
         activeId = (remaining[Math.min(index, remaining.length - 1)] ?? remaining[0]).id;
       }
-      return { instances: remaining, activeId, histories, brandKits: state.brandKits };
+      return {
+        instances: remaining,
+        activeId,
+        histories,
+        brandKits: state.brandKits,
+        signoffs: state.signoffs,
+        recipients: state.recipients,
+      };
+    }
+
+    case 'deleteMany': {
+      const ids = new Set(action.ids);
+      if (ids.size === 0) return state;
+      const firstDeletedIndex = state.instances.findIndex((instance) => ids.has(instance.id));
+      if (firstDeletedIndex < 0) return state;
+      const remaining = state.instances.filter((instance) => !ids.has(instance.id));
+      if (remaining.length === 0) return state;
+      const histories = { ...state.histories };
+      for (const id of ids) delete histories[id];
+      const activeId = ids.has(state.activeId)
+        ? (remaining[Math.min(firstDeletedIndex, remaining.length - 1)] ?? remaining[0]).id
+        : state.activeId;
+      return {
+        instances: remaining,
+        activeId,
+        histories,
+        brandKits: state.brandKits,
+        signoffs: state.signoffs,
+        recipients: state.recipients,
+      };
     }
 
     case 'rename': {
@@ -605,6 +797,98 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
       return { ...state, brandKits: [...state.brandKits, ...incoming] };
     }
 
+    case 'addSignoff': {
+      if (state.signoffs.length >= MAX_SIGNOFFS) return state;
+      if (state.signoffs.some((item) => item.id === action.signoff.id)) return state;
+      return {
+        ...state,
+        signoffs: [
+          ...state.signoffs,
+          {
+            id: action.signoff.id,
+            label: action.signoff.label.slice(0, 60),
+            text: action.signoff.text,
+          },
+        ],
+      };
+    }
+
+    case 'updateSignoff': {
+      let changed = false;
+      const signoffs = state.signoffs.map((item) => {
+        if (item.id !== action.id) return item;
+        const label = action.patch.label !== undefined ? action.patch.label.slice(0, 60) : item.label;
+        const text = action.patch.text !== undefined ? action.patch.text : item.text;
+        if (label === item.label && text === item.text) return item;
+        changed = true;
+        return { ...item, label, text };
+      });
+      return changed ? { ...state, signoffs } : state;
+    }
+
+    case 'deleteSignoff': {
+      if (!state.signoffs.some((item) => item.id === action.id)) return state;
+      return { ...state, signoffs: state.signoffs.filter((item) => item.id !== action.id) };
+    }
+
+    case 'addSignoffs': {
+      const room = MAX_SIGNOFFS - state.signoffs.length;
+      if (room <= 0) return state;
+      const existingIds = new Set(state.signoffs.map((item) => item.id));
+      const incoming = action.signoffs.filter((item) => !existingIds.has(item.id)).slice(0, room);
+      if (incoming.length === 0) return state;
+      return { ...state, signoffs: [...state.signoffs, ...incoming] };
+    }
+
+    case 'addRecipient': {
+      if (state.recipients.length >= MAX_RECIPIENTS) return state;
+      if (state.recipients.some((item) => item.id === action.recipient.id)) return state;
+      return {
+        ...state,
+        recipients: [
+          ...state.recipients,
+          {
+            id: action.recipient.id,
+            label: action.recipient.label.slice(0, 60),
+            salutation: action.recipient.salutation,
+            name: action.recipient.name,
+            role: action.recipient.role,
+          },
+        ],
+      };
+    }
+
+    case 'updateRecipient': {
+      let changed = false;
+      const recipients = state.recipients.map((item) => {
+        if (item.id !== action.id) return item;
+        const label = action.patch.label !== undefined ? action.patch.label.slice(0, 60) : item.label;
+        const salutation = action.patch.salutation !== undefined ? action.patch.salutation : item.salutation;
+        const name = action.patch.name !== undefined ? action.patch.name : item.name;
+        const role = action.patch.role !== undefined ? action.patch.role : item.role;
+        if (label === item.label && salutation === item.salutation && name === item.name && role === item.role) {
+          return item;
+        }
+        changed = true;
+        return { ...item, label, salutation, name, role };
+      });
+      return changed ? { ...state, recipients } : state;
+    }
+
+    case 'deleteRecipient': {
+      if (!state.recipients.some((item) => item.id === action.id)) return state;
+      return { ...state, recipients: state.recipients.filter((item) => item.id !== action.id) };
+    }
+
+    case 'addRecipients': {
+      const room = MAX_RECIPIENTS - state.recipients.length;
+      if (room <= 0) return state;
+      const existingIds = new Set(state.recipients.map((item) => item.id));
+      const incoming = action.recipients.filter((item) => !existingIds.has(item.id)).slice(0, room);
+      if (incoming.length === 0) return state;
+      return { ...state, recipients: [...state.recipients, ...incoming] };
+    }
+
     default:
       return state;
   }
@@ -618,6 +902,8 @@ export function createWorkspaceBackup(
   instances: PosterInstance[],
   activeId: string,
   brandKits: BrandKit[] = [],
+  signoffs: SignOff[] = [],
+  recipients: Recipient[] = [],
 ): WorkspaceBackup {
   return {
     app: 'chounpor',
@@ -626,19 +912,39 @@ export function createWorkspaceBackup(
     activeId,
     instances,
     brandKits,
+    signoffs,
+    recipients,
   };
 }
 
 /** Parses a project backup file, tolerating older `{ instances }` saves. */
 export function parseWorkspaceBackup(
   raw: unknown,
-): { instances: PosterInstance[]; activeId?: string; brandKits: BrandKit[] } | null {
+): {
+  instances: PosterInstance[];
+  activeId?: string;
+  brandKits: BrandKit[];
+  signoffs: SignOff[];
+  recipients: Recipient[];
+} | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const value = raw as { instances?: unknown; activeId?: unknown; brandKits?: unknown };
+  const value = raw as {
+    instances?: unknown;
+    activeId?: unknown;
+    brandKits?: unknown;
+    signoffs?: unknown;
+    recipients?: unknown;
+  };
   if (!Array.isArray(value.instances)) return null;
   const workspace = sanitizeWorkspace(value);
   if (!workspace) return null;
-  return { instances: workspace.instances, activeId: workspace.activeId, brandKits: workspace.brandKits };
+  return {
+    instances: workspace.instances,
+    activeId: workspace.activeId,
+    brandKits: workspace.brandKits,
+    signoffs: workspace.signoffs,
+    recipients: workspace.recipients,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -675,6 +981,8 @@ export function usePosterWorkspace() {
               activeId: current.activeId,
               instances: current.instances,
               brandKits: current.brandKits,
+              signoffs: current.signoffs,
+              recipients: current.recipients,
               savedAt: Date.now(),
             });
             clearLocalStorageCopies();
@@ -734,14 +1042,42 @@ export function usePosterWorkspace() {
     [state.instances, state.activeId],
   );
 
+  const duplicateInstances = useCallback(
+    (ids: string[]): { created: PosterInstance[]; skipped: number } => {
+      const requestedIds = [...new Set(ids)];
+      const sources = requestedIds
+        .map((id) => state.instances.find((instance) => instance.id === id))
+        .filter((instance): instance is PosterInstance => Boolean(instance));
+      const room = Math.max(0, MAX_INSTANCES - state.instances.length);
+      const usedInstances = [...state.instances];
+      const created: PosterInstance[] = [];
+
+      for (const source of sources) {
+        if (created.length >= room) break;
+        const instance: PosterInstance = {
+          id: makeId(),
+          name: nextCopyName(usedInstances, source.name),
+          poster: sanitizePoster(source.poster),
+        };
+        created.push(instance);
+        usedInstances.push(instance);
+      }
+
+      if (created.length > 0) dispatch({ type: 'addMany', instances: created });
+      return { created, skipped: Math.max(0, sources.length - created.length) };
+    },
+    [state.instances],
+  );
+
   const deleteInstance = useCallback((id: string) => dispatch({ type: 'delete', id }), []);
+  const deleteInstances = useCallback((ids: string[]) => dispatch({ type: 'deleteMany', ids }), []);
   const renameInstance = useCallback((id: string, name: string) => dispatch({ type: 'rename', id, name }), []);
   const switchInstance = useCallback((id: string) => dispatch({ type: 'switch', id }), []);
 
   const importWorkspace = useCallback(
-    (raw: unknown): { added: number; skipped: number; kitsAdded: number; invalid?: boolean } => {
+    (raw: unknown): { added: number; skipped: number; kitsAdded: number; signoffsAdded: number; recipientsAdded: number; invalid?: boolean } => {
       const parsed = parseWorkspaceBackup(raw);
-      if (!parsed) return { added: 0, skipped: 0, kitsAdded: 0, invalid: true };
+      if (!parsed) return { added: 0, skipped: 0, kitsAdded: 0, signoffsAdded: 0, recipientsAdded: 0, invalid: true };
       const room = MAX_INSTANCES - state.instances.length;
       const usedNames = new Set(state.instances.map((instance) => instance.name));
       const usedIds = new Set(state.instances.map((instance) => instance.id));
@@ -796,15 +1132,55 @@ export function usePosterWorkspace() {
         }
       }
 
+      const signoffRoom = MAX_SIGNOFFS - state.signoffs.length;
+      const signoffKeys = new Set(state.signoffs.map((item) => `${item.label}\u0000${item.text}`));
+      const signoffIds = new Set(state.signoffs.map((item) => item.id));
+      const incomingSignoffs: SignOff[] = [];
+      if (signoffRoom > 0) {
+        for (const signoff of parsed.signoffs) {
+          if (incomingSignoffs.length >= signoffRoom) break;
+          const key = `${signoff.label}\u0000${signoff.text}`;
+          if (signoffKeys.has(key)) continue;
+          let id = makeId();
+          while (signoffIds.has(id)) id = makeId();
+          signoffIds.add(id);
+          signoffKeys.add(key);
+          incomingSignoffs.push({ ...signoff, id });
+        }
+      }
+
+      const recipientRoom = MAX_RECIPIENTS - state.recipients.length;
+      const recipientKeys = new Set(
+        state.recipients.map((item) => `${item.salutation}\u0000${item.name}\u0000${item.role}`),
+      );
+      const recipientIds = new Set(state.recipients.map((item) => item.id));
+      const incomingRecipients: Recipient[] = [];
+      if (recipientRoom > 0) {
+        for (const recipient of parsed.recipients) {
+          if (incomingRecipients.length >= recipientRoom) break;
+          const key = `${recipient.salutation}\u0000${recipient.name}\u0000${recipient.role}`;
+          if (recipientKeys.has(key)) continue;
+          let id = makeId();
+          while (recipientIds.has(id)) id = makeId();
+          recipientIds.add(id);
+          recipientKeys.add(key);
+          incomingRecipients.push({ ...recipient, id });
+        }
+      }
+
       if (incoming.length > 0) dispatch({ type: 'addMany', instances: incoming });
       if (incomingKits.length > 0) dispatch({ type: 'addBrandKits', kits: incomingKits });
+      if (incomingSignoffs.length > 0) dispatch({ type: 'addSignoffs', signoffs: incomingSignoffs });
+      if (incomingRecipients.length > 0) dispatch({ type: 'addRecipients', recipients: incomingRecipients });
       return {
         added: incoming.length,
         skipped: parsed.instances.length - incoming.length,
         kitsAdded: incomingKits.length,
+        signoffsAdded: incomingSignoffs.length,
+        recipientsAdded: incomingRecipients.length,
       };
     },
-    [state.instances, state.brandKits],
+    [state.instances, state.brandKits, state.signoffs, state.recipients],
   );
 
   const saveBrandKit = useCallback(
@@ -845,9 +1221,52 @@ export function usePosterWorkspace() {
   const deleteBrandKit = useCallback((id: string) => dispatch({ type: 'deleteBrandKit', id }), []);
   const renameBrandKit = useCallback((id: string, name: string) => dispatch({ type: 'renameBrandKit', id, name }), []);
 
+  const addSignoff = useCallback(
+    (label = '', text = ''): SignOff | null => {
+      if (state.signoffs.length >= MAX_SIGNOFFS) return null;
+      const signoff: SignOff = { id: makeId(), label: label.slice(0, 60), text };
+      dispatch({ type: 'addSignoff', signoff });
+      return signoff;
+    },
+    [state.signoffs.length],
+  );
+
+  const updateSignoff = useCallback(
+    (id: string, patch: Partial<Pick<SignOff, 'label' | 'text'>>) => {
+      dispatch({ type: 'updateSignoff', id, patch });
+    },
+    [],
+  );
+
+  const deleteSignoff = useCallback((id: string) => dispatch({ type: 'deleteSignoff', id }), []);
+
+  const addRecipient = useCallback(
+    (label = '', salutation = '', name = '', role = ''): Recipient | null => {
+      if (state.recipients.length >= MAX_RECIPIENTS) return null;
+      const recipient: Recipient = { id: makeId(), label: label.slice(0, 60), salutation, name, role };
+      dispatch({ type: 'addRecipient', recipient });
+      return recipient;
+    },
+    [state.recipients.length],
+  );
+
+  const updateRecipient = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<Recipient, 'label' | 'salutation' | 'name' | 'role'>>,
+    ) => {
+      dispatch({ type: 'updateRecipient', id, patch });
+    },
+    [],
+  );
+
+  const deleteRecipient = useCallback((id: string) => dispatch({ type: 'deleteRecipient', id }), []);
+
   return {
     instances: state.instances,
     brandKits: state.brandKits,
+    signoffs: state.signoffs,
+    recipients: state.recipients,
     activeId,
     activeInstance,
     poster,
@@ -860,13 +1279,21 @@ export function usePosterWorkspace() {
     canRedo: (activeHistory?.future.length ?? 0) > 0,
     addInstance,
     duplicateInstance,
+    duplicateInstances,
     deleteInstance,
+    deleteInstances,
     renameInstance,
     switchInstance,
     importWorkspace,
     saveBrandKit,
     deleteBrandKit,
     renameBrandKit,
+    addSignoff,
+    updateSignoff,
+    deleteSignoff,
+    addRecipient,
+    updateRecipient,
+    deleteRecipient,
   };
 }
 
@@ -878,6 +1305,8 @@ export function useAutoSave(
   instances: PosterInstance[],
   activeId: string,
   brandKits: BrandKit[],
+  signoffs: SignOff[],
+  recipients: Recipient[],
   hydrated: boolean,
 ) {
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -894,7 +1323,7 @@ export function useAutoSave(
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
-        const payload = { version: BACKUP_VERSION, activeId, instances, brandKits, savedAt: Date.now() };
+        const payload = { version: BACKUP_VERSION, activeId, instances, brandKits, signoffs, recipients, savedAt: Date.now() };
         try {
           await saveWorkspaceToDb(payload);
           clearLocalStorageCopies();
@@ -904,7 +1333,7 @@ export function useAutoSave(
           try {
             window.localStorage.setItem(
               STORAGE_KEY,
-              JSON.stringify({ version: 4, activeId, instances, brandKits }),
+              JSON.stringify({ version: BACKUP_VERSION, activeId, instances, brandKits, signoffs, recipients }),
             );
             if (!cancelled) setSavedAt(Date.now());
           } catch {
@@ -917,7 +1346,7 @@ export function useAutoSave(
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [instances, activeId, brandKits, hydrated]);
+  }, [instances, activeId, brandKits, signoffs, recipients, hydrated]);
 
   return { savedAt, saveError };
 }

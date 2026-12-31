@@ -18,6 +18,7 @@ Everything runs in the browser. There is no backend, account or upload step. The
 - **In-depth theme controls** — ten palettes, ten background patterns with a strength slider, four border/kbach treatments and depth/shadow controls.
 - **Khmer typeface control** — 12 display faces × 7 reading faces, with a live type sample.
 - **Custom content** — opening line, occasion/headline, honoree name, title, wishing message, sign-off, portrait, custom logo and seal toggle.
+- **App-wide info management** — a dedicated **Info** page manages reusable sign-off messages and recipients for the whole workspace. Keep up to 24 of each, apply one to any poster from the editor, and export every selected sign-off version of the same poster as images in a ZIP and/or a multi-page print PDF.
 - **Ready messages** — 14 occasion samples in Khmer, including New Year, Pchum Ben, Water Festival, Visak Bochea, Women's Day, birthday, graduation, retirement, opening, thank-you, appointment, wedding, anniversary and condolence.
 - **Clarity tools** — automatic text fitting, 1:1 preview with scrolling/panning, crisp webfonts and high-resolution export.
 - **Image export** at 1×, 2× or 3× as PNG, JPG or WebP, in the active artboard format.
@@ -32,7 +33,7 @@ Everything runs in the browser. There is no backend, account or upload step. The
 
 ## Poster library (instances)
 
-The app opens on the **Poster library**, a separate management page showing every poster as a real, live thumbnail card.
+The app opens on the **Poster library**, a separate management page showing every poster as a real, live thumbnail card. The library includes workspace capacity stats, instant search across names/styles/fonts, style and format filters, sorting, grid/list views, multi-select bulk duplicate/delete actions, and a confirmation dialog for destructive changes.
 
 ![Library page](docs/previews/library.jpg)
 
@@ -53,9 +54,20 @@ Card actions:
 | **Delete** (trash icon) | Deletes that poster after confirmation. The last remaining poster cannot be deleted. |
 | **New poster** | Creates a blank Royal Azure poster with the New Year sample and opens it in the editor. |
 
+Use the checkbox on each card to select multiple posters. Once selection is active, clicking a poster preview also toggles selection; Shift-click selects a range. The bulk action bar can duplicate or delete the selection, reports selections hidden by filters, and always preserves at least one poster in the workspace. Press Escape to clear selection.
+
 Switching between posters never mixes their content. Up to 24 posters can be kept in one workspace, and the whole library is saved automatically to IndexedDB (`chounpor-wishing-studio`), with `localStorage` as a fallback. Libraries saved under the previous `localStorage` schema (`chounpor-wishing-studio:v3`) or the app’s previous name (Sovann: `sovann-wishing-studio:v2`, or the older single-poster `sovann-wishing-studio:v1`) are picked up automatically, migrated onto the new pattern/border/text-order axes and into IndexedDB, and the old copies are removed once the new save succeeds.
 
-Use the top-bar **Posters / Editor** switch (or the brand mark) to move between pages. Inside the editor, **← All posters** returns to the library.
+Use the top-bar **Posters / Info** switch (or the brand mark) to move between pages. Inside the editor, **← All posters** returns to the library.
+
+## Info management page
+
+The **Info** page is a dedicated workspace-level library for the reusable details posters share. Open it from the top bar, from **Info** on the poster library, or from **Manage** beside the saved pickers in the Content panel. It has two tabs:
+
+- **Sign-off messages** — closing lines for the foot of a poster. Add, name, edit or delete up to 24 messages. Names are optional and are used in export file names.
+- **Recipients** — reusable recipient blocks, each with an address line (`ជូនចំពោះ`), honoree name and title/position, plus an optional profile name. Add, edit or delete up to 24 recipients.
+
+Both libraries are shared across every poster, saved with the workspace in IndexedDB and included in project backups. Existing poster footers and recipient blocks are migrated into the libraries on first load. Editing or deleting a saved entry does not rewrite posters that already use its old text; re-apply it from the picker in the editor to update a poster.
 
 ## Editor
 
@@ -65,18 +77,24 @@ The editor has three tabs — **Content**, **Style** and **Portrait** — at the
 
 ### Content
 
-- **Quick start** — New Year, Appointment or Wedding Khmer sample text. Loading a sample can be undone.
-- **Opening line** (`សារលិខិតអបអរសាទរ`)
-- **Occasion / headline** — line breaks are preserved.
-- **Addressed to / ជូនចំពោះ** — an independent line before the honoree, defaulting to `សូមគោរពជូនចំពោះ`. Edit it to `សូមគោរពជូន`, `ជូនចំពោះ`, or another address formula; leave blank to hide it.
-- **Honoree name**
-- **Title or position**
-- **Wishing message**
-- **Sign-off / footer**
+The Content panel keeps secondary actions in a compact utility row and shows one message group at a time:
+
+- **Quick start** — opens the full occasion-and-look browser. Loading a sample can be undone.
+- **Brand kit** — expands the saved-kit selector, identity/full-style actions and save control only when needed.
+- **Occasion & opening** — opening line (`សារលិខិតអបអរសាទរ`) and occasion/headline; line breaks are preserved.
+- **Recipient** — addressed to / ជូនចំពោះ, honoree name, and title or position. The address is an independent line before the honoree, defaulting to `សូមគោរពជូនចំពោះ`. Edit it to `សូមគោរពជូន`, `ជូនចំពោះ`, or another address formula; leave blank to hide it. A compact **Saved recipients** picker above the fields applies a managed recipient block to the current poster in one step, or open **Manage** to edit the library on the Info page.
+- **Wishes & sign-off** — wishing message plus a compact **Saved sign-offs** picker. Sign-off messages are managed once for the whole app on the **Info** page (top bar → **Info**, or **Manage** in the Content panel) and shared by every poster. Pick one to apply its text to the current poster, or type a custom sign-off in the field below; editing the textarea does not change the saved message. The current poster's sign-off is what single-image, PDF, GIF and library previews use. Export menu → **Export sign-off versions…** renders the same poster once per selected saved sign-off into images in a ZIP and/or a multi-page print PDF, one page per version.
 
 Each field belongs only to the current poster. The composition has a designed semantic hierarchy built on a **modular type scale**: all message text shares one base size (30 px at fit 1) and every role sits on a whole-number step of one constant ratio, so there are only five sizes for seven roles instead of arbitrary per-field values. The default step map is sign-off at −1; opening, address and message at 0; role at +1; occasion/headline at +2; and honoree name at +4. Opening and address therefore sit at body size instead of dropping to a tiny label size. Each layout sets the scale ratio (arch 1.125, oval 1.11, editorial 1.13, circle 1.115) and each theme adds a small ratio shift (Ivory Lotus is the tightest at −0.02, Ruby Crown the widest at +0.01) — hierarchy stays geometric for every layout and style. Per-role steppers apply on top of that. Each role also has its own leading derived from the line-height slider — display lines and labels sit tighter (about 1.5) while the wishing message keeps the full reading line height (1.75 by default) — and each typeface carries an optical size correction so Moul, Koulen, Freehand and the other faces keep a consistent perceived size. This means 100% always means “the active layout/theme/font default for this role”, and new layouts, themes and faces can define their own typographic hierarchy without editing CSS. Text has natural height: long copy wraps instead of being squeezed into a fixed-height box. A shared final fit scales the entire composition only when the chosen sizes and spacing cannot fit, rather than silently collapsing one section. If the poster is still full at the minimum scale, shorten the copy or reduce portrait size. Block spacing, recipient-line spacing and line height are separately adjustable. The address line sits directly above the name in the same recipient block. Every field supports explicit line breaks, and Khmer word wrapping and vertical padding protect stacked vowels and subscripts.
 
 ### Style
+
+Style controls are split into four focused groups so only one set of controls is shown at a time:
+
+- **Format & motion** — artboard and motion.
+- **Layout & spacing** — composition, content padding, text order and spacing.
+- **Theme & decoration** — decorative style, background pattern, border, ornaments and depth/shadow.
+- **Typography** — Khmer typefaces and text sizing.
 
 - **Text & portrait layout** — Arched portrait, Oval court, Editorial or Circular blessing. Controls reading order, portrait shape and sign-off arrangement.
 - **Decorative style** — ten curated palette-and-motif recipes that can be applied to any layout, shown with miniature poster previews. Picking one sets theme, pattern and border together; layout and font selections are preserved.
@@ -91,6 +109,8 @@ Each field belongs only to the current poster. The composition has a designed se
 - **Show seal or logo** — toggle the mark at the foot of the poster.
 
 ### Portrait
+
+Portrait controls are split into **Portrait photo** and **Seal or logo** groups.
 
 - Upload or drag-and-drop a portrait (JPG, PNG, WebP or SVG, up to 12 MB). Large images are downscaled in the browser before use.
 - **Portrait size** — resize the entire portrait and decorative frame from 60% to 115%. Text below follows the frame and fits into the remaining space.
@@ -246,6 +266,18 @@ Print PDFs are rendered at 300 DPI from the full-size poster and placed inside a
 
 Exports are rendered from an unscaled full-size copy of the poster, with all used Khmer fonts and uploaded images embedded. Files are named like `chounpor-emerald-wedding-blessing-2026-12-30-2x.png`, `chounpor-azure-…-4x5-…-1x.jpg` or `chounpor-azure-…-a4-bleed3mm.pdf`. Export quality and image format (PNG, JPG, WebP) are chosen independently of the open poster; filenames include the poster slug when it has Latin characters and the artboard ratio. Print PDF pages use the active artboard fitted inside the trim box; batch mode adds one page per recipient.
 
+### Sign-off versions
+
+Sign-off messages are managed in the app-wide library on the **Info** page, not as a per-poster list: add, rename and edit messages (each has an optional name used in export filenames), or delete them. The library is saved with the workspace in IndexedDB and included in project backups. Existing poster footers are migrated into the library on first load.
+
+When the library has two or more messages, the editor export menu shows **Export sign-off versions…** for any poster. The dialog lists every saved message with a checkbox (all selected by default), and lets you choose:
+
+- **Images in a ZIP** — PNG, WebP or JPG at 1×, 2× or 3×, one file per selected version.
+- **Print PDF · one page per sign-off version** — 300 DPI, with the same page size, bleed and crop-mark options as single-poster PDF export.
+- **Both** — bundled into one ZIP containing the images and the multi-page PDF.
+
+Only the sign-off message changes between versions; the poster design, portrait, logo, fonts, colours and layout stay identical. Files are named from each message's optional name (for example `001-organising-committee.png`), with a numbered fallback for unnamed messages. Cancelling stops the export without downloading anything. Deleting or editing a saved sign-off does not rewrite posters that already use its old text; re-apply it from the picker to update a poster.
+
 ## Design research notes
 
 See [round 1 market research](docs/market-research.md) and [round 2 market research](docs/market-research-round2.md) for the competitive landscape and prioritised competitiveness ideas.
@@ -312,7 +344,7 @@ No stock photographs are used. The default portrait is an original SVG illustrat
 
 - All poster instances, text, layouts, themes, patterns, borders, text order/sizes, spacing, depth/shadow settings, fonts, framing and data-URL photos/logos are stored in **IndexedDB** (database `chounpor-wishing-studio`). This removes the old ~5 MB `localStorage` ceiling, so high-resolution portraits and logos can be kept in the library.
 - On first load after upgrading, an existing `localStorage` save (`chounpor-wishing-studio:v3`, plus the older v2/v1 and Sovann keys) is migrated into IndexedDB automatically and the old copy is removed once the new save succeeds. If IndexedDB is unavailable (for example in some private modes), autosave falls back to `localStorage` and the top bar shows **Storage full** if that also fails.
-- **Project backup** — the library has **Export project** and **Import project** buttons. Export downloads `chounpor-project-YYYY-MM-DD.json` containing every poster and brand kit with images embedded; import validates and sanitises the file, merges posters and kits into the current library with fresh IDs and unique names, and reports how many were added or skipped because the 24-poster limit was reached.
+- **Project backup** — the library has **Export project** and **Import project** buttons. Export downloads `chounpor-project-YYYY-MM-DD.json` containing every poster, brand kit, saved sign-off message and recipient with images embedded; import validates and sanitises the file, merges posters, kits, sign-off messages and recipients into the current library with fresh IDs and unique names, and reports how many were added or skipped because the limits were reached.
 - Nothing is sent to a server. Clearing site data removes the workspace.
 - The language toggle is stored under `chounpor-wishing-studio:lang`.
 - Up to 24 posters per workspace.
@@ -360,6 +392,8 @@ src/
     TemplateThumb.tsx     small CSS previews for the ten style cards
     QuickStartDialog.tsx  occasion-first recipe gallery with live previews
     BatchDialog.tsx       local batch personalisation, ZIP and multi-page PDF export
+    SignOffDialog.tsx     export one poster once per saved sign-off version (ZIP images / multi-page PDF)
+    InfoManagementPage.tsx  app-wide sign-off message and recipient library page
   data/presets.ts         layout/theme/pattern/border registries, artboards, occasions, recipes, defaults
   hooks/usePosterWorkspace.ts  multi-poster reducer, brand kits, per-poster history, autosave, IndexedDB hydration, backup import
   lib/

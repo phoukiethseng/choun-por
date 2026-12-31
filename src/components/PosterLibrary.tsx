@@ -1,8 +1,28 @@
-import { Copy, Download, LayoutTemplate, Pencil, PencilLine, Plus, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Download,
+  LayoutGrid,
+  LayoutTemplate,
+  List,
+  Pencil,
+  PencilLine,
+  PenLine,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react';
 import { useElementSize, MAX_INSTANCES, type PosterInstance } from '../hooks/usePosterWorkspace';
 import { useI18n } from '../lib/i18n';
 import {
   ARTBOARDS,
+  ARTBOARD_IDS,
   BODY_FONTS,
   DISPLAY_FONTS,
   LAYOUTS,
@@ -11,6 +31,7 @@ import {
   type PosterState,
 } from '../data/presets';
 import { PosterRenderer } from '../poster/PosterRenderer';
+import { Select } from './Select';
 
 interface PosterLibraryProps {
   instances: PosterInstance[];
@@ -22,14 +43,18 @@ interface PosterLibraryProps {
   onCommitRename: () => void;
   onCancelRename: () => void;
   onOpen: (id: string) => void;
-  onDuplicate: (id: string) => void;
-  onDelete: (id: string) => void;
+  onDuplicate: (ids: string[]) => void;
+  onDelete: (ids: string[]) => void;
   onNew: () => void;
   onQuickStart: () => void;
   onBatch: () => void;
+  onOpenInfo: () => void;
   onExportProject: () => void;
   onImportProject: () => void;
 }
+
+type SortId = 'current' | 'name-asc' | 'name-desc' | 'style' | 'format';
+type ViewMode = 'grid' | 'list';
 
 function PosterThumb({ poster }: { poster: PosterState }) {
   const { ref, size } = useElementSize<HTMLDivElement>();
@@ -72,200 +97,561 @@ export function PosterLibrary({
   onNew,
   onQuickStart,
   onBatch,
+  onOpenInfo,
   onExportProject,
   onImportProject,
 }: PosterLibraryProps) {
   const { t, isKm } = useI18n();
+  const [query, setQuery] = useState('');
+  const [styleFilter, setStyleFilter] = useState('all');
+  const [formatFilter, setFormatFilter] = useState('all');
+  const [sort, setSort] = useState<SortId>('current');
+  const [view, setView] = useState<ViewMode>('grid');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const lastSelectedIndexRef = useRef<number | null>(null);
+
+  const activeInstance = instances.find((instance) => instance.id === activeId) ?? instances[0];
+  const activeTemplate = activeInstance ? TEMPLATES[activeInstance.poster.template] : null;
+  const capacityPercent = Math.min(100, Math.round((instances.length / MAX_INSTANCES) * 100));
+
+  const filteredInstances = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const locale = isKm ? 'km' : 'en';
+    const result = instances.filter((instance) => {
+      const { poster } = instance;
+      const template = TEMPLATES[poster.template];
+      const displayFont = DISPLAY_FONTS.find((font) => font.id === poster.displayFont)?.name ?? '';
+      const bodyFont = BODY_FONTS.find((font) => font.id === poster.bodyFont)?.name ?? '';
+      const searchable = [
+        instance.name,
+        template?.name,
+        template?.khmerName,
+        template?.tagline,
+        displayFont,
+        bodyFont,
+        LAYOUTS[poster.layout]?.name,
+        PATTERNS[poster.pattern]?.name,
+        ARTBOARDS[poster.format]?.ratio,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLocaleLowerCase();
+
+      return (
+        (!normalizedQuery || searchable.includes(normalizedQuery)) &&
+        (styleFilter === 'all' || poster.template === styleFilter) &&
+        (formatFilter === 'all' || poster.format === formatFilter)
+      );
+    });
+
+    return result.sort((a, b) => {
+      if (sort === 'name-asc') return a.name.localeCompare(b.name, locale);
+      if (sort === 'name-desc') return b.name.localeCompare(a.name, locale);
+      if (sort === 'style') {
+        return (TEMPLATES[a.poster.template]?.name ?? '').localeCompare(
+          TEMPLATES[b.poster.template]?.name ?? '',
+          locale,
+        );
+      }
+      if (sort === 'format') {
+        return (ARTBOARDS[a.poster.format]?.ratio ?? '').localeCompare(ARTBOARDS[b.poster.format]?.ratio ?? '');
+      }
+      return Number(b.id === activeId) - Number(a.id === activeId);
+    });
+  }, [instances, query, styleFilter, formatFilter, sort, activeId, isKm]);
+
+  useEffect(() => {
+    setSelectedIds((current) => {
+      const validIds = new Set(instances.map((instance) => instance.id));
+      const next = new Set([...current].filter((id) => validIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [instances]);
+
+  useEffect(() => {
+    if (!deleteIds) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDeleteIds(null);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [deleteIds]);
+
+  useEffect(() => {
+    if (selectedIds.size === 0 || deleteIds) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setSelectedIds(new Set());
+      lastSelectedIndexRef.current = null;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedIds.size, deleteIds]);
+
+  const selectedCount = selectedIds.size;
+  const visibleSelectedCount = filteredInstances.filter((instance) => selectedIds.has(instance.id)).length;
+  const hiddenSelectedCount = selectedCount - visibleSelectedCount;
+  const allVisibleSelected =
+    filteredInstances.length > 0 && filteredInstances.every((instance) => selectedIds.has(instance.id));
+  const someVisibleSelected = visibleSelectedCount > 0 && !allVisibleSelected;
+  const deleteTargets = deleteIds
+    ? deleteIds.map((id) => instances.find((instance) => instance.id === id)).filter((instance): instance is PosterInstance => Boolean(instance))
+    : [];
+  const canDeleteSelection = selectedCount > 0 && selectedCount < instances.length;
+  const hasFilters = query.trim() !== '' || styleFilter !== 'all' || formatFilter !== 'all';
+
+  const toggleSelected = (id: string, range = false) => {
+    const index = filteredInstances.findIndex((instance) => instance.id === id);
+    if (index < 0) return;
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      const lastIndex = lastSelectedIndexRef.current;
+      if (range && lastIndex !== null) {
+        const start = Math.min(lastIndex, index);
+        const end = Math.max(lastIndex, index);
+        const shouldSelect = !next.has(id);
+        for (let cursor = start; cursor <= end; cursor += 1) {
+          const instance = filteredInstances[cursor];
+          if (!instance) continue;
+          if (shouldSelect) next.add(instance.id);
+          else next.delete(instance.id);
+        }
+      } else if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+    lastSelectedIndexRef.current = index;
+  };
+
+  const toggleVisibleSelected = () => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      for (const instance of filteredInstances) {
+        if (allVisibleSelected) next.delete(instance.id);
+        else next.add(instance.id);
+      }
+      return next;
+    });
+    lastSelectedIndexRef.current = null;
+  };
+
+  const resetFilters = () => {
+    setQuery('');
+    setStyleFilter('all');
+    setFormatFilter('all');
+  };
+
+  const confirmDelete = () => {
+    if (!deleteIds || deleteIds.length === 0) return;
+    onDelete(deleteIds);
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      for (const id of deleteIds) next.delete(id);
+      return next;
+    });
+    setDeleteIds(null);
+  };
 
   return (
     <main className="library">
       <div className="library__inner">
-        <div className="library__layout">
-          <aside className="library__intro">
+        <header className="library__hero">
+          <div className="library__hero-copy">
             <p className="library__kicker">{t('Khmer wishing studio')}</p>
             <h1 className="library__title">{t('Your posters')}</h1>
-            <p className="library__khmer" lang="km" aria-hidden="true">ជូនពរ</p>
             <p className="library__sub">
               {t('Personal words, thoughtfully set. Open a design to refine its message, portrait and ceremonial details.')}
             </p>
-            <div className="library__cta">
-              <button type="button" className="btn btn--primary library__new" onClick={onNew}>
-                <Plus size={17} />
-                {t('New poster')}
-              </button>
-              <button type="button" className="btn btn--soft library__new" onClick={onQuickStart}>
-                <LayoutTemplate size={16} />
-                {t('Start with an occasion')}
-              </button>
-              <button type="button" className="btn btn--soft library__new" onClick={onBatch}>
-                <Users size={16} />
-                {t('Batch posters')}
-              </button>
-            </div>
-            <div className="library__intro-note">
-              <span className="library__intro-rule" aria-hidden="true" />
-              <p>{t('Each design keeps its own words, portrait, typefaces and style.')}</p>
-            </div>
-          </aside>
+          </div>
+          <div className="library__cta">
+            <button type="button" className="btn btn--primary library__new" onClick={onNew}>
+              <Plus size={17} />
+              {t('New poster')}
+            </button>
+            <button type="button" className="btn btn--soft library__new" onClick={onQuickStart}>
+              <LayoutTemplate size={16} />
+              {t('Start with an occasion')}
+            </button>
+            <button type="button" className="btn btn--soft library__new" onClick={onBatch}>
+              <Users size={16} />
+              {t('Batch posters')}
+            </button>
+            <button type="button" className="btn btn--soft library__new" onClick={onOpenInfo}>
+              <PenLine size={16} />
+              {t('Info')}
+            </button>
+          </div>
+        </header>
 
-          <section className="library__collection" aria-label={t('Saved designs')}>
-            <div className="library__collection-head">
+        <section className="library__overview" aria-label={t('Workspace overview')}>
+          <div className="library__stat">
+            <span>{t('Posters')}</span>
+            <strong>{instances.length}</strong>
+            <small>{t('of {max} slots', { max: MAX_INSTANCES })}</small>
+          </div>
+          <div className="library__stat library__stat--current">
+            <span>{t('Current')}</span>
+            <strong title={activeInstance?.name}>{activeInstance?.name ?? '—'}</strong>
+            <small>{activeTemplate ? (isKm ? activeTemplate.khmerName : activeTemplate.name) : '—'}</small>
+          </div>
+          <div className="library__capacity">
+            <div className="library__capacity-copy">
+              <span>{t('Storage capacity')}</span>
+              <strong>{capacityPercent}%</strong>
+            </div>
+            <div className="library__capacity-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={capacityPercent}>
+              <span style={{ width: `${capacityPercent}%` }} />
+            </div>
+            <small>{t('{count} slots remaining', { count: MAX_INSTANCES - instances.length })}</small>
+          </div>
+        </section>
+
+        <section className="library__collection" aria-label={t('Saved designs')}>
+          <div className="library__collection-head">
+            <div>
               <h2>{t('Saved designs')}</h2>
               <span>{t(instances.length === 1 ? '{count} poster' : '{count} posters', { count: instances.length })}</span>
             </div>
-
-            <div className="library__backup">
-              <div className="library__backup-copy">
-                <strong>{t('Project backup')}</strong>
-                <span>{t('Backup all posters as a JSON file, or restore a backup from another device.')}</span>
-              </div>
-              <div className="library__backup-actions">
-                <button type="button" className="btn btn--soft btn--sm" onClick={onExportProject}>
-                  <Download size={14} />
-                  {t('Export project')}
-                </button>
-                <button type="button" className="btn btn--soft btn--sm" onClick={onImportProject}>
-                  <Upload size={14} />
-                  {t('Import project')}
-                </button>
-              </div>
-            </div>
-
-            <div className="library__grid">
-          {instances.map((instance) => {
-            const { poster } = instance;
-            const template = TEMPLATES[poster.template];
-            const displayFont = DISPLAY_FONTS.find((font) => font.id === poster.displayFont)?.name ?? 'Moul';
-            const bodyFont = BODY_FONTS.find((font) => font.id === poster.bodyFont)?.name ?? 'Noto Serif Khmer';
-            const isCurrent = instance.id === activeId;
-            const isRenaming = renamingId === instance.id;
-
-            return (
-              <article key={instance.id} className={`poster-card ${isCurrent ? 'is-current' : ''}`}>
-                <button
-                  type="button"
-                  className="poster-card__preview"
-                  onClick={() => onOpen(instance.id)}
-                  aria-label={t('Edit {name}', { name: instance.name })}
-                >
-                  <PosterThumb poster={poster} />
-                  {isCurrent ? (
-                    <span className="poster-card__badge">
-                      <span className="dot" />
-                      {t('Current')}
-                    </span>
-                  ) : null}
-                  <span className="poster-card__overlay">
-                    <span className="poster-card__open">
-                      <Pencil size={13} />
-                      {t('Edit poster')}
-                    </span>
-                  </span>
-                </button>
-
-                <div className="poster-card__body">
-                  <div className="poster-card__title-row">
-                    {isRenaming ? (
-                      <input
-                        className="poster-card__rename"
-                        value={renameDraft}
-                        onChange={(event) => onRenameDraft(event.target.value)}
-                        onBlur={onCommitRename}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault();
-                            event.currentTarget.blur();
-                          } else if (event.key === 'Escape') {
-                            event.preventDefault();
-                            onCancelRename();
-                            event.currentTarget.blur();
-                          }
-                        }}
-                        onFocus={(event) => event.currentTarget.select()}
-                        maxLength={60}
-                        aria-label={t('Poster name')}
-                        autoFocus
-                      />
-                    ) : (
-                      <h2 className="poster-card__name" title={instance.name}>
-                        {instance.name}
-                      </h2>
-                    )}
-                    <span className="poster-card__style" title={t(template.tagline)}>
-                      <span
-                        className="dot"
-                        style={{ background: template.swatches[0], outline: `1px solid ${template.swatches[2]}` }}
-                      />
-                      {isKm ? template.khmerName : template.name}
-                    </span>
-                  </div>
-
-                  <p className="poster-card__meta">
-                    <strong>{displayFont}</strong> + <strong>{bodyFont}</strong>
-                    <br />
-                    {t(LAYOUTS[poster.layout].name)} · {t(PATTERNS[poster.pattern].name)} · {ARTBOARDS[poster.format]?.ratio ?? '2:3'}
-                  </p>
-
-                  <div className="poster-card__actions">
-                    <button
-                      type="button"
-                      className="btn btn--primary btn--sm"
-                      onClick={() => onOpen(instance.id)}
-                    >
-                      <Pencil size={12} />
-                      {t('Edit')}
-                    </button>
-                    <span className="poster-card__spacer" />
-                    <button
-                      type="button"
-                      className="icon-btn card-icon"
-                      title={t('Rename poster')}
-                      aria-label={t('Rename {name}', { name: instance.name })}
-                      onClick={() => onStartRename(instance.id)}
-                    >
-                      <PencilLine size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn card-icon"
-                      title={t('Duplicate poster')}
-                      aria-label={t('Duplicate {name}', { name: instance.name })}
-                      onClick={() => onDuplicate(instance.id)}
-                    >
-                      <Copy size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn card-icon card-icon--danger"
-                      title={t(instances.length <= 1 ? 'Keep at least one poster' : 'Delete poster')}
-                      aria-label={t('Delete {name}', { name: instance.name })}
-                      onClick={() => onDelete(instance.id)}
-                      disabled={instances.length <= 1}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-            })}
-              <button type="button" className="library-create" onClick={onNew}>
-                <span className="library-create__icon"><Plus size={22} /></span>
-                <strong>{t('Create another poster')}</strong>
-                <span>{t('Start with the New Year sample')}</span>
+            <div className="library__backup-actions">
+              <button type="button" className="btn btn--soft btn--sm" onClick={onExportProject}>
+                <Download size={14} />
+                {t('Export project')}
+              </button>
+              <button type="button" className="btn btn--soft btn--sm" onClick={onImportProject}>
+                <Upload size={14} />
+                {t('Import project')}
               </button>
             </div>
+          </div>
 
-            <p className="library__foot">
-              <ShieldCheck size={13} />
-              {t('Saved on this device · {count} of {max} posters', {
-                count: instances.length,
-                max: MAX_INSTANCES,
+          <div className="library__toolbar">
+            <label className="library__search">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('Search by name, style or font…')}
+                aria-label={t('Search posters')}
+              />
+              {query ? (
+                <button type="button" onClick={() => setQuery('')} aria-label={t('Clear search')}>
+                  <X size={14} />
+                </button>
+              ) : null}
+            </label>
+
+            <div className="library__filters">
+              <div className="library__select">
+                <Select
+                  value={styleFilter}
+                  ariaLabel={t('Filter by style')}
+                  onChange={setStyleFilter}
+                  options={[
+                    { value: 'all', label: t('All styles') },
+                    ...(Object.keys(TEMPLATES) as Array<keyof typeof TEMPLATES>).map((id) => ({
+                      value: id,
+                      label: isKm ? TEMPLATES[id].khmerName : TEMPLATES[id].name,
+                    })),
+                  ]}
+                />
+              </div>
+              <div className="library__select">
+                <Select
+                  value={formatFilter}
+                  ariaLabel={t('Filter by format')}
+                  onChange={setFormatFilter}
+                  options={[
+                    { value: 'all', label: t('All formats') },
+                    ...ARTBOARD_IDS.map((id) => ({
+                      value: id,
+                      label: `${t(ARTBOARDS[id].label)} · ${ARTBOARDS[id].ratio}`,
+                    })),
+                  ]}
+                />
+              </div>
+              <div className="library__select library__select--sort">
+                <Select
+                  value={sort}
+                  ariaLabel={t('Sort posters')}
+                  onChange={(value) => setSort(value as SortId)}
+                  options={[
+                    { value: 'current', label: t('Current first') },
+                    { value: 'name-asc', label: t('Name A–Z') },
+                    { value: 'name-desc', label: t('Name Z–A') },
+                    { value: 'style', label: t('Style') },
+                    { value: 'format', label: t('Format') },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="library__view-toggle" role="group" aria-label={t('View')}>
+              <button
+                type="button"
+                className={view === 'grid' ? 'is-active' : ''}
+                aria-label={t('Grid view')}
+                aria-pressed={view === 'grid'}
+                onClick={() => setView('grid')}
+              >
+                <LayoutGrid size={16} />
+              </button>
+              <button
+                type="button"
+                className={view === 'list' ? 'is-active' : ''}
+                aria-label={t('List view')}
+                aria-pressed={view === 'list'}
+                onClick={() => setView('list')}
+              >
+                <List size={17} />
+              </button>
+            </div>
+          </div>
+
+          <div className="library__results-bar">
+            <span>{t('Showing {count} of {total}', { count: filteredInstances.length, total: instances.length })}</span>
+            {filteredInstances.length > 0 ? (
+              <label className="library__select-all">
+                <input
+                  ref={(input) => { if (input) input.indeterminate = someVisibleSelected; }}
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleVisibleSelected}
+                />
+                {t('Select all visible')}
+              </label>
+            ) : null}
+          </div>
+
+          {selectedCount > 0 ? (
+            <div className="library__bulkbar" role="region" aria-label={t('Bulk actions')}>
+              <div className="library__bulkbar-copy">
+                <strong>{t('{count} selected', { count: selectedCount })}</strong>
+                {hiddenSelectedCount > 0 ? <span className="library__bulkbar-hidden">{t('{count} hidden', { count: hiddenSelectedCount })}</span> : null}
+                <button type="button" className="text-link" onClick={() => { setSelectedIds(new Set()); lastSelectedIndexRef.current = null; }}>
+                  {t('Clear selection')}
+                </button>
+              </div>
+              <div className="library__bulkbar-actions">
+                <button type="button" className="btn btn--soft btn--sm" onClick={() => { onDuplicate([...selectedIds]); setSelectedIds(new Set()); lastSelectedIndexRef.current = null; }}>
+                  <Copy size={14} />
+                  {t('Duplicate selected')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--danger btn--sm"
+                  disabled={!canDeleteSelection}
+                  title={!canDeleteSelection ? t('Keep at least one poster') : undefined}
+                  onClick={() => setDeleteIds([...selectedIds])}
+                >
+                  <Trash2 size={14} />
+                  {t('Delete selected')}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {filteredInstances.length > 0 ? (
+            <div className={`library__grid ${view === 'list' ? 'is-list' : ''}`}>
+              {filteredInstances.map((instance) => {
+                const { poster } = instance;
+                const template = TEMPLATES[poster.template];
+                const displayFont = DISPLAY_FONTS.find((font) => font.id === poster.displayFont)?.name ?? 'Moul';
+                const bodyFont = BODY_FONTS.find((font) => font.id === poster.bodyFont)?.name ?? 'Noto Serif Khmer';
+                const isCurrent = instance.id === activeId;
+                const isRenaming = renamingId === instance.id;
+                const isSelected = selectedIds.has(instance.id);
+
+                return (
+                  <article key={instance.id} className={`poster-card ${isCurrent ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${selectedCount > 0 ? 'is-selecting' : ''}`}>
+                    <label className="poster-card__select" title={t('Select {name}', { name: instance.name })}>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(event) => toggleSelected(instance.id, (event.nativeEvent as MouseEvent).shiftKey)}
+                        aria-label={t('Select {name}', { name: instance.name })}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="poster-card__preview"
+                      onClick={(event) => {
+                        if (selectedCount > 0) toggleSelected(instance.id, event.shiftKey);
+                        else onOpen(instance.id);
+                      }}
+                      aria-label={selectedCount > 0 ? t('Select {name}', { name: instance.name }) : t('Edit {name}', { name: instance.name })}
+                    >
+                      <PosterThumb poster={poster} />
+                      {isCurrent ? (
+                        <span className="poster-card__badge">
+                          <span className="dot" />
+                          {t('Current')}
+                        </span>
+                      ) : null}
+                      <span className="poster-card__overlay">
+                        <span className="poster-card__open">
+                          {selectedCount > 0 ? <Check size={13} /> : <Pencil size={13} />}
+                          {selectedCount > 0 ? (isSelected ? t('Selected') : t('Select poster')) : t('Edit poster')}
+                        </span>
+                      </span>
+                    </button>
+
+                    <div className="poster-card__body">
+                      <div className="poster-card__title-row">
+                        {isRenaming ? (
+                          <input
+                            className="poster-card__rename"
+                            value={renameDraft}
+                            onChange={(event) => onRenameDraft(event.target.value)}
+                            onBlur={onCommitRename}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') {
+                                event.preventDefault();
+                                event.currentTarget.blur();
+                              } else if (event.key === 'Escape') {
+                                event.preventDefault();
+                                onCancelRename();
+                                event.currentTarget.blur();
+                              }
+                            }}
+                            onFocus={(event) => event.currentTarget.select()}
+                            maxLength={60}
+                            aria-label={t('Poster name')}
+                            autoFocus
+                          />
+                        ) : (
+                          <h2 className="poster-card__name" title={instance.name}>{instance.name}</h2>
+                        )}
+                        <span className="poster-card__style" title={t(template.tagline)}>
+                          <span
+                            className="dot"
+                            style={{ background: template.swatches[0], outline: `1px solid ${template.swatches[2]}` }}
+                          />
+                          {isKm ? template.khmerName : template.name}
+                        </span>
+                      </div>
+
+                      <p className="poster-card__meta">
+                        <strong>{displayFont}</strong> + <strong>{bodyFont}</strong>
+                      </p>
+                      <div className="poster-card__tags">
+                        <span>{ARTBOARDS[poster.format]?.ratio ?? '2:3'}</span>
+                        <span>{t(LAYOUTS[poster.layout].name)}</span>
+                        <span>{t(PATTERNS[poster.pattern].name)}</span>
+                      </div>
+
+                      <div className="poster-card__actions">
+                        <button type="button" className="btn btn--primary btn--sm" onClick={() => onOpen(instance.id)}>
+                          <Pencil size={12} />
+                          {t('Edit')}
+                        </button>
+                        <span className="poster-card__spacer" />
+                        <button
+                          type="button"
+                          className="icon-btn card-icon"
+                          title={t('Rename poster')}
+                          aria-label={t('Rename {name}', { name: instance.name })}
+                          onClick={() => onStartRename(instance.id)}
+                        >
+                          <PencilLine size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn card-icon"
+                          title={t('Duplicate poster')}
+                          aria-label={t('Duplicate {name}', { name: instance.name })}
+                          onClick={() => onDuplicate([instance.id])}
+                        >
+                          <Copy size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn card-icon card-icon--danger"
+                          title={instances.length <= 1 ? t('Keep at least one poster') : t('Delete poster')}
+                          aria-label={t('Delete {name}', { name: instance.name })}
+                          onClick={() => setDeleteIds([instance.id])}
+                          disabled={instances.length <= 1}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
               })}
-            </p>
-          </section>
-        </div>
+              {selectedCount === 0 && !hasFilters && instances.length < MAX_INSTANCES ? (
+                <button type="button" className="library-create" onClick={onNew}>
+                  <span className="library-create__icon"><Plus size={22} /></span>
+                  <strong>{t('Create another poster')}</strong>
+                  <span>{t('Start with the New Year sample')}</span>
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="library__empty">
+              <span className="library__empty-icon"><Search size={24} /></span>
+              <h3>{t('No posters found')}</h3>
+              <p>{t('Try a different search or clear the filters.')}</p>
+              <button type="button" className="btn btn--soft btn--sm" onClick={resetFilters}>
+                {t('Reset filters')}
+              </button>
+            </div>
+          )}
+
+          <p className="library__foot">
+            <ShieldCheck size={13} />
+            {t('Saved on this device · {count} of {max} posters', { count: instances.length, max: MAX_INSTANCES })}
+          </p>
+        </section>
       </div>
+
+      {deleteIds ? (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteIds(null); }}>
+          <div className="modal library__delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-posters-title">
+            <div className="modal__head">
+              <div className="modal__title">
+                <span className="modal__icon modal__icon--danger"><AlertTriangle size={19} /></span>
+                <div>
+                  <h2 id="delete-posters-title">
+                    {deleteTargets.length === 1 ? t('Delete this poster?') : t('Delete {count} posters?', { count: deleteTargets.length })}
+                  </h2>
+                  <p>{t('This action cannot be undone.')}</p>
+                </div>
+              </div>
+              <button type="button" className="icon-btn modal__close" onClick={() => setDeleteIds(null)} aria-label={t('Close')}>
+                <X size={17} />
+              </button>
+            </div>
+            <div className="library__delete-body">
+              <p>{t('The selected text, styling, portraits and logos will be removed from this workspace.')}</p>
+              {deleteTargets.length > 0 ? (
+                <ul>
+                  {deleteTargets.slice(0, 4).map((instance) => <li key={instance.id}>{instance.name}</li>)}
+                  {deleteTargets.length > 4 ? <li>{t('+ {count} more', { count: deleteTargets.length - 4 })}</li> : null}
+                </ul>
+              ) : null}
+            </div>
+            <div className="modal__foot">
+              <button type="button" className="btn btn--ghost" onClick={() => setDeleteIds(null)} autoFocus>
+                {t('Cancel')}
+              </button>
+              <button type="button" className="btn btn--danger" onClick={confirmDelete}>
+                <Trash2 size={15} />
+                {deleteTargets.length === 1 ? t('Delete poster') : t('Delete posters')}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

@@ -13,6 +13,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   CircleAlert,
   CircleCheck,
@@ -23,11 +24,13 @@ import {
   Info,
   Languages,
   LayoutTemplate,
+  MessageSquareText,
   Loader2,
   Minus,
   Move,
   Palette,
   Pause,
+  PenLine,
   Play,
   Plus,
   RotateCcw,
@@ -39,6 +42,7 @@ import {
   Undo2,
   Redo2,
   Upload,
+  UserRound,
   Users,
 } from 'lucide-react';
 import {
@@ -53,6 +57,8 @@ import {
   DEFAULT_TEXT_SIZES,
   DISPLAY_FONTS,
   LAYOUTS,
+  MAX_RECIPIENTS,
+  MAX_SIGNOFFS,
   MOTIONS,
   MOTION_IDS,
   PATTERNS,
@@ -72,7 +78,9 @@ import {
   type PatternId,
   type PosterState,
   type Recipe,
+  type Recipient,
   type SampleContent,
+  type SignOff,
   type TemplateId,
   type TextOrderId,
 } from './data/presets';
@@ -104,10 +112,16 @@ import { PosterRenderer } from './poster/PosterRenderer';
 import { TemplateThumb } from './components/TemplateThumb';
 import { PosterLibrary } from './components/PosterLibrary';
 import { BatchDialog } from './components/BatchDialog';
+import { SignOffDialog } from './components/SignOffDialog';
+import { InfoManagementPage, type InfoSection } from './components/InfoManagementPage';
 import { QuickStartDialog } from './components/QuickStartDialog';
+import { Select } from './components/Select';
 
 type TabId = 'content' | 'style' | 'photo';
-type ViewId = 'library' | 'editor';
+type ContentGroupId = 'occasion' | 'recipient' | 'message';
+type StyleGroupId = 'canvas' | 'layout' | 'decoration' | 'typography';
+type PortraitGroupId = 'photo' | 'logo';
+type ViewId = 'library' | 'editor' | 'info';
 type ToastKind = 'success' | 'error' | 'info';
 type ExportScale = 1 | 2 | 3;
 type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif';
@@ -158,28 +172,184 @@ const TAB_DETAILS: Record<TabId, { title: string; khmer: string }> = {
   photo: { title: 'Portrait controls', khmer: 'រូបថត' },
 };
 
+interface ControlGroupDefinition<T extends string> {
+  id: T;
+  title: string;
+  khmer: string;
+  hint: string;
+  icon: ReactNode;
+  count?: number;
+  countUnit?: 'fields' | 'sections';
+}
+
+const CONTENT_GROUPS: Array<ControlGroupDefinition<ContentGroupId>> = [
+  {
+    id: 'occasion',
+    title: 'Occasion & opening',
+    khmer: 'ឱកាស និងបន្ទាត់បើក',
+    hint: 'Set the opening line and headline.',
+    icon: <Sparkles size={17} />,
+    count: 2,
+    countUnit: 'fields',
+  },
+  {
+    id: 'recipient',
+    title: 'Recipient',
+    khmer: 'អ្នកទទួល',
+    hint: 'Address the honoree and add their title.',
+    icon: <UserRound size={17} />,
+    count: 3,
+    countUnit: 'fields',
+  },
+  {
+    id: 'message',
+    title: 'Wishes & sign-off',
+    khmer: 'សារជូនពរ និងហត្ថលេខា',
+    hint: 'Write the main message and manage sign-off versions.',
+    icon: <MessageSquareText size={17} />,
+    count: 2,
+    countUnit: 'fields',
+  },
+];
+
+const STYLE_GROUPS: Array<ControlGroupDefinition<StyleGroupId>> = [
+  {
+    id: 'canvas',
+    title: 'Format & motion',
+    khmer: 'ទម្រង់ និងចលនា',
+    hint: 'Choose the output canvas and preview motion.',
+    icon: <Smartphone size={17} />,
+    count: 2,
+    countUnit: 'sections',
+  },
+  {
+    id: 'layout',
+    title: 'Layout & spacing',
+    khmer: 'ប្លង់ និងចន្លោះ',
+    hint: 'Arrange the composition and fine-tune breathing room.',
+    icon: <LayoutTemplate size={17} />,
+    count: 4,
+    countUnit: 'sections',
+  },
+  {
+    id: 'decoration',
+    title: 'Theme & decoration',
+    khmer: 'រចនាបថ និងក្បាច់',
+    hint: 'Set the palette, patterns, borders and depth.',
+    icon: <Palette size={17} />,
+    count: 5,
+    countUnit: 'sections',
+  },
+  {
+    id: 'typography',
+    title: 'Typography',
+    khmer: 'អក្សរ',
+    hint: 'Choose Khmer typefaces and text sizing.',
+    icon: <Type size={17} />,
+    count: 2,
+    countUnit: 'sections',
+  },
+];
+
+const PORTRAIT_GROUPS: Array<ControlGroupDefinition<PortraitGroupId>> = [
+  {
+    id: 'photo',
+    title: 'Portrait photo',
+    khmer: 'រូបថត',
+    hint: 'Upload, size and position the portrait.',
+    icon: <ImageIcon size={17} />,
+  },
+  {
+    id: 'logo',
+    title: 'Seal or logo',
+    khmer: 'ត្រា ឬនិមិត្តសញ្ញា',
+    hint: 'Choose the mark at the foot of the poster.',
+    icon: <ShieldCheck size={17} />,
+  },
+];
+
 function Section({
   title,
   khmer,
+  hint,
   children,
   className = '',
+  hidden = false,
+  hideHead = false,
 }: {
   title: string;
   khmer: string;
+  hint?: string;
   children: ReactNode;
   className?: string;
+  hidden?: boolean;
+  hideHead?: boolean;
 }) {
   const { t, isKm } = useI18n();
   return (
-    <section className={`section ${className}`.trim()}>
-      <div className="section__head">
-        <h2 className="section__title">{isKm ? khmer : t(title)}</h2>
-        <span className="section__khmer" lang={isKm ? 'en' : 'km'}>
-          {isKm ? title : khmer}
-        </span>
-      </div>
+    <section className={`section ${className}`.trim()} hidden={hidden}>
+      {!hideHead ? (
+        <div className="section__head">
+          <h2 className="section__title">
+            {isKm ? khmer : t(title)}
+            {hint ? (
+              <span className="section__hint-tip" title={hint} aria-label={hint} role="img" tabIndex={0}>
+                <Info size={13} aria-hidden="true" />
+              </span>
+            ) : null}
+          </h2>
+          <span className="section__khmer" lang={isKm ? 'en' : 'km'}>
+            {isKm ? title : khmer}
+          </span>
+        </div>
+      ) : null}
       {children}
     </section>
+  );
+}
+
+function ControlGroupTabs<T extends string>({
+  groups,
+  active,
+  onChange,
+  label,
+}: {
+  groups: Array<ControlGroupDefinition<T>>;
+  active: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  const { t, isKm } = useI18n();
+  return (
+    <div className="control-groups" role="tablist" aria-label={label} aria-orientation="vertical">
+      {groups.map((group) => {
+        const selected = active === group.id;
+        return (
+          <button
+            key={group.id}
+            type="button"
+            role="tab"
+            id={`control-tab-${group.id}`}
+            aria-selected={selected}
+            aria-controls={selected ? `control-panel-${group.id}` : undefined}
+            className={`control-group ${selected ? 'is-active' : ''}`}
+            onClick={() => onChange(group.id)}
+          >
+            <span className="control-group__icon">{group.icon}</span>
+            <span className="control-group__copy">
+              <strong>{isKm ? group.khmer : t(group.title)}</strong>
+              <small lang={isKm ? 'en' : 'km'}>{isKm ? group.title : group.khmer}</small>
+            </span>
+            {group.count !== undefined ? (
+              <span className="control-group__count">
+                {t(`{count} ${group.countUnit ?? 'sections'}`, { count: group.count })}
+              </span>
+            ) : null}
+            <ChevronRight size={15} aria-hidden="true" />
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -271,6 +441,8 @@ export default function App() {
   const {
     instances,
     brandKits,
+    signoffs,
+    recipients,
     activeId,
     activeInstance,
     poster,
@@ -282,18 +454,28 @@ export default function App() {
     canUndo,
     canRedo,
     addInstance,
-    duplicateInstance,
-    deleteInstance,
+    duplicateInstances,
+    deleteInstances,
     renameInstance,
     switchInstance,
     importWorkspace,
     saveBrandKit,
     deleteBrandKit,
+    addSignoff,
+    updateSignoff,
+    deleteSignoff,
+    addRecipient,
+    updateRecipient,
+    deleteRecipient,
   } = usePosterWorkspace();
-  const { savedAt, saveError } = useAutoSave(instances, activeId, brandKits, hydrated);
+  const { savedAt, saveError } = useAutoSave(instances, activeId, brandKits, signoffs, recipients, hydrated);
 
   const [view, setView] = useState<ViewId>('library');
   const [tab, setTab] = useState<TabId>('content');
+  const [contentGroup, setContentGroup] = useState<ContentGroupId>('occasion');
+  const [styleGroup, setStyleGroup] = useState<StyleGroupId>('canvas');
+  const [portraitGroup, setPortraitGroup] = useState<PortraitGroupId>('photo');
+  const [brandKitOpen, setBrandKitOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<MobilePane>('preview');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -309,6 +491,8 @@ export default function App() {
   const [gifProgress, setGifProgress] = useState<{ current: number; total: number } | null>(null);
   const [quickStartOpen, setQuickStartOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
+  const [signOffOpen, setSignOffOpen] = useState(false);
+  const [infoSection, setInfoSection] = useState<InfoSection>('signoffs');
   const [motionPlaying, setMotionPlaying] = useState(
     () => typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
@@ -506,23 +690,78 @@ export default function App() {
 
   const templateInfo = TEMPLATES[poster.template];
 
-  const activeSampleId = SAMPLE_CONTENT.find((sample) => {
-    const keys = Object.keys(sample.content) as Array<keyof SampleContent['content']>;
-    return keys.every((key) => sample.content[key] === poster[key]);
-  })?.id;
-
   const setTextField = (key: keyof SampleContent['content'], value: string) => {
     update({ [key]: value } as Partial<PosterState>, `field-${key}`, true);
   };
 
-  const applySample = (sample: SampleContent) => {
-    update({ ...sample.content }, `sample-${sample.id}`, false);
-    showToast(
-      t('Loaded the “{label}” sample text. Press Undo to restore your previous wording.', {
-        label: isKm ? sample.khmerLabel : sample.label,
-      }),
-      'info',
+  const activeSavedSignoff = signoffs.find((item) => item.text === poster.footer);
+
+  const handleApplySignoff = (id: string) => {
+    const target = signoffs.find((item) => item.id === id);
+    if (!target) return;
+    update({ footer: target.text }, `signoff-apply-${id}`, false);
+  };
+
+  const handleAddSignoff = (): SignOff | null => {
+    const created = addSignoff();
+    if (!created) {
+      showToast(
+        t('You can keep up to {max} sign-off messages. Delete an unused message first.', { max: MAX_SIGNOFFS }),
+        'error',
+      );
+      return null;
+    }
+    return created;
+  };
+
+  const handleDeleteSignoff = (item: SignOff, index: number) => {
+    const name = item.label.trim() || t('Sign-off {n}', { n: index + 1 });
+    const confirmed = window.confirm(
+      t('Delete sign-off message “{name}”? Posters that already use it are not changed.', { name }),
     );
+    if (!confirmed) return;
+    deleteSignoff(item.id);
+    showToast(t('Deleted sign-off message “{name}”.', { name }), 'info');
+  };
+
+  const activeSavedRecipient = recipients.find(
+    (item) =>
+      item.salutation === poster.salutation &&
+      item.name === poster.name &&
+      item.role === poster.role,
+  );
+
+  const handleApplyRecipient = (id: string) => {
+    const target = recipients.find((item) => item.id === id);
+    if (!target) return;
+    update(
+      { salutation: target.salutation, name: target.name, role: target.role },
+      `recipient-apply-${id}`,
+      false,
+    );
+  };
+
+  const handleAddRecipient = (): Recipient | null => {
+    const created = addRecipient();
+    if (!created) {
+      showToast(
+        t('You can keep up to {max} saved recipients. Delete an unused recipient first.', { max: MAX_RECIPIENTS }),
+        'error',
+      );
+      return null;
+    }
+    return created;
+  };
+
+  const handleDeleteRecipient = (item: Recipient, index: number) => {
+    const firstLine = item.name.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
+    const name = item.label.trim() || firstLine || t('Recipient {n}', { n: index + 1 });
+    const confirmed = window.confirm(
+      t('Delete recipient “{name}”? Posters that already use it are not changed.', { name }),
+    );
+    if (!confirmed) return;
+    deleteRecipient(item.id);
+    showToast(t('Deleted recipient “{name}”.', { name }), 'info');
   };
 
   const handleQuickStartApply = (
@@ -700,6 +939,13 @@ export default function App() {
     setView('library');
   };
 
+  const goInfo = (section?: InfoSection) => {
+    if (renamingId) commitRename();
+    setExportOpen(false);
+    if (section) setInfoSection(section);
+    setView('info');
+  };
+
   const startRename = (id: string) => {
     const instance = instances.find((item) => item.id === id);
     if (!instance) return;
@@ -742,9 +988,9 @@ export default function App() {
     showToast(t('Created “{name}” — it has its own text, style, portrait and fonts.', { name: created.name }), 'success');
   };
 
-  const handleDuplicateInstance = (sourceId?: string) => {
-    const created = duplicateInstance(sourceId);
-    if (!created) {
+  const handleDuplicateInstances = (ids: string[]) => {
+    const { created, skipped } = duplicateInstances(ids);
+    if (created.length === 0) {
       showToast(
         t('You can keep up to {max} posters in one workspace. Delete an unused poster first.', { max: MAX_INSTANCES }),
         'error',
@@ -753,24 +999,31 @@ export default function App() {
     }
     zoomAnchorRef.current = null;
     setZoom(1);
-    showToast(t('Duplicated as “{name}”. It is now your current poster.', { name: created.name }), 'success');
+    if (created.length === 1) {
+      showToast(t('Duplicated as “{name}”. It is now your current poster.', { name: created[0].name }), 'success');
+    } else {
+      showToast(
+        t('Duplicated {count} posters.{skipped}', {
+          count: created.length,
+          skipped: skipped > 0 ? ` ${t('{count} skipped because the library is full.', { count: skipped })}` : '',
+        }),
+        'success',
+      );
+    }
   };
 
-  const handleDeleteInstance = (id: string = activeId) => {
-    if (instances.length <= 1) return;
-    const target = instances.find((instance) => instance.id === id);
-    if (!target) return;
-    const confirmed = window.confirm(
-      t('Delete “{name}”? Its text, styling, portrait and logo will be removed from this workspace.', {
-        name: target.name,
-      }),
-    );
-    if (!confirmed) return;
-    deleteInstance(id);
+  const handleDeleteInstances = (ids: string[]) => {
+    const targets = instances.filter((instance) => ids.includes(instance.id));
+    if (targets.length === 0 || instances.length - targets.length < 1) return;
+    deleteInstances(targets.map((instance) => instance.id));
     zoomAnchorRef.current = null;
     setZoom(1);
     setRenamingId(null);
-    showToast(t('Deleted “{name}”.', { name: target.name }), 'info');
+    if (targets.length === 1) {
+      showToast(t('Deleted “{name}”.', { name: targets[0].name }), 'info');
+    } else {
+      showToast(t('Deleted {count} posters.', { count: targets.length }), 'info');
+    }
   };
 
   /* ----------------------------- photo drag ----------------------------- */
@@ -995,7 +1248,7 @@ export default function App() {
 
   const handleExportProject = () => {
     try {
-      const backup = createWorkspaceBackup(instances, activeId, brandKits);
+      const backup = createWorkspaceBackup(instances, activeId, brandKits, signoffs, recipients);
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const filename = `chounpor-project-${new Date().toISOString().slice(0, 10)}.json`;
       downloadBlob(blob, filename);
@@ -1016,18 +1269,30 @@ export default function App() {
         showToast(t('That file is not a Choun Por project backup.'), 'error');
         return;
       }
-      if (result.added === 0 && result.kitsAdded === 0) {
+      if (
+        result.added === 0 &&
+        result.kitsAdded === 0 &&
+        result.signoffsAdded === 0 &&
+        result.recipientsAdded === 0
+      ) {
         showToast(
           t('You can keep up to {max} posters in one workspace. Delete an unused poster first.', { max: MAX_INSTANCES }),
           'error',
         );
         return;
       }
-      if (result.skipped > 0 || result.kitsAdded > 0) {
+      if (
+        result.skipped > 0 ||
+        result.kitsAdded > 0 ||
+        result.signoffsAdded > 0 ||
+        result.recipientsAdded > 0
+      ) {
         showToast(
-          t('Imported {count} poster(s) and {kits} brand kit(s). {skipped} skipped because the library is full.', {
+          t('Imported {count} poster(s), {kits} brand kit(s), {signoffs} sign-off message(s) and {recipients} recipient(s). {skipped} skipped because a limit was reached.', {
             count: result.added,
             kits: result.kitsAdded,
+            signoffs: result.signoffsAdded,
+            recipients: result.recipientsAdded,
             skipped: result.skipped,
           }),
           'info',
@@ -1050,14 +1315,6 @@ export default function App() {
   /* ------------------------------- render ------------------------------- */
 
   const saveLabel = saveError ? t('Storage full') : savedAt ? t('Saved') : t('Autosave on');
-  const quickIds = ['new-year', 'pchum-ben', 'appointment', 'wedding', 'birthday', 'graduation'];
-  const quickBase = quickIds
-    .map((id) => SAMPLE_CONTENT.find((sample) => sample.id === id))
-    .filter((sample): sample is SampleContent => Boolean(sample));
-  const activeSample = SAMPLE_CONTENT.find((sample) => sample.id === activeSampleId);
-  const quickSamples = activeSample && !quickBase.some((sample) => sample.id === activeSample.id)
-    ? [...quickBase.slice(0, 5), activeSample]
-    : quickBase;
   const selectedKit = brandKits.find((kit) => kit.id === selectedKitId) ?? brandKits[0];
   // Short, fixed-width badges keep the export button stable across page sizes.
   const pdfSizeShort =
@@ -1084,6 +1341,27 @@ export default function App() {
             </span>
           </span>
         </button>
+
+        <nav className="topbar__nav" aria-label={t('Pages')}>
+          <button
+            type="button"
+            className={view === 'library' ? 'is-active' : ''}
+            aria-current={view === 'library' ? 'page' : undefined}
+            onClick={goLibrary}
+          >
+            {t('Posters')}
+            <span className="nav-count">{instances.length}</span>
+          </button>
+          <button
+            type="button"
+            className={view === 'info' ? 'is-active' : ''}
+            aria-current={view === 'info' ? 'page' : undefined}
+            onClick={() => goInfo()}
+          >
+            {t('Info')}
+            <span className="nav-count">{signoffs.length + recipients.length}</span>
+          </button>
+        </nav>
 
         <div className="topbar__actions">
           <button
@@ -1286,42 +1564,32 @@ export default function App() {
                   <>
                 <p className="export__menu-hint">{t('Renders at 300 DPI with bleed and optional crop marks.')}</p>
                 <div className="export-pdf">
-                  <label className="export-pdf__row">
+                  <div className="export-pdf__row">
                     <span>{t('Page size')}</span>
-                    <span className="select-wrap select-wrap--sm">
-                      <select
-                        className="select"
-                        aria-label={t('Page size')}
-                        value={pdfSizeId}
-                        onChange={(event) => setPdfSizeId(event.target.value as PrintSizeId)}
-                      >
-                        {PRINT_SIZES.map((size) => (
-                          <option key={size.id} value={size.id}>
-                            {size.label} — {t(size.hintKey)}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown size={13} aria-hidden="true" />
-                    </span>
-                  </label>
-                  <label className="export-pdf__row">
+                    <Select
+                      size="sm"
+                      ariaLabel={t('Page size')}
+                      value={pdfSizeId}
+                      onChange={(value) => setPdfSizeId(value as PrintSizeId)}
+                      options={PRINT_SIZES.map((size) => ({
+                        value: size.id,
+                        label: `${size.label} — ${t(size.hintKey)}`,
+                      }))}
+                    />
+                  </div>
+                  <div className="export-pdf__row">
                     <span>{t('Bleed')}</span>
-                    <span className="select-wrap select-wrap--sm">
-                      <select
-                        className="select"
-                        aria-label={t('Bleed')}
-                        value={pdfBleed}
-                        onChange={(event) => setPdfBleed(Number(event.target.value) as BleedMm)}
-                      >
-                        {BLEED_OPTIONS.map((mm) => (
-                          <option key={mm} value={mm}>
-                            {mm === 0 ? t('No bleed') : `${mm} mm`}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown size={13} aria-hidden="true" />
-                    </span>
-                  </label>
+                    <Select
+                      size="sm"
+                      ariaLabel={t('Bleed')}
+                      value={String(pdfBleed)}
+                      onChange={(value) => setPdfBleed(Number(value) as BleedMm)}
+                      options={BLEED_OPTIONS.map((mm) => ({
+                        value: String(mm),
+                        label: mm === 0 ? t('No bleed') : `${mm} mm`,
+                      }))}
+                    />
+                  </div>
                   <label className={`export-pdf__check ${pdfBleed === 0 ? 'is-disabled' : ''}`}>
                     <input
                       type="checkbox"
@@ -1343,6 +1611,25 @@ export default function App() {
                 </div>
                   </>
                 )}
+                {signoffs.length > 1 ? (
+                  <>
+                    <div className="export__menu-divider" />
+                    <button
+                      type="button"
+                      className="export-batch-link"
+                      onClick={() => {
+                        setExportOpen(false);
+                        setSignOffOpen(true);
+                      }}
+                    >
+                      <PenLine size={15} />
+                      <span>
+                        <strong>{t('Export sign-off versions…')}</strong>
+                        <em>{t('One poster, {count} sign-off versions', { count: signoffs.length })}</em>
+                      </span>
+                    </button>
+                  </>
+                ) : null}
                 <div className="export__menu-divider" />
                 <button
                   type="button"
@@ -1382,13 +1669,28 @@ export default function App() {
           onCommitRename={commitRename}
           onCancelRename={cancelRename}
           onOpen={openInstance}
-          onDuplicate={handleDuplicateInstance}
-          onDelete={handleDeleteInstance}
+          onDuplicate={handleDuplicateInstances}
+          onDelete={handleDeleteInstances}
           onNew={handleNewInstance}
           onQuickStart={() => setQuickStartOpen(true)}
           onBatch={() => setBatchOpen(true)}
+          onOpenInfo={() => goInfo()}
           onExportProject={handleExportProject}
           onImportProject={() => importInputRef.current?.click()}
+        />
+      ) : view === 'info' ? (
+        <InfoManagementPage
+          signoffs={signoffs}
+          recipients={recipients}
+          section={infoSection}
+          onSectionChange={setInfoSection}
+          onBack={goLibrary}
+          onAddSignoff={handleAddSignoff}
+          onUpdateSignoff={updateSignoff}
+          onDeleteSignoff={handleDeleteSignoff}
+          onAddRecipient={handleAddRecipient}
+          onUpdateRecipient={updateRecipient}
+          onDeleteRecipient={handleDeleteRecipient}
         />
       ) : (
       <div className={`workspace is-pane-${mobilePane}`}>
@@ -1459,235 +1761,368 @@ export default function App() {
           <div className="panel__body" ref={panelBodyRef}>
             {tab === 'content' ? (
               <>
-                <Section title="Quick start" khmer="គំរូសារ" className="section--quick">
-                  <p className="section__hint">{t('Choose a traditional message, then make it your own.')}</p>
-                  <div className="sample-row">
-                    {quickSamples.map((sample) => (
-                      <button
-                        key={sample.id}
-                        type="button"
-                        className={`sample-chip ${activeSampleId === sample.id ? 'is-active' : ''}`}
-                        onClick={() => applySample(sample)}
-                        aria-pressed={activeSampleId === sample.id}
-                      >
-                        <span className="sample-chip__copy">
-                          <strong>{isKm ? sample.khmerLabel : sample.label}</strong>
-                          <span lang={isKm ? 'en' : 'km'}>{isKm ? sample.label : sample.khmerLabel}</span>
-                        </span>
-                        {activeSampleId === sample.id ? <Check size={14} strokeWidth={2.5} /> : null}
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" className="btn btn--soft btn--sm quickstart-open" onClick={() => setQuickStartOpen(true)}>
-                    <LayoutTemplate size={14} />
-                    {t('Browse all {count} occasions & looks', { count: SAMPLE_CONTENT.length })}
+                <div className="content-tools">
+                  <button type="button" className="content-tool" onClick={() => setQuickStartOpen(true)}>
+                    <span className="content-tool__icon"><LayoutTemplate size={17} /></span>
+                    <span className="content-tool__copy">
+                      <strong>{t('Quick start')}</strong>
+                      <small>{t('Browse all {count} occasions & looks', { count: SAMPLE_CONTENT.length })}</small>
+                    </span>
+                    <ChevronRight size={15} aria-hidden="true" />
                   </button>
-                </Section>
+                  <button
+                    type="button"
+                    className={`content-tool ${brandKitOpen ? 'is-active' : ''}`}
+                    onClick={() => setBrandKitOpen((open) => !open)}
+                    aria-expanded={brandKitOpen}
+                    aria-controls="brand-kit-panel"
+                  >
+                    <span className="content-tool__icon"><Users size={17} /></span>
+                    <span className="content-tool__copy">
+                      <strong>{t('Brand kit')}</strong>
+                      <small>{brandKits.length > 0 ? t('{count} saved', { count: brandKits.length }) : t('Save a reusable identity')}</small>
+                    </span>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                </div>
 
-                <Section title="Brand kit" khmer="ឈុតម៉ាក">
-                  <p className="section__hint">
-                    {t('Save this poster’s logo, fonts, colours, pattern and sign-off as a reusable kit for your organisation or client.')}
-                  </p>
-                  {brandKits.length > 0 ? (
-                    <>
-                      <div className="brand-kit-row">
-                        <span className="select-wrap">
-                          <select
-                            className="select"
-                            aria-label={t('Brand kit')}
+                {brandKitOpen ? (
+                  <section className="brand-kit-panel" id="brand-kit-panel" aria-label={t('Brand kit')}>
+                    <div className="brand-kit-panel__head">
+                      <h3>{t('Brand kit')}</h3>
+                      <span lang={isKm ? 'en' : 'km'}>{isKm ? 'Brand kit' : 'ឈុតម៉ាក'}</span>
+                    </div>
+                    <p className="section__hint">
+                      {t('Save this poster’s logo, fonts, colours, pattern and sign-off as a reusable kit for your organisation or client.')}
+                    </p>
+                    {brandKits.length > 0 ? (
+                      <>
+                        <div className="brand-kit-row">
+                          <Select
+                            className="brand-kit-select"
+                            ariaLabel={t('Brand kit')}
                             value={selectedKitId}
-                            onChange={(event) => setSelectedKitId(event.target.value)}
+                            onChange={setSelectedKitId}
+                            options={brandKits.map((kit) => ({ value: kit.id, label: kit.name }))}
+                          />
+                          <button
+                            type="button"
+                            className="icon-btn icon-btn--tiny"
+                            title={t('Delete brand kit')}
+                            aria-label={t('Delete brand kit')}
+                            onClick={handleDeleteBrandKit}
                           >
-                            {brandKits.map((kit) => (
-                              <option key={kit.id} value={kit.id}>{kit.name}</option>
-                            ))}
-                          </select>
-                          <ChevronDown size={14} aria-hidden="true" />
-                        </span>
-                        <button
-                          type="button"
-                          className="icon-btn icon-btn--tiny"
-                          title={t('Delete brand kit')}
-                          aria-label={t('Delete brand kit')}
-                          onClick={handleDeleteBrandKit}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                      <div className="brand-kit-actions">
-                        <button
-                          type="button"
-                          className="btn btn--soft btn--sm"
-                          disabled={!selectedKit}
-                          onClick={() => selectedKit && handleApplyBrandKit(selectedKit, 'identity')}
-                        >
-                          {t('Apply identity')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--primary btn--sm"
-                          disabled={!selectedKit}
-                          onClick={() => selectedKit && handleApplyBrandKit(selectedKit, 'full')}
-                        >
-                          {t('Apply full style')}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="seg-hint">{t('No brand kits yet. Save the current poster to create your first one.')}</p>
-                  )}
-                  <div className="brand-kit-save">
-                    <input
-                      className="input"
-                      value={brandKitName}
-                      maxLength={40}
-                      onChange={(event) => setBrandKitName(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.preventDefault();
-                          handleSaveBrandKit();
-                        }
-                      }}
-                      placeholder={t('Kit name, e.g. Ministry seal')}
-                      aria-label={t('Brand kit name')}
-                    />
-                    <button type="button" className="btn btn--soft btn--sm" onClick={handleSaveBrandKit}>
-                      <Plus size={14} />
-                      {t('Save current')}
-                    </button>
-                  </div>
-                </Section>
-
-                <Section title="Message" khmer="ខ្លឹមសារ">
-                  <p className="section__hint">{t('Edit each line below. Press Enter to add a line break.')}</p>
-
-                  <div className="message-fields">
-                  <Field
-                    label="Opening line"
-                    khmer="បន្ទាត់បើក"
-                    meta={<span>{t('{count} characters', { count: poster.kicker.length })}</span>}
-                  >
-                    <textarea
-                      className="textarea"
-                      lang="km"
-                      rows={2}
-                      value={poster.kicker}
-                      onChange={(event) => setTextField('kicker', event.target.value)}
-                      placeholder="សារលិខិតអបអរសាទរ"
-                    />
-                  </Field>
-
-                  <Field
-                    label="Occasion / headline"
-                    khmer="ឱកាស / ចំណងជើង"
-                    meta={
-                      <>
-                        <AutoFitNote />
-                        <span>{poster.headline.length}</span>
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                        <div className="brand-kit-actions">
+                          <button
+                            type="button"
+                            className="btn btn--soft btn--sm"
+                            disabled={!selectedKit}
+                            onClick={() => selectedKit && handleApplyBrandKit(selectedKit, 'identity')}
+                          >
+                            {t('Apply identity')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--sm"
+                            disabled={!selectedKit}
+                            onClick={() => selectedKit && handleApplyBrandKit(selectedKit, 'full')}
+                          >
+                            {t('Apply full style')}
+                          </button>
+                        </div>
                       </>
-                    }
-                  >
-                    <textarea
-                      className="textarea"
-                      lang="km"
-                      rows={2}
-                      value={poster.headline}
-                      onChange={(event) => setTextField('headline', event.target.value)}
-                      placeholder="ក្នុងឱកាស…"
-                    />
-                  </Field>
+                    ) : (
+                      <p className="seg-hint">{t('No brand kits yet. Save the current poster to create your first one.')}</p>
+                    )}
+                    <div className="brand-kit-save">
+                      <input
+                        className="input"
+                        value={brandKitName}
+                        maxLength={40}
+                        onChange={(event) => setBrandKitName(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            handleSaveBrandKit();
+                          }
+                        }}
+                        placeholder={t('Kit name, e.g. Ministry seal')}
+                        aria-label={t('Brand kit name')}
+                      />
+                      <button type="button" className="btn btn--soft btn--sm" onClick={handleSaveBrandKit}>
+                        <Plus size={14} />
+                        {t('Save current')}
+                      </button>
+                    </div>
+                  </section>
+                ) : null}
 
-                  <Field
-                    label="Addressed to"
-                    khmer="ជូនចំពោះ"
-                    meta={<span>{t('Optional · leave blank to hide')}</span>}
-                  >
-                    <textarea
-                      className="textarea"
-                      lang="km"
-                      rows={2}
-                      aria-label={t('Addressed to')}
-                      value={poster.salutation}
-                      onChange={(event) => setTextField('salutation', event.target.value)}
-                      placeholder="សូមគោរពជូនចំពោះ"
-                    />
-                  </Field>
+                <ControlGroupTabs
+                  groups={CONTENT_GROUPS}
+                  active={contentGroup}
+                  onChange={setContentGroup}
+                  label={t('Message sections')}
+                />
 
-                  <Field
-                    label="Honoree name"
-                    khmer="ឈ្មោះបុគ្គលគោរព"
-                    meta={<span>{t('{count} characters', { count: poster.name.length })}</span>}
-                  >
-                    <textarea
-                      className="textarea"
-                      lang="km"
-                      rows={2}
-                      value={poster.name}
-                      onChange={(event) => setTextField('name', event.target.value)}
-                      placeholder="ឯកឧត្តម / លោក / លោកស្រី…"
-                    />
-                  </Field>
+                <section
+                  className="control-group-panel"
+                  role="tabpanel"
+                  id={`control-panel-${contentGroup}`}
+                  aria-labelledby={`control-tab-${contentGroup}`}
+                >
+                  {CONTENT_GROUPS.filter((group) => group.id === contentGroup).map((group) => (
+                    <div className="control-group-panel__head" key={group.id}>
+                      <h3>{isKm ? group.khmer : t(group.title)}</h3>
+                      <p>{t(group.hint)}</p>
+                    </div>
+                  ))}
 
-                  <Field
-                    label="Title or position"
-                    khmer="តំណែង"
-                    meta={<span>{t('{count} characters', { count: poster.role.length })}</span>}
-                  >
-                    <textarea
-                      className="textarea"
-                      lang="km"
-                      rows={2}
-                      value={poster.role}
-                      onChange={(event) => setTextField('role', event.target.value)}
-                      placeholder="នាយកប្រតិបត្តិ នៃ…"
-                    />
-                  </Field>
-
-                  <Field
-                    label="Wishing message"
-                    khmer="សារជូនពរ"
-                    meta={
+                  <div className="message-fields message-fields--grouped">
+                    {contentGroup === 'occasion' ? (
                       <>
-                        <AutoFitNote />
-                        <span>{t('{count} characters', { count: poster.message.length })}</span>
-                      </>
-                    }
-                  >
-                    <textarea
-                      className="textarea textarea--tall"
-                      lang="km"
-                      rows={4}
-                      value={poster.message}
-                      onChange={(event) => setTextField('message', event.target.value)}
-                      placeholder="យើងខ្ញុំទាំងអស់គ្នា សូមបួងសួង…"
-                    />
-                  </Field>
+                        <Field
+                          label="Opening line"
+                          khmer="បន្ទាត់បើក"
+                          meta={<span>{t('{count} characters', { count: poster.kicker.length })}</span>}
+                        >
+                          <textarea
+                            className="textarea"
+                            lang="km"
+                            rows={2}
+                            value={poster.kicker}
+                            onChange={(event) => setTextField('kicker', event.target.value)}
+                            placeholder="សារលិខិតអបអរសាទរ"
+                          />
+                        </Field>
 
-                  <Field
-                    label="Sign-off / footer"
-                    khmer="ហត្ថលេខា"
-                    meta={<span>{t('{count} characters', { count: poster.footer.length })}</span>}
-                  >
-                    <textarea
-                      className="textarea"
-                      lang="km"
-                      rows={2}
-                      value={poster.footer}
-                      onChange={(event) => setTextField('footer', event.target.value)}
-                      placeholder="គណៈកម្មាធិការរៀបចំពិធី"
-                    />
-                  </Field>
+                        <Field
+                          label="Occasion / headline"
+                          khmer="ឱកាស / ចំណងជើង"
+                          meta={
+                            <>
+                              <AutoFitNote />
+                              <span>{poster.headline.length}</span>
+                            </>
+                          }
+                        >
+                          <textarea
+                            className="textarea"
+                            lang="km"
+                            rows={2}
+                            value={poster.headline}
+                            onChange={(event) => setTextField('headline', event.target.value)}
+                            placeholder="ក្នុងឱកាស…"
+                          />
+                        </Field>
+                      </>
+                    ) : null}
+
+                    {contentGroup === 'recipient' ? (
+                      <>
+                        <div className="info-library">
+                          <div className="info-library__head">
+                            <span
+                              className="info-library__title"
+                              title={t('Saved recipients are shared across all posters. Pick one to fill the address, name and title, or manage the list.')}
+                            >
+                              <strong>{t('Saved recipients')}</strong>
+                              <Info size={13} aria-hidden="true" />
+                            </span>
+                            <button
+                              type="button"
+                              className="text-link"
+                              onClick={() => goInfo('recipients')}
+                            >
+                              {recipients.length > 0 ? t('Manage') : t('Add recipient')}
+                            </button>
+                          </div>
+                          {recipients.length > 0 ? (
+                            <Select
+                              ariaLabel={t('Apply a saved recipient')}
+                              value={activeSavedRecipient?.id ?? ''}
+                              onChange={handleApplyRecipient}
+                              options={[
+                                ...(activeSavedRecipient
+                                  ? []
+                                  : [{ value: '', label: t('Custom recipient') }]),
+                                ...recipients.map((item, index) => {
+                                  const firstLine =
+                                    item.name.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
+                                  return {
+                                    value: item.id,
+                                    label:
+                                      item.label.trim() ||
+                                      firstLine ||
+                                      t('Recipient {n}', { n: index + 1 }),
+                                    title: [item.salutation, item.name, item.role]
+                                      .filter((part) => part.trim())
+                                      .join('\n'),
+                                  };
+                                }),
+                              ]}
+                            />
+                          ) : (
+                            <p className="seg-hint info-library__empty">{t('No saved recipients yet.')}</p>
+                          )}
+                        </div>
+
+                        <Field
+                          label="Addressed to"
+                          khmer="ជូនចំពោះ"
+                          meta={<span>{t('Optional · leave blank to hide')}</span>}
+                        >
+                          <textarea
+                            className="textarea"
+                            lang="km"
+                            rows={2}
+                            aria-label={t('Addressed to')}
+                            value={poster.salutation}
+                            onChange={(event) => setTextField('salutation', event.target.value)}
+                            placeholder="សូមគោរពជូនចំពោះ"
+                          />
+                        </Field>
+
+                        <Field
+                          label="Honoree name"
+                          khmer="ឈ្មោះបុគ្គលគោរព"
+                          meta={<span>{t('{count} characters', { count: poster.name.length })}</span>}
+                        >
+                          <textarea
+                            className="textarea"
+                            lang="km"
+                            rows={2}
+                            value={poster.name}
+                            onChange={(event) => setTextField('name', event.target.value)}
+                            placeholder="ឯកឧត្តម / លោក / លោកស្រី…"
+                          />
+                        </Field>
+
+                        <Field
+                          label="Title or position"
+                          khmer="តំណែង"
+                          meta={<span>{t('{count} characters', { count: poster.role.length })}</span>}
+                        >
+                          <textarea
+                            className="textarea"
+                            lang="km"
+                            rows={2}
+                            value={poster.role}
+                            onChange={(event) => setTextField('role', event.target.value)}
+                            placeholder="នាយកប្រតិបត្តិ នៃ…"
+                          />
+                        </Field>
+                      </>
+                    ) : null}
+
+                    {contentGroup === 'message' ? (
+                      <>
+                        <Field
+                          label="Wishing message"
+                          khmer="សារជូនពរ"
+                          meta={
+                            <>
+                              <AutoFitNote />
+                              <span>{t('{count} characters', { count: poster.message.length })}</span>
+                            </>
+                          }
+                        >
+                          <textarea
+                            className="textarea textarea--tall"
+                            lang="km"
+                            rows={4}
+                            value={poster.message}
+                            onChange={(event) => setTextField('message', event.target.value)}
+                            placeholder="យើងខ្ញុំទាំងអស់គ្នា សូមបួងសួង…"
+                          />
+                        </Field>
+
+                        <div className="info-library">
+                          <div className="info-library__head">
+                            <span
+                              className="info-library__title"
+                              title={t('Saved sign-offs are shared across all posters. Pick one to use it on this poster, or manage the list. Export multiple versions from the Export menu.')}
+                            >
+                              <strong>{t('Saved sign-offs')}</strong>
+                              <Info size={13} aria-hidden="true" />
+                            </span>
+                            <button
+                              type="button"
+                              className="text-link"
+                              onClick={() => goInfo('signoffs')}
+                            >
+                              {signoffs.length > 0 ? t('Manage') : t('Add sign-off')}
+                            </button>
+                          </div>
+                          {signoffs.length > 0 ? (
+                            <Select
+                              ariaLabel={t('Apply a saved sign-off')}
+                              value={activeSavedSignoff?.id ?? ''}
+                              onChange={handleApplySignoff}
+                              options={[
+                                ...(activeSavedSignoff ? [] : [{ value: '', label: t('Custom sign-off') }]),
+                                ...signoffs.map((item, index) => ({
+                                  value: item.id,
+                                  label: item.label.trim() || t('Sign-off {n}', { n: index + 1 }),
+                                  title: item.text,
+                                })),
+                              ]}
+                            />
+                          ) : (
+                            <p className="seg-hint info-library__empty">{t('No saved sign-offs yet.')}</p>
+                          )}
+                        </div>
+
+                        <Field
+                          label="Sign-off / footer"
+                          khmer="ហត្ថលេខា"
+                          meta={<span>{t('{count} characters', { count: poster.footer.length })}</span>}
+                        >
+                          <textarea
+                            className="textarea"
+                            lang="km"
+                            rows={2}
+                            value={poster.footer}
+                            onChange={(event) => setTextField('footer', event.target.value)}
+                            placeholder="គណៈកម្មាធិការរៀបចំពិធី"
+                          />
+                        </Field>
+                      </>
+                    ) : null}
                   </div>
-                </Section>
+                </section>
               </>
             ) : null}
 
             {tab === 'style' ? (
               <>
-                <Section title="Artboard" khmer="ទំហំផ្ទាំង">
-                  <p className="section__hint">
-                    {t('Switch the output format without retyping. The layout reflows for each ratio; text and portraits stay editable.')}
-                  </p>
+                <ControlGroupTabs
+                  groups={STYLE_GROUPS}
+                  active={styleGroup}
+                  onChange={setStyleGroup}
+                  label={t('Style sections')}
+                />
+
+                <div
+                  className="control-group-panel control-group-panel--sections"
+                  role="tabpanel"
+                  id={`control-panel-${styleGroup}`}
+                  aria-labelledby={`control-tab-${styleGroup}`}
+                >
+                  {STYLE_GROUPS.filter((group) => group.id === styleGroup).map((group) => (
+                    <div className="control-group-panel__head" key={group.id}>
+                      <h3>{isKm ? group.khmer : t(group.title)}</h3>
+                      <p>{t(group.hint)}</p>
+                    </div>
+                  ))}
+                <Section
+                  title="Artboard"
+                  khmer="ទំហំផ្ទាំង"
+                  hint={t('Switch the output format without retyping. The layout reflows for each ratio; text and portraits stay editable.')}
+                  hidden={styleGroup !== 'canvas'}
+                >
                   <div className="artboard-grid" role="radiogroup" aria-label={t('Artboard format')}>
                     {ARTBOARD_IDS.map((id) => {
                       const item = ARTBOARDS[id];
@@ -1698,6 +2133,7 @@ export default function App() {
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          title={t(item.hint)}
                           className={`artboard-card ${active ? 'is-active' : ''}`}
                           onClick={() => update({ format: id }, 'format', false)}
                         >
@@ -1714,13 +2150,14 @@ export default function App() {
                       );
                     })}
                   </div>
-                  <p className="seg-hint">{t(artboard.hint)}</p>
                 </Section>
 
-                <Section title="Motion" khmer="ចលនា">
-                  <p className="section__hint">
-                    {t('Bring the preview to life with a gentle loop. Export the motion as an animated GIF from the export menu.')}
-                  </p>
+                <Section
+                  title="Motion"
+                  khmer="ចលនា"
+                  hint={t('Bring the preview to life with a gentle loop. Export the motion as an animated GIF from the export menu.')}
+                  hidden={styleGroup !== 'canvas'}
+                >
                   <div className="motion-grid" role="radiogroup" aria-label={t('Motion style')}>
                     {MOTION_IDS.map((id) => {
                       const item = MOTIONS[id];
@@ -1731,6 +2168,7 @@ export default function App() {
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          title={t(item.hint)}
                           className={`motion-card ${active ? 'is-active' : ''}`}
                           onClick={() => {
                             update({ motion: id }, 'motion', false);
@@ -1746,7 +2184,6 @@ export default function App() {
                       );
                     })}
                   </div>
-                  <p className="seg-hint">{t(MOTIONS[poster.motion].hint)}</p>
                   {poster.motion !== 'none' ? (
                     <div className="compact-setting motion-speed">
                       <label htmlFor="motion-speed">{t('Motion speed')}</label>
@@ -1772,7 +2209,7 @@ export default function App() {
                   ) : null}
                 </Section>
 
-                <Section title="Layout" khmer="ប្លង់">
+                <Section title="Layout" khmer="ប្លង់" hidden={styleGroup !== 'layout'}>
                   <div className="template-grid layout-grid" role="radiogroup" aria-label={t('Text and portrait layout')}>
                     {(Object.keys(LAYOUTS) as LayoutId[]).map((id) => (
                       <button
@@ -1790,10 +2227,12 @@ export default function App() {
                   </div>
                 </Section>
 
-                <Section title="Decorative style" khmer="រចនាបថ">
-                  <p className="section__hint">
-                    {t('Choose a signature palette and motif. Picking one sets theme, pattern and border together; every style works with all four layouts.')}
-                  </p>
+                <Section
+                  title="Decorative style"
+                  khmer="រចនាបថ"
+                  hint={t('Choose a signature palette and motif. Picking one sets theme, pattern and border together; every style works with all four layouts.')}
+                  hidden={styleGroup !== 'decoration'}
+                >
                   <div className="template-grid" role="radiogroup" aria-label={t('Decorative style')}>
                     {(Object.keys(TEMPLATES) as TemplateId[]).map((id) => {
                       const item = TEMPLATES[id];
@@ -1824,7 +2263,7 @@ export default function App() {
                   </div>
                 </Section>
 
-                <Section title="Background pattern" khmer="លំនាំផ្ទៃ">
+                <Section title="Background pattern" khmer="លំនាំផ្ទៃ" hidden={styleGroup !== 'decoration'}>
                   <div className="choice-grid" role="radiogroup" aria-label={t('Background pattern')}>
                     {PATTERN_IDS.map((id) => (
                       <button
@@ -1870,7 +2309,7 @@ export default function App() {
                   ) : null}
                 </Section>
 
-                <Section title="Border" khmer="ស៊ុម">
+                <Section title="Border" khmer="ស៊ុម" hidden={styleGroup !== 'decoration'}>
                   <div className="choice-grid choice-grid--three" role="radiogroup" aria-label={t('Border')}>
                     {FRAME_IDS.map((id) => (
                       <button key={id} type="button" role="radio" aria-checked={poster.border === id}
@@ -1896,7 +2335,7 @@ export default function App() {
                   </> : null}
                 </Section>
 
-                <Section title="Ornaments" khmer="ក្បាច់តុល្យភាព">
+                <Section title="Ornaments" khmer="ក្បាច់តុល្យភាព" hidden={styleGroup !== 'decoration'}>
                   <div className="choice-grid choice-grid--three ornament-picker" role="radiogroup" aria-label={t('Ornaments')}>
                     {ORNAMENT_IDS.map((id) => (
                       <button key={id} type="button" role="radio" aria-checked={poster.ornament === id}
@@ -1923,26 +2362,38 @@ export default function App() {
                       onChange={(v) => update({ ornamentOpacity: v / 100 }, 'ornament-opacity', true)} />
                     <div className="field">
                       <label className="field__label" htmlFor="ornament-placement"><span>{t('Corner placement')}</span><span className="kh" lang="km">ទីតាំងមូល</span></label>
-                      <select id="ornament-placement" className="select" value={poster.ornamentPlacement}
-                        onChange={(event) => update({ ornamentPlacement: event.target.value as PosterState['ornamentPlacement'] }, 'ornament-placement', false)}>
-                        {(['all', 'top', 'bottom', 'diagonal'] as const).map((placement) => <option key={placement} value={placement}>{t(placement)}</option>)}
-                      </select>
+                      <Select
+                        id="ornament-placement"
+                        ariaLabel={t('Corner placement')}
+                        value={poster.ornamentPlacement}
+                        onChange={(value) => update({ ornamentPlacement: value as PosterState['ornamentPlacement'] }, 'ornament-placement', false)}
+                        options={(['all', 'top', 'bottom', 'diagonal'] as const).map((placement) => ({
+                          value: placement,
+                          label: t(placement),
+                        }))}
+                      />
                     </div>
                   </> : null}
                 </Section>
 
-                <Section title="Content padding" khmer="ចន្លោះខ្លឹមសារ">
-                  <p className="section__hint">{t('Adds breathing room inside the frame. Auto-fit keeps the content complete.')}</p>
+                <Section
+                  title="Content padding"
+                  khmer="ចន្លោះខ្លឹមសារ"
+                  hint={t('Adds breathing room inside the frame. Auto-fit keeps the content complete.')}
+                  hidden={styleGroup !== 'layout'}
+                >
                   <RangeField label="Horizontal padding" khmer="ចន្លោះផ្តេក" min={0} max={120} value={poster.contentPaddingX}
                     onChange={(contentPaddingX) => update({ contentPaddingX }, 'content-padding-x', true)} />
                   <RangeField label="Vertical padding" khmer="ចន្លោះបញ្ឈរ" min={0} max={160} value={poster.contentPaddingY}
                     onChange={(contentPaddingY) => update({ contentPaddingY }, 'content-padding-y', true)} />
                 </Section>
 
-                <Section title="Text order" khmer="លំដាប់អត្ថបទ">
-                  <p className="section__hint">
-                    {t('Move blocks within the stacks this layout supports. Auto-fit keeps everything inside the frame.')}
-                  </p>
+                <Section
+                  title="Text order"
+                  khmer="លំដាប់អត្ថបទ"
+                  hint={t('Move blocks within the stacks this layout supports. Auto-fit keeps everything inside the frame.')}
+                  hidden={styleGroup !== 'layout'}
+                >
                   {LAYOUTS[poster.layout].orderGroups.map((group) => {
                     const ordered = orderBlocks(poster.textOrder, group.blocks);
                     return (
@@ -1984,7 +2435,7 @@ export default function App() {
                   })}
                 </Section>
 
-                <Section title="Depth & shadow" khmer="ស្រមោល">
+                <Section title="Depth & shadow" khmer="ស្រមោល" hidden={styleGroup !== 'decoration'}>
                   <div className="slider-row">
                     <input
                       type="range"
@@ -2011,58 +2462,44 @@ export default function App() {
                   </div>
                 </Section>
 
-                <Section title="Khmer typeface" khmer="ពុម្ពអក្សរខ្មែរ">
+                <Section title="Khmer typeface" khmer="ពុម្ពអក្សរខ្មែរ" hidden={styleGroup !== 'typography'}>
                   <div className="font-select-grid">
-                    <label className="font-select">
+                    <div className="font-select">
                       <span className="font-select__label">
                         <span>{t('Display face')}</span>
                         <span className={isKm ? 'field__label-en' : 'kh'} lang={isKm ? 'en' : 'km'}>
                           {isKm ? 'Display face' : 'ឈ្មោះ'}
                         </span>
                       </span>
-                      <span className="select-wrap">
-                        <select
-                          className="select"
-                          aria-label={t('Display face')}
-                          value={poster.displayFont}
-                          onChange={(event) =>
-                            update({ displayFont: event.target.value as DisplayFontId }, 'font-display', false)
-                          }
-                        >
-                          {DISPLAY_FONTS.map((font) => (
-                            <option key={font.id} value={font.id} title={`${font.name} — ${font.note}`}>
-                              {font.name}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown size={14} aria-hidden="true" />
-                      </span>
-                    </label>
-                    <label className="font-select">
+                      <Select
+                        ariaLabel={t('Display face')}
+                        value={poster.displayFont}
+                        onChange={(value) => update({ displayFont: value as DisplayFontId }, 'font-display', false)}
+                        options={DISPLAY_FONTS.map((font) => ({
+                          value: font.id,
+                          label: font.name,
+                          title: `${font.name} — ${font.note}`,
+                        }))}
+                      />
+                    </div>
+                    <div className="font-select">
                       <span className="font-select__label">
                         <span>{t('Reading face')}</span>
                         <span className={isKm ? 'field__label-en' : 'kh'} lang={isKm ? 'en' : 'km'}>
                           {isKm ? 'Reading face' : 'អត្ថបទ'}
                         </span>
                       </span>
-                      <span className="select-wrap">
-                        <select
-                          className="select"
-                          aria-label={t('Reading face')}
-                          value={poster.bodyFont}
-                          onChange={(event) =>
-                            update({ bodyFont: event.target.value as BodyFontId }, 'font-body', false)
-                          }
-                        >
-                          {BODY_FONTS.map((font) => (
-                            <option key={font.id} value={font.id} title={`${font.name} — ${font.note}`}>
-                              {font.name}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown size={14} aria-hidden="true" />
-                      </span>
-                    </label>
+                      <Select
+                        ariaLabel={t('Reading face')}
+                        value={poster.bodyFont}
+                        onChange={(value) => update({ bodyFont: value as BodyFontId }, 'font-body', false)}
+                        options={BODY_FONTS.map((font) => ({
+                          value: font.id,
+                          label: font.name,
+                          title: `${font.name} — ${font.note}`,
+                        }))}
+                      />
+                    </div>
                   </div>
 
                   <div
@@ -2081,10 +2518,12 @@ export default function App() {
                   </div>
                 </Section>
 
-                <Section title="Typography" khmer="អក្សរ">
-                  <p className="section__hint">
-                    {t('All message text shares one base size; the active layout and theme apply their own role multipliers on top. 100% means the default for that role.')}
-                  </p>
+                <Section
+                  title="Typography"
+                  khmer="អក្សរ"
+                  hint={t('All message text shares one base size; the active layout and theme apply their own role multipliers on top. 100% means the default for that role.')}
+                  hidden={styleGroup !== 'typography'}
+                >
                   <div className="compact-setting">
                     <label htmlFor="overall-text-size">{t('Overall size')}</label>
                     <div className="slider-row">
@@ -2163,7 +2602,7 @@ export default function App() {
                   </div>
                 </Section>
 
-                <Section title="Spacing" khmer="ចន្ទៃអក្សរ">
+                <Section title="Spacing" khmer="ចន្ទៃអក្សរ" hidden={styleGroup !== 'layout'}>
                   <div className="spacing-controls">
                     <div className="compact-setting">
                       <label htmlFor="block-gap">{t('Block gap')}</label>
@@ -2200,12 +2639,32 @@ export default function App() {
                     </div>
                   </div>
                 </Section>
+                </div>
               </>
             ) : null}
 
             {tab === 'photo' ? (
               <>
-                <Section title="Portrait" khmer="រូបថត">
+                <ControlGroupTabs
+                  groups={PORTRAIT_GROUPS}
+                  active={portraitGroup}
+                  onChange={setPortraitGroup}
+                  label={t('Portrait sections')}
+                />
+
+                <div
+                  className="control-group-panel control-group-panel--sections"
+                  role="tabpanel"
+                  id={`control-panel-${portraitGroup}`}
+                  aria-labelledby={`control-tab-${portraitGroup}`}
+                >
+                  {PORTRAIT_GROUPS.filter((group) => group.id === portraitGroup).map((group) => (
+                    <div className="control-group-panel__head" key={group.id}>
+                      <h3>{isKm ? group.khmer : t(group.title)}</h3>
+                      <p>{t(group.hint)}</p>
+                    </div>
+                  ))}
+                <Section title="Portrait" khmer="រូបថត" hidden={portraitGroup !== 'photo'} hideHead>
                   <input
                     ref={photoInputRef}
                     className="visually-hidden"
@@ -2324,7 +2783,7 @@ export default function App() {
                   </div>
                 </Section>
 
-                <Section title="Seal or logo" khmer="ត្រា / និមិត្តសញ្ញា">
+                <Section title="Seal or logo" khmer="ត្រា / និមិត្តសញ្ញា" hidden={portraitGroup !== 'logo'} hideHead>
                   <div className="logo-box">
                     <div className="logo-box__preview">
                       {poster.logo ? <img src={poster.logo} alt="" draggable={false} /> : <DefaultSeal variant="emerald" />}
@@ -2379,6 +2838,7 @@ export default function App() {
                     />
                   </div>
                 </Section>
+                </div>
 
                 <div className="privacy-note">
                   <ShieldCheck size={15} />
@@ -2539,7 +2999,7 @@ export default function App() {
       <QuickStartDialog
         open={quickStartOpen}
         onClose={() => setQuickStartOpen(false)}
-        mode={view === 'library' ? 'library' : 'editor'}
+        mode={view === 'editor' ? 'editor' : 'library'}
         format={poster.format}
         onApply={handleQuickStartApply}
       />
@@ -2549,6 +3009,15 @@ export default function App() {
         onClose={() => setBatchOpen(false)}
         basePoster={poster}
         baseName={activeInstance.name}
+        pdfDefaults={{ sizeId: pdfSizeId, bleedMm: pdfBleed, cropMarks: pdfCropMarks }}
+      />
+
+      <SignOffDialog
+        open={signOffOpen}
+        onClose={() => setSignOffOpen(false)}
+        basePoster={poster}
+        baseName={activeInstance.name}
+        signoffs={signoffs}
         pdfDefaults={{ sizeId: pdfSizeId, bleedMm: pdfBleed, cropMarks: pdfCropMarks }}
       />
 

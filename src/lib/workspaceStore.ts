@@ -16,6 +16,8 @@ export interface StoredWorkspace {
   activeId: string;
   instances: unknown[];
   brandKits?: unknown[];
+  signoffs?: unknown[];
+  recipients?: unknown[];
   savedAt?: number;
 }
 

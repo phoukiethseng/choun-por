@@ -1,0 +1,285 @@
+import { useEffect, useState } from 'react';
+import { ArrowLeft, PenLine, Plus, Trash2, UserRound } from 'lucide-react';
+import {
+  MAX_RECIPIENTS,
+  MAX_SIGNOFFS,
+  type Recipient,
+  type SignOff,
+} from '../data/presets';
+import { useI18n } from '../lib/i18n';
+
+export type InfoSection = 'signoffs' | 'recipients';
+
+interface InfoManagementPageProps {
+  signoffs: SignOff[];
+  recipients: Recipient[];
+  section: InfoSection;
+  onSectionChange: (section: InfoSection) => void;
+  onBack: () => void;
+  onAddSignoff: () => SignOff | null;
+  onUpdateSignoff: (id: string, patch: Partial<Pick<SignOff, 'label' | 'text'>>) => void;
+  onDeleteSignoff: (item: SignOff, index: number) => void;
+  onAddRecipient: () => Recipient | null;
+  onUpdateRecipient: (
+    id: string,
+    patch: Partial<Pick<Recipient, 'label' | 'salutation' | 'name' | 'role'>>,
+  ) => void;
+  onDeleteRecipient: (item: Recipient, index: number) => void;
+}
+
+function firstLine(value: string) {
+  return value.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
+}
+
+export function InfoManagementPage({
+  signoffs,
+  recipients,
+  section,
+  onSectionChange,
+  onBack,
+  onAddSignoff,
+  onUpdateSignoff,
+  onDeleteSignoff,
+  onAddRecipient,
+  onUpdateRecipient,
+  onDeleteRecipient,
+}: InfoManagementPageProps) {
+  const { t, isKm } = useI18n();
+  const [focusId, setFocusId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFocusId(null);
+  }, [section]);
+
+  const isSignoffs = section === 'signoffs';
+  const atLimit = isSignoffs ? signoffs.length >= MAX_SIGNOFFS : recipients.length >= MAX_RECIPIENTS;
+
+  const handleAdd = () => {
+    if (isSignoffs) {
+      const created = onAddSignoff();
+      if (created) setFocusId(created.id);
+    } else {
+      const created = onAddRecipient();
+      if (created) setFocusId(created.id);
+    }
+  };
+
+  const signoffName = (item: SignOff, index: number) =>
+    item.label.trim() || t('Sign-off {n}', { n: index + 1 });
+  const recipientName = (item: Recipient, index: number) =>
+    item.label.trim() || firstLine(item.name) || t('Recipient {n}', { n: index + 1 });
+
+  return (
+    <main className="info-page">
+      <div className="info-page__inner">
+        <header className="info-hero">
+          <button type="button" className="back-link info-back" onClick={onBack}>
+            <ArrowLeft size={14} />
+            {t('All posters')}
+          </button>
+          <p className="library__kicker">{t('Reusable details')}</p>
+          <h1 className="info-title">{isKm ? 'គ្រប់គ្រងព័ត៌មាន' : t('Info management')}</h1>
+          <p className="info-sub">
+            {t('Manage sign-off messages and recipients once, then use them on any poster.')}
+          </p>
+        </header>
+
+        <div className="info-tabs" role="tablist" aria-label={t('Info sections')}>
+          <button
+            type="button"
+            role="tab"
+            id="info-tab-signoffs"
+            aria-selected={isSignoffs}
+            aria-controls="info-panel-signoffs"
+            className={`info-tab ${isSignoffs ? 'is-active' : ''}`}
+            onClick={() => onSectionChange('signoffs')}
+          >
+            <span className="info-tab__icon"><PenLine size={16} /></span>
+            <span className="info-tab__copy">
+              <strong>{t('Sign-off messages')}</strong>
+              <small>{t('Closing lines for the foot of a poster')}</small>
+            </span>
+            <span className="info-tab__count">{signoffs.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="info-tab-recipients"
+            aria-selected={!isSignoffs}
+            aria-controls="info-panel-recipients"
+            className={`info-tab ${!isSignoffs ? 'is-active' : ''}`}
+            onClick={() => onSectionChange('recipients')}
+          >
+            <span className="info-tab__icon"><UserRound size={16} /></span>
+            <span className="info-tab__copy">
+              <strong>{t('Recipients')}</strong>
+              <small>{t('Address line, honoree name and title')}</small>
+            </span>
+            <span className="info-tab__count">{recipients.length}</span>
+          </button>
+        </div>
+
+        <section
+          className="info-panel"
+          role="tabpanel"
+          id={`info-panel-${section}`}
+          aria-labelledby={`info-tab-${section}`}
+        >
+          <div className="info-panel__head">
+            <div>
+              <h2>{isSignoffs ? t('Sign-off messages') : t('Recipients')}</h2>
+              <p>
+                {isSignoffs
+                  ? t('Reusable closing lines shared by every poster. Name each one so exported files stay recognisable.')
+                  : t('Reusable recipient blocks shared by every poster. Pick one in the editor to fill the address, name and title at once.')}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={handleAdd}
+              disabled={atLimit}
+              title={
+                atLimit
+                  ? isSignoffs
+                    ? t('You can keep up to {max} sign-off messages. Delete an unused message first.', { max: MAX_SIGNOFFS })
+                    : t('You can keep up to {max} saved recipients. Delete an unused recipient first.', { max: MAX_RECIPIENTS })
+                  : undefined
+              }
+            >
+              <Plus size={16} />
+              {isSignoffs ? t('Add sign-off') : t('Add recipient')}
+            </button>
+          </div>
+
+          {isSignoffs ? (
+            signoffs.length === 0 ? (
+              <div className="info-empty">
+                <span className="info-empty__icon"><PenLine size={22} /></span>
+                <strong>{t('No saved sign-offs yet.')}</strong>
+                <p>{t('Add one to reuse it across posters and export versions.')}</p>
+              </div>
+            ) : (
+              <div className="info-list">
+                {signoffs.map((item, index) => (
+                  <article className="info-card info-card--signoff" key={item.id}>
+                    <div className="info-card__side">
+                      <span className="info-card__index" aria-hidden="true">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <input
+                        className="input"
+                        value={item.label}
+                        maxLength={60}
+                        placeholder={t('Name (optional)')}
+                        aria-label={t('Version name for sign-off {n}', { n: index + 1 })}
+                        onChange={(event) => onUpdateSignoff(item.id, { label: event.target.value })}
+                      />
+                    </div>
+                    <textarea
+                      className="textarea info-card__text"
+                      lang="km"
+                      rows={2}
+                      value={item.text}
+                      placeholder={t('Sign-off message')}
+                      aria-label={t('Sign-off message {n}', { n: index + 1 })}
+                      autoFocus={item.id === focusId}
+                      onChange={(event) => onUpdateSignoff(item.id, { text: event.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn--tiny info-card__delete"
+                      title={t('Delete sign-off message')}
+                      aria-label={t('Delete sign-off message “{name}”', {
+                        name: signoffName(item, index),
+                      })}
+                      onClick={() => onDeleteSignoff(item, index)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )
+          ) : recipients.length === 0 ? (
+            <div className="info-empty">
+              <span className="info-empty__icon"><UserRound size={22} /></span>
+              <strong>{t('No saved recipients yet.')}</strong>
+              <p>{t('Add one to reuse the address line, name and title on any poster.')}</p>
+            </div>
+          ) : (
+            <div className="info-list">
+              {recipients.map((item, index) => (
+                <article className="info-card info-card--recipient" key={item.id}>
+                  <div className="info-card__head">
+                    <span className="info-card__index" aria-hidden="true">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <input
+                      className="input info-card__label"
+                      value={item.label}
+                      maxLength={60}
+                      placeholder={t('Profile name (optional)')}
+                      aria-label={t('Profile name for recipient {n}', { n: index + 1 })}
+                      onChange={(event) => onUpdateRecipient(item.id, { label: event.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn--tiny info-card__delete"
+                      title={t('Delete recipient')}
+                      aria-label={t('Delete recipient “{name}”', {
+                        name: recipientName(item, index),
+                      })}
+                      onClick={() => onDeleteRecipient(item, index)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                  <div className="info-recipient-grid">
+                    <label className="info-field">
+                      <span>{t('Addressed to')}</span>
+                      <textarea
+                        className="textarea"
+                        lang="km"
+                        rows={2}
+                        value={item.salutation}
+                        placeholder="សូមគោរពជូនចំពោះ"
+                        aria-label={t('Addressed to for recipient {n}', { n: index + 1 })}
+                        onChange={(event) => onUpdateRecipient(item.id, { salutation: event.target.value })}
+                      />
+                    </label>
+                    <label className="info-field">
+                      <span>{t('Honoree name')}</span>
+                      <textarea
+                        className="textarea"
+                        lang="km"
+                        rows={2}
+                        value={item.name}
+                        placeholder="ឯកឧត្តម / លោក / លោកស្រី…"
+                        aria-label={t('Honoree name for recipient {n}', { n: index + 1 })}
+                        autoFocus={item.id === focusId}
+                        onChange={(event) => onUpdateRecipient(item.id, { name: event.target.value })}
+                      />
+                    </label>
+                    <label className="info-field">
+                      <span>{t('Title or position')}</span>
+                      <textarea
+                        className="textarea"
+                        lang="km"
+                        rows={2}
+                        value={item.role}
+                        placeholder="នាយកប្រតិបត្តិ នៃ…"
+                        aria-label={t('Title or position for recipient {n}', { n: index + 1 })}
+                        onChange={(event) => onUpdateRecipient(item.id, { role: event.target.value })}
+                      />
+                    </label>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

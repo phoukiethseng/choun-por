@@ -25,11 +25,19 @@ export function useFitText(deps: unknown[], min = 0.62, max = 1) {
       const original = outer.style.fontSize;
       const base = parseFloat(original) / fitRef.current;
       if (!Number.isFinite(base) || base <= 0) return;
+      const blocks = Array.from(inner.children) as HTMLElement[];
+      const texts = Array.from(inner.querySelectorAll<HTMLElement>('.composition-text'));
       const fits = (scale: number) => {
         outer.style.fontSize = `${base * scale}px`;
-        return inner.scrollHeight <= outer.clientHeight &&
-          inner.scrollWidth <= outer.clientWidth &&
-          Array.from(inner.children).every((child) => child.scrollWidth <= outer.clientWidth);
+        // Measure layout boxes, not scrollable overflow: preview animations
+        // transform descendants (sign-off breathe, seal pulse, portrait pop),
+        // and transformed boxes expand scrollWidth/scrollHeight even though
+        // they never change layout. That made every scale look too wide while
+        // motion was playing and collapsed the fit to its minimum.
+        return inner.offsetHeight <= outer.clientHeight &&
+          inner.offsetWidth <= outer.clientWidth &&
+          blocks.every((el) => el.offsetWidth <= outer.clientWidth) &&
+          texts.every((el) => el.scrollWidth <= outer.clientWidth);
       };
 
       let next = max;

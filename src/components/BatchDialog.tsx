@@ -30,6 +30,7 @@ import { preparePortrait } from '../lib/images';
 import { useI18n } from '../lib/i18n';
 import { PosterRenderer } from '../poster/PosterRenderer';
 import { createZipBlob, type ZipFile } from '../lib/zip';
+import { Select } from './Select';
 
 type ImageFormat = 'png' | 'jpeg' | 'webp';
 type ImageScale = 1 | 2;
@@ -407,31 +408,29 @@ export function BatchDialog({
               </label>
               {imageEnabled ? (
                 <div className="batch-inline">
-                  <span className="select-wrap select-wrap--sm">
-                    <select
-                      className="select"
-                      aria-label={t('Image format')}
-                      value={imageFormat}
-                      disabled={running}
-                      onChange={(event) => setImageFormat(event.target.value as ImageFormat)}
-                    >
-                      <option value="png">PNG</option>
-                      <option value="webp">WebP</option>
-                      <option value="jpeg">JPG</option>
-                    </select>
-                  </span>
-                  <span className="select-wrap select-wrap--sm">
-                    <select
-                      className="select"
-                      aria-label={t('Image scale')}
-                      value={imageScale}
-                      disabled={running}
-                      onChange={(event) => setImageScale(Number(event.target.value) as ImageScale)}
-                    >
-                      <option value={1}>{t('Standard')} · 1× ({artboard.width} × {artboard.height})</option>
-                      <option value={2}>{t('High')} · 2× ({artboard.width * 2} × {artboard.height * 2})</option>
-                    </select>
-                  </span>
+                  <Select
+                    size="sm"
+                    ariaLabel={t('Image format')}
+                    value={imageFormat}
+                    disabled={running}
+                    onChange={(value) => setImageFormat(value as ImageFormat)}
+                    options={[
+                      { value: 'png', label: 'PNG' },
+                      { value: 'webp', label: 'WebP' },
+                      { value: 'jpeg', label: 'JPG' },
+                    ]}
+                  />
+                  <Select
+                    size="sm"
+                    ariaLabel={t('Image scale')}
+                    value={String(imageScale)}
+                    disabled={running}
+                    onChange={(value) => setImageScale(Number(value) as ImageScale)}
+                    options={[
+                      { value: '1', label: `${t('Standard')} · 1× (${artboard.width} × ${artboard.height})` },
+                      { value: '2', label: `${t('High')} · 2× (${artboard.width * 2} × ${artboard.height * 2})` },
+                    ]}
+                  />
                 </div>
               ) : null}
             </div>
@@ -443,39 +442,32 @@ export function BatchDialog({
               </label>
               {pdfEnabled ? (
                 <div className="batch-pdf-options">
-                  <label className="export-pdf__row">
+                  <div className="export-pdf__row">
                     <span>{t('Page size')}</span>
-                    <span className="select-wrap select-wrap--sm">
-                      <select
-                        className="select"
-                        aria-label={t('Page size')}
-                        value={pdfSizeId}
-                        disabled={running}
-                        onChange={(event) => setPdfSizeId(event.target.value as PrintSizeId)}
-                      >
-                        {PRINT_SIZES.map((size) => (
-                          <option key={size.id} value={size.id}>{size.label}</option>
-                        ))}
-                      </select>
-                    </span>
-                  </label>
+                    <Select
+                      size="sm"
+                      ariaLabel={t('Page size')}
+                      value={pdfSizeId}
+                      disabled={running}
+                      onChange={(value) => setPdfSizeId(value as PrintSizeId)}
+                      options={PRINT_SIZES.map((size) => ({ value: size.id, label: size.label }))}
+                    />
+                  </div>
                   <div className="batch-inline">
-                    <label className="export-pdf__row">
+                    <div className="export-pdf__row">
                       <span>{t('Bleed')}</span>
-                      <span className="select-wrap select-wrap--sm">
-                        <select
-                          className="select"
-                          aria-label={t('Bleed')}
-                          value={pdfBleed}
-                          disabled={running}
-                          onChange={(event) => setPdfBleed(Number(event.target.value) as BleedMm)}
-                        >
-                          {BLEED_OPTIONS.map((mm) => (
-                            <option key={mm} value={mm}>{mm === 0 ? t('No bleed') : `${mm} mm`}</option>
-                          ))}
-                        </select>
-                      </span>
-                    </label>
+                      <Select
+                        size="sm"
+                        ariaLabel={t('Bleed')}
+                        value={String(pdfBleed)}
+                        disabled={running}
+                        onChange={(value) => setPdfBleed(Number(value) as BleedMm)}
+                        options={BLEED_OPTIONS.map((mm) => ({
+                          value: String(mm),
+                          label: mm === 0 ? t('No bleed') : `${mm} mm`,
+                        }))}
+                      />
+                    </div>
                     <label className={`export-pdf__check ${pdfBleed === 0 ? 'is-disabled' : ''}`}>
                       <input
                         type="checkbox"

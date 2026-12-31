@@ -529,6 +529,26 @@ export const TEXT_ROLE_OPTIONS: Array<{ id: TextRole; label: string; khmer: stri
   { id: 'footer', label: 'Sign-off', khmer: 'ហត្ថលេខា', hint: 'Closing line' },
 ];
 
+export interface SignOff {
+  id: string;
+  /** Optional version name used in the picker and export file names. */
+  label: string;
+  text: string;
+}
+
+export const MAX_SIGNOFFS = 24;
+
+export interface Recipient {
+  id: string;
+  /** Optional profile name used in the picker and management page. */
+  label: string;
+  salutation: string;
+  name: string;
+  role: string;
+}
+
+export const MAX_RECIPIENTS = 24;
+
 export interface PosterState extends DecorationSettings {
   /** Color theme; retained as `template` for compatibility with saved workspaces. */
   template: TemplateId;
@@ -550,6 +570,7 @@ export interface PosterState extends DecorationSettings {
   name: string;
   role: string;
   message: string;
+  /** Current sign-off text on this poster. */
   footer: string;
   photo: string;
   portraitSize: number;
@@ -848,6 +869,20 @@ export const SAMPLE_CONTENT: SampleContent[] = [
         'យើងខ្ញុំទាំងអស់គ្នា សូមរួមរំលែកទុក្ខយ៉ាងជ្រាលជ្រៅចំពោះការបាត់បង់របស់ឯកឧត្តម។ សូមបួងសួងដល់វិញ្ញាណក្ខន្ធអ្នកស្លាប់ ឱ្យបានទៅកាន់សុគតិភព ហើយសូមជូនពរក្រុមគ្រួសារ ទទួលបានកម្លាំងចិត្ត និងការគាំទ្រក្នុងគ្រាដ៏លំបាកនេះ។',
       footer: 'គណៈគ្រប់គ្រង និងបុគ្គលិកទាំងអស់គ្នា',
     },
+  },
+];
+
+export const DEFAULT_SIGNOFFS: SignOff[] = [
+  { id: 'signoff-1', label: '', text: SAMPLE_CONTENT[0].content.footer },
+];
+
+export const DEFAULT_RECIPIENTS: Recipient[] = [
+  {
+    id: 'recipient-1',
+    label: '',
+    salutation: SAMPLE_CONTENT[0].content.salutation,
+    name: SAMPLE_CONTENT[0].content.name,
+    role: SAMPLE_CONTENT[0].content.role,
   },
 ];
 
