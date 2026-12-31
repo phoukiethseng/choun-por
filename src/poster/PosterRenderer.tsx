@@ -307,8 +307,8 @@ function Background({ poster }: { poster: PosterState }) {
     { key: 'bl', x: margin, y: -margin, flipX: false, flipY: true },
     { key: 'br', x: -margin, y: -margin, flipX: true, flipY: true },
   ].filter(({ key }) => poster.ornamentPlacement === 'all'
-    || (poster.ornamentPlacement === 'top' && key.endsWith('t'))
-    || (poster.ornamentPlacement === 'bottom' && key.endsWith('b'))
+    || (poster.ornamentPlacement === 'top' && key.startsWith('t'))
+    || (poster.ornamentPlacement === 'bottom' && key.startsWith('b'))
     || (poster.ornamentPlacement === 'diagonal' && (key === 'tl' || key === 'br')));
   return (
     <>
