@@ -5624,6 +5624,61 @@ input[type='checkbox']:disabled {
   line-height: 1;
 }
 
+.update-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d8b56d;
+  background: #fff8e8;
+  color: #5b4216;
+  font-family: 'Kantumruy Pro', 'DM Sans', sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.update-pill--ready {
+  cursor: pointer;
+}
+
+.update-pill--ready:hover:not(:disabled) {
+  background: #f9edd3;
+  border-color: #c9a45c;
+}
+
+.update-pill--ready:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.update-pill--busy {
+  border-color: var(--line);
+  background: rgba(255, 253, 248, 0.72);
+  color: #526c62;
+}
+
+.update-pill__spin {
+  animation: update-pill-spin 1s linear infinite;
+}
+
+@keyframes update-pill-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-pill__spin {
+    animation: none;
+  }
+}
+
 .export__menu {
   width: 320px;
   max-height: min(78vh, 720px);

@@ -45,6 +45,29 @@ export interface SettingValue {
   value: string | null;
 }
 
+export type UpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'downloading'
+  | 'ready'
+  | 'applying'
+  | 'up-to-date'
+  | 'error'
+  | 'unsupported';
+
+export interface UpdateState {
+  phase: UpdatePhase;
+  currentVersion: string;
+  version?: string;
+  channel?: string;
+  error?: string;
+}
+
+export interface UpdateActionResult {
+  ok: boolean;
+  error?: string;
+}
+
 export type DesktopRPC = {
   bun: {
     requests: {
@@ -56,6 +79,9 @@ export type DesktopRPC = {
       minimizeWindow: { params: {}; response: OkResult };
       toggleMaximizeWindow: { params: {}; response: WindowState };
       closeWindow: { params: {}; response: OkResult };
+      getUpdateState: { params: {}; response: UpdateState };
+      checkForUpdate: { params: {}; response: UpdateState };
+      applyUpdate: { params: {}; response: UpdateActionResult };
     };
     messages: {};
   };

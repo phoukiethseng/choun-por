@@ -114,6 +114,7 @@ import {
 } from './lib/exportPoster';
 import { saveBlob, isDesktop, toggleDesktopMaximize } from './platform';
 import { WindowControls } from './components/WindowControls';
+import { UpdateIndicator } from './components/UpdateIndicator';
 import { getGifExportSpec, renderPosterToGif } from './lib/exportGif';
 import {
   BLEED_OPTIONS,
@@ -1868,6 +1869,7 @@ export default function App() {
         ) : null}
 
         <div className={`topbar__actions${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
+          <UpdateIndicator />
           <button
             type="button"
             className="lang-toggle"

@@ -11,7 +11,7 @@ Both are automated in `.github/workflows/`:
 | --- | --- | --- |
 | `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
 | `deploy-web.yml` | Pushes to `main`, manual | Builds the PWA with the Pages base path, stamps a fresh service-worker cache version, deploys to GitHub Pages. |
-| `release.yml` | Tags matching `v*.*.*`, manual | Validates the tag against the version, builds web + all desktop targets, packages ZIPs and `SHA256SUMS.txt`, creates/updates a GitHub Release. A manual run on a branch is a build-only dry run. |
+| `release.yml` | Tags matching `v*.*.*`, manual | Validates the tag against the version, builds web + all desktop targets, packages ZIPs + update artifacts (`*-update.json`, checksum sidecars, `.tar.zst`, patches), publishes a GitHub Release and updates the rolling `canary` update feed for pre-releases. A manual run on a branch is a build-only dry run. |
 
 All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml` updates them monthly.
 
@@ -24,7 +24,7 @@ All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml`
 5. **Discussions (optional)** — enable GitHub Discussions if you want a place for beta feedback beyond issues.
 6. **Actions permissions** — the workflows request the permissions they need (`contents: write` only in the release publish job, `pages: write` / `id-token: write` only in the deploy workflow). No repository secrets are required. All third-party actions are pinned to commit SHAs; `.github/dependabot.yml` keeps them updated monthly.
 7. **Branch protection (recommended)** — require the `CI` checks (`Web build`, `Desktop build (win)`, `Desktop build (macos)`, `Desktop build (linux)`) before merging to `main`, and restrict who can push tags.
-8. **Desktop auto-update** — not configured yet; see [Desktop updates](#desktop-updates) below.
+8. **Desktop auto-update** — configured for GitHub Releases; see [Desktop updates](#desktop-updates) below. The repository must be public for installed apps to read release assets anonymously.
 
 ## Versioning
 
@@ -104,6 +104,8 @@ The pipeline is ready for public beta testing without further workflow changes:
    - `chounpor-desktop-1.1.0-macos-<arch>.zip`
    - `chounpor-desktop-1.1.0-linux-x64.zip`
    - `SHA256SUMS.txt`
+   - flat updater artifacts: `stable-<os>-<arch>-update.json`, `stable-<os>-<arch>-checksum.json`, `stable-<os>-<arch>-ChounPor.tar.zst` (and patches when a previous release was reachable)
+   - for a pre-release tag, the rolling `canary` pre-release contains the matching `canary-*` update artifacts
 7. **Smoke-test the built artifacts** (see checklist below) and confirm the deployed PWA loads from the Pages URL.
 8. **Announce** with the release link. Desktop users download the ZIP for their OS and run the installer inside.
 
@@ -142,17 +144,20 @@ There is no automated test suite yet, so the release sign-off is manual. Check a
 
 ## Desktop updates
 
-The desktop shell currently checks the channel for development/HMR only (`Updater.localInfo.channel()` in `desktop/main.ts`); it does not call `checkForUpdate`, and `electrobun.config.ts` has no `release.baseUrl`. Desktop releases are therefore **manual downloads** from GitHub Releases — which is fine for the public beta.
+Automatic updates are enabled through Electrobun's built-in updater and GitHub Releases:
 
-To enable automatic updates later, choose one of:
+- **Stable builds** embed `https://github.com/phoukiethseng/choun-por/releases/latest/download` as `release.baseUrl`. GitHub's `/releases/latest` redirect excludes pre-releases, so stable clients always see the newest stable release.
+- **Canary builds** (pre-release tags such as `v1.0.0-beta.1`) embed `https://github.com/phoukiethseng/choun-por/releases/download/canary`. The `release.yml` publish job creates/updates a rolling `canary` pre-release containing the flat update artifacts (`canary-<os>-<arch>-update.json`, checksum sidecar, `.tar.zst`, patches). Versioned pre-releases still carry the installers and release notes.
+- **Release artifacts** — each desktop build uploads its `artifacts/` folder. The publish job attaches the flat update artifacts to the versioned GitHub Release (payloads/checksums first, `*-update.json` manifests last) and, for pre-releases, to the rolling `canary` release. When the previous release is reachable, Hutch also generates a delta `.patch`; otherwise the updater falls back to the full archive.
+- **App behaviour** — `desktop/main.ts` checks for updates shortly after launch (and every 6 hours while the app stays open), downloads a newer release in the background, and exposes the state over RPC. When the update is prepared, the desktop top bar shows an **Update ready** pill; clicking it asks the updater to restart into the new version. Errors are silent and retried on the next check. Development builds (`dev` channel) skip automatic updates.
+- **Local testing** — set `CHOUNPOR_UPDATE_BASE_URL` before `bun run desktop:build` to point the embedded base URL at another HTTPS host (or a loopback HTTP host for packaged update tests).
 
-1. **Electrobun Managed Deploys** — `hutch electrobun upload` / `publish` with an `ELECTROBUN_API_KEY` secret. Hutch stages artifacts and publishes channels/audiences; add an upload/publish step to the release workflow and wire `Updater.checkForUpdate()` in the main process.
-2. **Direct updates via `release.baseUrl`** — point at a public HTTPS host. Once the repository is public, GitHub Releases can serve as the host (for example `https://github.com/phoukiethseng/choun-por/releases/latest/download`), but the release job must also publish the flat update artifacts Electrobun expects (`<channel>-<os>-<arch>-update.json`, `<channel>-<os>-<arch>-<AppName>.tar.zst`, optional `.patch` files). The current ZIP packaging is aimed at manual downloads, not the updater.
+Still open for desktop distribution:
 
-Also still open for desktop distribution:
-
-- **Code signing / notarization** — installers are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn users. Signing certificates are not configured in the build yet; document the warnings in the beta download instructions or add signing before a wider stable launch.
+- **Repository visibility** — GitHub Release assets require a public repository for anonymous updater fetches. Until the repository is public, automatic checks will fail quietly and users must download manually.
+- **Code signing / notarization** — installers are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn users. Signing certificates are not configured in the build yet; document the warnings in the beta download instructions or add signing before a wider stable launch. Update integrity is verified via the checksum sidecar, not a code signature.
 - **Target matrix** — current CI/release matrix is Windows x64, Linux x64 and the default macOS runner architecture. Add Intel macOS or ARM Linux/Windows builds if beta testers need them (Hutch supports same-OS `--arch` builds).
+- **Canary data folder** — canary and stable builds keep separate desktop app-data folders; beta testers should export a project backup before switching to a stable build (see [Public beta releases](#public-beta-releases)).
 
 ## Local equivalents
 

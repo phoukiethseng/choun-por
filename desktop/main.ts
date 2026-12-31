@@ -7,6 +7,8 @@ import type {
   ExportTarget,
   OkResult,
   StoredWorkspace,
+  UpdateActionResult,
+  UpdateState,
   WindowState,
 } from '../src/shared/desktop-rpc';
 import {
@@ -147,6 +149,110 @@ function windowState(): WindowState {
   return { maximized: mainWindow?.isMaximized() ?? false, platform: PLATFORM };
 }
 
+/* --------------------------- automatic updates --------------------------- */
+
+let updateState: UpdateState = { phase: 'idle', currentVersion: '' };
+let updateCheckPromise: Promise<void> | null = null;
+
+function setUpdateState(next: Partial<UpdateState>): void {
+  updateState = { ...updateState, ...next };
+}
+
+// Reflect native updater progress in the state the renderer polls.
+Updater.onStatusChange((entry) => {
+  const details = entry.details;
+  if (entry.status === 'checking') {
+    setUpdateState({ phase: 'checking', error: undefined });
+    return;
+  }
+  if (
+    entry.status === 'update-available' ||
+    entry.status === 'download-starting' ||
+    entry.status === 'downloading' ||
+    entry.status === 'download-progress' ||
+    entry.status === 'downloading-full-bundle' ||
+    entry.status === 'downloading-patch' ||
+    entry.status === 'fetching-patch' ||
+    entry.status === 'applying-patch' ||
+    entry.status === 'decompressing' ||
+    entry.status === 'extracting'
+  ) {
+    setUpdateState({ phase: 'downloading', error: undefined });
+    return;
+  }
+  if (entry.status === 'no-update') {
+    setUpdateState({ phase: 'up-to-date' });
+    return;
+  }
+  if (entry.status === 'error') {
+    setUpdateState({ phase: 'error', error: details?.errorMessage || entry.message });
+  }
+});
+
+async function checkForUpdates(): Promise<void> {
+  if (updateCheckPromise) return updateCheckPromise;
+  updateCheckPromise = (async () => {
+    try {
+      const local = await Updater.getLocalInfo();
+      setUpdateState({
+        currentVersion: local.version,
+        channel: local.channel,
+        error: undefined,
+      });
+      if (
+        local.channel === 'dev' ||
+        local.updateAuthority === 'external' ||
+        local.updateAuthority === 'none'
+      ) {
+        setUpdateState({ phase: 'unsupported' });
+        return;
+      }
+      setUpdateState({ phase: 'checking' });
+      const info = await Updater.checkForUpdate();
+      if (!info.updateAvailable) {
+        setUpdateState({ phase: 'up-to-date', version: info.version || updateState.version });
+        return;
+      }
+      setUpdateState({ phase: 'downloading', version: info.version });
+      await Updater.downloadUpdate();
+      const ready = Updater.updateInfo();
+      if (ready.updateReady) {
+        setUpdateState({
+          phase: 'ready',
+          version: ready.version || info.version,
+          error: undefined,
+        });
+      } else {
+        setUpdateState({
+          phase: 'error',
+          error: ready.error || 'Update download did not complete.',
+        });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setUpdateState({ phase: 'error', error: message });
+    } finally {
+      updateCheckPromise = null;
+    }
+  })();
+  return updateCheckPromise;
+}
+
+async function applyUpdate(): Promise<UpdateActionResult> {
+  if (updateState.phase !== 'ready') {
+    return { ok: false, error: 'No update is ready to install.' };
+  }
+  setUpdateState({ phase: 'applying', error: undefined });
+  try {
+    await Updater.applyUpdate();
+    return { ok: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    setUpdateState({ phase: 'error', error: message });
+    return { ok: false, error: message };
+  }
+}
+
 const rpc = BrowserView.defineRPC<{
   bun: RPCSchema<DesktopRPC['bun']>;
   webview: RPCSchema<DesktopRPC['webview']>;
@@ -181,6 +287,12 @@ const rpc = BrowserView.defineRPC<{
         mainWindow?.close();
         return { ok: true };
       },
+      getUpdateState: () => updateState,
+      checkForUpdate: async () => {
+        await checkForUpdates();
+        return updateState;
+      },
+      applyUpdate: () => applyUpdate(),
     },
     messages: {},
   },
@@ -215,3 +327,16 @@ mainWindow = new BrowserWindow({
 console.log(
   `Choun Por desktop started (exports endpoint ${uploadUrl}${exportFolder ? `, folder ${exportFolder}` : ', folder chosen on first export'}).`,
 );
+
+// Check for a newer packaged release shortly after launch; download it in the
+// background and leave the final restart decision to the user.
+setTimeout(() => {
+  void checkForUpdates();
+}, 2500);
+
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+setInterval(() => {
+  if (updateState.phase === 'up-to-date' || updateState.phase === 'error') {
+    void checkForUpdates();
+  }
+}, UPDATE_CHECK_INTERVAL_MS);

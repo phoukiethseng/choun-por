@@ -66,3 +66,23 @@ export async function closeDesktopWindow() {
   const desktop = await import('./desktop');
   await desktop.closeWindow();
 }
+
+/* -------------------------- desktop auto-update -------------------------- */
+
+export async function getDesktopUpdateState() {
+  if (!isDesktop) return null;
+  const desktop = await import('./desktop');
+  return desktop.getUpdateState();
+}
+
+export async function checkDesktopUpdate() {
+  if (!isDesktop) return null;
+  const desktop = await import('./desktop');
+  return desktop.checkForUpdate();
+}
+
+export async function applyDesktopUpdate() {
+  if (!isDesktop) return { ok: false, error: 'Updates are only available in the desktop app.' };
+  const desktop = await import('./desktop');
+  return desktop.applyUpdate();
+}

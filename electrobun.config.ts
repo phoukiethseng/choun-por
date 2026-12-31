@@ -1,10 +1,25 @@
 import type { ElectrobunConfig } from "electrobun";
 
+// Stable builds use GitHub's latest-release redirect. Canary builds point at
+// the rolling `canary` pre-release, because /releases/latest excludes
+// pre-releases. Set CHOUNPOR_UPDATE_BASE_URL to test against a local HTTPS
+// host or another static bucket.
+const buildEnv = process.env.ELECTROBUN_BUILD_ENV;
+const updateBaseUrl =
+	process.env.CHOUNPOR_UPDATE_BASE_URL?.trim() ||
+	(buildEnv === "canary"
+		? "https://github.com/phoukiethseng/choun-por/releases/download/canary"
+		: "https://github.com/phoukiethseng/choun-por/releases/latest/download");
+
 export default {
 	app: {
 		name: "Choun Por",
 		identifier: "com.chounpor.studio",
 		version: "1.0.0",
+	},
+	release: {
+		baseUrl: updateBaseUrl,
+		generatePatch: true,
 	},
 	build: {
 		mainProcess: "bun",

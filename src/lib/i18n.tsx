@@ -691,6 +691,10 @@ const KM: Record<string, string> = {
   motion: 'ចលនា',
   Slow: 'យឺត',
   Lively: 'រស់រវើក',
+  'Update ready': 'មានបច្ចុប្បន្នភាពថ្មី',
+  'Restart to update': 'ចាប់ផ្តើមឡើងវិញដើម្បីធ្វើបច្ចុប្បន្នភាព',
+  'Downloading update…': 'កំពុងទាញយកបច្ចុប្បន្នភាព…',
+  'Restarting…': 'កំពុងចាប់ផ្តើមឡើងវិញ…',
 };
 
 type Vars = Record<string, string | number>;

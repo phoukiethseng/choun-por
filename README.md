@@ -25,7 +25,7 @@ Everything runs on your device: there is no backend, account or upload step. One
 - **Your work stays with you** — nothing is uploaded anywhere. Everything saves by itself, and you can back up all your posters to one file and open them on another device.
 - **Works without internet** — install it like an app on your computer or phone and keep using it offline.
 - **Khmer or English** — switch the whole interface with one button.
-- **A real desktop app too** — install it on Windows, macOS or Linux and choose exactly where your files are saved.
+- **A real desktop app too** — install it on Windows, macOS or Linux, choose exactly where your files are saved, and let it quietly update itself when a new version is ready.
 
 ## Screenshots
 
@@ -49,7 +49,7 @@ Download the ZIP for your platform from [GitHub Releases](https://github.com/pho
 - Linux x64
 - macOS (runner architecture; see the release notes)
 
-Pre-release builds (`-beta.N`, `-rc.N`) are published as GitHub pre-releases and may use a separate desktop data folder — use **Export project** before switching to a stable build. Desktop installers are currently unsigned, so Windows SmartScreen or macOS Gatekeeper may warn you.
+Pre-release builds (`-beta.N`, `-rc.N`) are published as GitHub pre-releases and may use a separate desktop data folder — use **Export project** before switching to a stable build. Desktop installers are currently unsigned, so Windows SmartScreen or macOS Gatekeeper may warn you. Installed desktop builds check GitHub Releases for updates automatically and show an **Update ready** button in the top bar when a new version is prepared.
 
 ## Run from source
 

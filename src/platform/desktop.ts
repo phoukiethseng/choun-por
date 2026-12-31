@@ -3,6 +3,8 @@ import type {
   DesktopRPC,
   ExportTarget,
   OkResult,
+  UpdateActionResult,
+  UpdateState,
   WindowState,
 } from '../shared/desktop-rpc';
 import type { SaveResult } from './index';
@@ -22,6 +24,9 @@ interface DesktopRpcClient {
     minimizeWindow: (params: Record<string, never>) => Promise<OkResult>;
     toggleMaximizeWindow: (params: Record<string, never>) => Promise<WindowState>;
     closeWindow: (params: Record<string, never>) => Promise<OkResult>;
+    getUpdateState: (params: Record<string, never>) => Promise<UpdateState>;
+    checkForUpdate: (params: Record<string, never>) => Promise<UpdateState>;
+    applyUpdate: (params: Record<string, never>) => Promise<UpdateActionResult>;
   };
 }
 
@@ -53,6 +58,18 @@ export function toggleMaximizeWindow(): Promise<WindowState> {
 
 export function closeWindow(): Promise<OkResult> {
   return desktopRpc().request.closeWindow({});
+}
+
+export function getUpdateState(): Promise<UpdateState> {
+  return desktopRpc().request.getUpdateState({});
+}
+
+export function checkForUpdate(): Promise<UpdateState> {
+  return desktopRpc().request.checkForUpdate({});
+}
+
+export function applyUpdate(): Promise<UpdateActionResult> {
+  return desktopRpc().request.applyUpdate({});
 }
 
 /**
