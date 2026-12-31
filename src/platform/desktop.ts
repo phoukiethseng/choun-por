@@ -67,5 +67,5 @@ export async function saveBlobDesktop(blob: Blob, filename: string): Promise<Sav
     throw new Error(`Could not save ${filename} (${response.status}).`);
   }
   const saved = (await response.json()) as { path?: string };
-  return { filename, path: saved.path };
+  return { filename, path: saved.path, folder: target.folder };
 }

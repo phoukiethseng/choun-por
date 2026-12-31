@@ -14,6 +14,8 @@ export interface SaveResult {
   filename: string;
   /** Absolute path written on desktop; undefined in the browser. */
   path?: string;
+  /** Destination folder chosen in the desktop app; undefined in the browser. */
+  folder?: string;
   /** True when the user dismissed the destination-folder dialog. */
   canceled?: boolean;
 }

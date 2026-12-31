@@ -160,22 +160,12 @@ input[type='checkbox']:disabled {
   z-index: 40;
 }
 
-/* Custom desktop window chrome (Electrobun): the app top bar is the title bar. */
+/* Custom desktop window chrome (Electrobun): the app top bar is the title bar.
+   Dragging comes from Electrobun's `electrobun-webkit-app-region-drag` class on
+   the header rather than CSS app-region:drag, which stalls WebView2 font loads
+   and export during the native hit-test pass. */
 .platform-desktop .topbar {
-  -webkit-app-region: drag;
-  app-region: drag;
   user-select: none;
-}
-
-.platform-desktop .topbar button,
-.platform-desktop .topbar a,
-.platform-desktop .topbar input,
-.platform-desktop .topbar select,
-.platform-desktop .topbar textarea,
-.platform-desktop .topbar .export,
-.platform-desktop .topbar [role='menu'] {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
 }
 
 .platform-desktop.desktop-os-win .topbar,

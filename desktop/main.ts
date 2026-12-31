@@ -150,4 +150,6 @@ mainWindow = new BrowserWindow({
   ...(PLATFORM === 'mac' ? { trafficLightOffset: { x: 0, y: 20 } } : {}),
 });
 
-console.log(`Choun Por desktop started (exports endpoint ${uploadUrl}).`);
+console.log(
+  `Choun Por desktop started (exports endpoint ${uploadUrl}${exportFolder ? `, folder ${exportFolder}` : ', folder chosen on first export'}).`,
+);

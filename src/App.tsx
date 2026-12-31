@@ -1148,10 +1148,16 @@ export default function App() {
         return;
       }
       showToast(
-        t('Poster exported at {w} × {h} px. Check your downloads.', {
-          w: artboard.width * scale,
-          h: artboard.height * scale,
-        }),
+        saved.folder
+          ? t('Poster exported at {w} × {h} px. Saved to {folder}.', {
+              w: artboard.width * scale,
+              h: artboard.height * scale,
+              folder: saved.folder,
+            })
+          : t('Poster exported at {w} × {h} px. Check your downloads.', {
+              w: artboard.width * scale,
+              h: artboard.height * scale,
+            }),
         'success',
       );
     } catch (error) {
@@ -1192,11 +1198,18 @@ export default function App() {
         return;
       }
       showToast(
-        t('Animated GIF exported ({w} × {h}, {duration}). Check your downloads.', {
-          w: gifSpec.width,
-          h: gifSpec.height,
-          duration: gifDurationLabel,
-        }),
+        saved.folder
+          ? t('Animated GIF exported ({w} × {h}, {duration}). Saved to {folder}.', {
+              w: gifSpec.width,
+              h: gifSpec.height,
+              duration: gifDurationLabel,
+              folder: saved.folder,
+            })
+          : t('Animated GIF exported ({w} × {h}, {duration}). Check your downloads.', {
+              w: gifSpec.width,
+              h: gifSpec.height,
+              duration: gifDurationLabel,
+            }),
         'success',
       );
     } catch (error) {
@@ -1236,10 +1249,16 @@ export default function App() {
         return;
       }
       showToast(
-        t('PDF exported ({size}, {bleed}). Check your downloads.', {
-          size: size.label,
-          bleed: bleedMm > 0 ? `${bleedMm} mm` : t('No bleed'),
-        }),
+        saved.folder
+          ? t('PDF exported ({size}, {bleed}). Saved to {folder}.', {
+              size: size.label,
+              bleed: bleedMm > 0 ? `${bleedMm} mm` : t('No bleed'),
+              folder: saved.folder,
+            })
+          : t('PDF exported ({size}, {bleed}). Check your downloads.', {
+              size: size.label,
+              bleed: bleedMm > 0 ? `${bleedMm} mm` : t('No bleed'),
+            }),
         'success',
       );
     } catch (error) {
@@ -1362,7 +1381,12 @@ export default function App() {
         className={`topbar${isDesktop ? ' electrobun-webkit-app-region-drag' : ''}`}
         onDoubleClick={handleTopbarDoubleClick}
       >
-        <button type="button" className="brand brand--button" onClick={goLibrary} title={t('Back to poster library')}>
+        <button
+          type="button"
+          className={`brand brand--button${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
+          onClick={goLibrary}
+          title={t('Back to poster library')}
+        >
           <BrandMark className="brand__mark" />
           <span className="brand__text">
             <span className="brand__name">CHOUN POR</span>
@@ -1375,7 +1399,10 @@ export default function App() {
           </span>
         </button>
 
-        <nav className="topbar__nav" aria-label={t('Pages')}>
+        <nav
+          className={`topbar__nav${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
+          aria-label={t('Pages')}
+        >
           <button
             type="button"
             className={view === 'library' ? 'is-active' : ''}
@@ -1396,7 +1423,7 @@ export default function App() {
           </button>
         </nav>
 
-        <div className="topbar__actions">
+        <div className={`topbar__actions${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
           <button
             type="button"
             className="lang-toggle"

@@ -38,6 +38,7 @@ interface SignOffResult {
   images: number;
   pdfPages: number;
   cancelled: boolean;
+  folder?: string;
 }
 
 const MIME: Record<ImageFormat, string> = {
@@ -150,6 +151,7 @@ export function SignOffDialog({
     let cancelled = false;
     let failed = false;
     let pdfPages = 0;
+    let savedFolder: string | undefined;
 
     try {
       if (pdfEnabled) {
@@ -233,6 +235,7 @@ export function SignOffDialog({
         if (output) {
           const saved = await saveBlob(output.blob, output.name);
           if (saved.canceled) cancelled = true;
+          else savedFolder = saved.folder;
         }
       }
     } catch (runError) {
@@ -251,6 +254,7 @@ export function SignOffDialog({
           images: cancelled ? 0 : zipFiles.length,
           pdfPages: cancelled ? 0 : pdfPages,
           cancelled,
+          folder: savedFolder,
         });
       }
     }
@@ -471,10 +475,16 @@ export function SignOffDialog({
           <p className={`batch-result ${result.cancelled ? 'is-warn' : ''}`}>
             {result.cancelled
               ? t('Export cancelled. Nothing was downloaded.')
-              : t('Done: {images} image(s) and {pages} PDF page(s). Check your downloads.', {
-                  images: result.images,
-                  pages: result.pdfPages,
-                })}
+              : result.folder
+                ? t('Done: {images} image(s) and {pages} PDF page(s). Saved to {folder}.', {
+                    images: result.images,
+                    pages: result.pdfPages,
+                    folder: result.folder,
+                  })
+                : t('Done: {images} image(s) and {pages} PDF page(s). Check your downloads.', {
+                    images: result.images,
+                    pages: result.pdfPages,
+                  })}
           </p>
         ) : null}
 

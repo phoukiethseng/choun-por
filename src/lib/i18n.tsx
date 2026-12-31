@@ -408,8 +408,12 @@ const KM: Record<string, string> = {
   'Restored the default committee seal.': 'បានស្តារត្រាគណៈកម្មាធិការលំនាំដើមវិញ។',
   'Poster exported at {w} × {h} px. Check your downloads.':
     'បាននាំចេញផ្ទាំងរូបភាពទំហំ {w} × {h} px។ ពិនិត្យការទាញយករបស់អ្នក។',
+  'Poster exported at {w} × {h} px. Saved to {folder}.':
+    'បាននាំចេញផ្ទាំងរូបភាពទំហំ {w} × {h} px។ បានរក្សាទុកទៅ {folder}។',
   'PDF exported ({size}, {bleed}). Check your downloads.':
     'បាននាំចេញ PDF ({size}, {bleed})។ ពិនិត្យការទាញយករបស់អ្នក។',
+  'PDF exported ({size}, {bleed}). Saved to {folder}.':
+    'បាននាំចេញ PDF ({size}, {bleed})។ បានរក្សាទុកទៅ {folder}។',
   'Export failed. Please try a lower resolution or a smaller photo.':
     'ការនាំចេញបរាជ័យ។ សូមសាកល្បងគុណភាពទាបជាង ឬរូបថតតូចជាង។',
   'Project exported as {filename}.': 'បាននាំចេញគម្រោងជា {filename}។',
@@ -518,6 +522,8 @@ const KM: Record<string, string> = {
   'Batch cancelled. Nothing was downloaded.': 'បានបោះបង់បាច់។ គ្មានអ្វីត្រូវបានទាញយកទេ។',
   'Done: {images} image(s) and {pages} PDF page(s). Check your downloads.':
     'រួចរាល់៖ រូបភាព {images} និងទំព័រ PDF {pages}។ ពិនិត្យការទាញយករបស់អ្នក។',
+  'Done: {images} image(s) and {pages} PDF page(s). Saved to {folder}.':
+    'រួចរាល់៖ រូបភាព {images} និងទំព័រ PDF {pages}។ បានរក្សាទុកទៅ {folder}។',
   'Render batch': 'បង្កើតជាបាច់',
   'Cancel batch': 'បោះបង់បាច់',
   'Batch export failed. Please try fewer rows or a lower image scale.':
@@ -660,6 +666,8 @@ const KM: Record<string, string> = {
   'Keep this tab open. GIF rendering happens on your device.': 'សូមទុកផ្ទាំងនេះបើក។ GIF ត្រូវបានបង្កើតនៅលឧបករណ៍របស់អ្នក។',
   'Animated GIF exported ({w} × {h}, {duration}). Check your downloads.':
     'បាននាំចេញ GIF អាល់ងេសិក ({w} × {h}, {duration})។ ពិនិត្យការទាញយករបស់អ្នក។',
+  'Animated GIF exported ({w} × {h}, {duration}). Saved to {folder}.':
+    'បាននាំចេញ GIF អាល់ងេសិក ({w} × {h}, {duration})។ បានរក្សាទុកទៅ {folder}។',
   'Choose a motion style before exporting a GIF.': 'ជ្រើសរើសរចនាបថចលនាមុននឹងនាំចេញ GIF។',
   'GIF export cancelled. Nothing was downloaded.': 'បានបោះបង់ការនាំចេញ GIF។ គ្មានអ្វីត្រូវបានទាញយកទេ។',
   'GIF export failed. Please try again in a current browser.': 'ការនាំចេញ GIF បរាជ័យ។ សូមសាកល្បងម្តងទៀតក្នុងកម្មវិធីរុករកបច្ចុប្បន្ន។',

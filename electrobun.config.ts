@@ -24,8 +24,10 @@ export default {
 		// Ignore Vite output in watch mode — HMR handles view rebuilds separately.
 		watchIgnore: ["dist/**"],
 		// WebView2 on Windows is Chromium, the engine exports are tested in.
+		// Icons are generated from public/icons/icon-512.png; see README.
 		win: {
 			bundleCEF: false,
+			icon: "desktop/assets/icon.ico",
 		},
 		// WKWebView (macOS) and WebKitGTK (Linux) can differ from Chromium for
 		// html-to-image / canvas export, so bundle Electrobun's pinned Chromium
@@ -33,10 +35,12 @@ export default {
 		mac: {
 			bundleCEF: true,
 			defaultRenderer: "cef",
+			icons: "desktop/assets/icon.iconset",
 		},
 		linux: {
 			bundleCEF: true,
 			defaultRenderer: "cef",
+			icon: "desktop/assets/icon.png",
 		},
 	},
 } satisfies ElectrobunConfig;
