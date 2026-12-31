@@ -103,8 +103,16 @@ export async function deleteWorkspaceFromDb(): Promise<void> {
   }
 }
 
+import { isDesktop } from '../platform';
+
 /** Ask the browser not to evict the workspace under storage pressure (best effort). */
 export async function requestPersistentStorage(): Promise<void> {
+  // The desktop shell keeps IndexedDB in the app's own WebView2 user-data
+  // folder, which is not evicted like a browser origin. Under Electrobun's
+  // WebView2 wrapper navigator.storage.persist() raises a native "Permission
+  // Request" dialog for PersistentStorage that autoGrantPermissions cannot
+  // cover, so skip it there.
+  if (isDesktop) return;
   try {
     if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
       await navigator.storage.persist();
