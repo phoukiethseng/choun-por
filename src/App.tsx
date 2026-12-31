@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type DragEvent,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
@@ -159,7 +160,15 @@ type PendingDelete =
 type ExportScale = 1 | 2 | 3;
 type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif';
 type ExportFormat = ImageFormat | 'pdf';
-type MobilePane = 'preview' | 'edit';
+type SheetState = 'collapsed' | 'half' | 'full';
+
+function defaultSheetState(): SheetState {
+  return typeof window !== 'undefined' && window.innerHeight < 560 ? 'collapsed' : 'half';
+}
+
+function defaultOpenSheetState(): Exclude<SheetState, 'collapsed'> {
+  return typeof window !== 'undefined' && window.innerHeight < 560 ? 'full' : 'half';
+}
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -564,7 +573,10 @@ export default function App() {
   const [contentGroup, setContentGroup] = useState<ContentGroupId>('occasion');
   const [styleGroup, setStyleGroup] = useState<StyleGroupId>('canvas');
   const [portraitGroup, setPortraitGroup] = useState<PortraitGroupId>('photo');
-  const [mobilePane, setMobilePane] = useState<MobilePane>('preview');
+  const [sheetState, setSheetState] = useState<SheetState>(defaultSheetState);
+  const [sheetDragHeight, setSheetDragHeight] = useState<number | null>(null);
+  const [sheetDragging, setSheetDragging] = useState(false);
+  const [sheetHeights, setSheetHeights] = useState({ peek: 78, half: 400, full: 720 });
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [zoom, setZoom] = useState(1);
@@ -625,6 +637,11 @@ export default function App() {
   const posterRef = useRef(poster);
   posterRef.current = poster;
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const panelHeaderRef = useRef<HTMLDivElement | null>(null);
+  const lastOpenSheetRef = useRef<Exclude<SheetState, 'collapsed'>>(defaultOpenSheetState());
+  const suppressSheetClickRef = useRef(false);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
@@ -632,6 +649,110 @@ export default function App() {
   const panelBodyRef = useRef<HTMLDivElement | null>(null);
   const skipRenameCommitRef = useRef(false);
   const saveErrorNotifiedRef = useRef(false);
+
+  // Measure the mobile bottom sheet snap points from the real workspace and
+  // header heights so collapsed always shows the tabs and full fills the stage.
+  useLayoutEffect(() => {
+    if (!compactStage || view !== 'editor') return;
+    const workspace = workspaceRef.current;
+    const header = panelHeaderRef.current;
+    if (!workspace || !header) return;
+    const measure = () => {
+      const bar = workspace.querySelector<HTMLElement>('.workspace__mobile-bar');
+      const barHeight = bar?.offsetHeight ?? 0;
+      const full = Math.max(1, workspace.clientHeight - barHeight);
+      const panel = panelRef.current;
+      const safeBottom = panel ? parseFloat(getComputedStyle(panel).paddingBottom) || 0 : 0;
+      const peek = Math.min(full, Math.max(56, header.offsetHeight + 1 + safeBottom));
+      const half = Math.min(full, Math.max(peek, Math.round(full * 0.55)));
+      setSheetHeights((previous) =>
+        previous.peek === peek && previous.half === half && previous.full === full
+          ? previous
+          : { peek, half, full },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(workspace);
+    observer.observe(header);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [compactStage, view]);
+
+  useEffect(() => {
+    if (sheetState !== 'collapsed') lastOpenSheetRef.current = sheetState;
+  }, [sheetState]);
+
+  const currentSheetHeight =
+    sheetDragHeight ?? (sheetState === 'collapsed' ? sheetHeights.peek : sheetHeights[sheetState]);
+
+  const handleSheetToggle = () => {
+    if (sheetState === 'collapsed') {
+      setSheetState(lastOpenSheetRef.current);
+    } else {
+      lastOpenSheetRef.current = sheetState;
+      setSheetState('collapsed');
+    }
+  };
+
+  const handleSheetClick = () => {
+    if (suppressSheetClickRef.current) {
+      suppressSheetClickRef.current = false;
+      return;
+    }
+    handleSheetToggle();
+  };
+
+  const handleSheetPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!compactStage || event.button !== 0 || !panelRef.current) return;
+    const startY = event.clientY;
+    const startHeight = panelRef.current.getBoundingClientRect().height;
+    const minHeight = sheetHeights.peek;
+    const maxHeight = sheetHeights.full;
+    let currentHeight = startHeight;
+    let moved = false;
+    suppressSheetClickRef.current = false;
+    setSheetDragging(true);
+    setSheetDragHeight(startHeight);
+
+    const onMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== event.pointerId) return;
+      const delta = startY - moveEvent.clientY;
+      if (!moved && Math.abs(delta) > 4) moved = true;
+      if (!moved) return;
+      currentHeight = Math.min(maxHeight, Math.max(minHeight, startHeight + delta));
+      setSheetDragHeight(currentHeight);
+    };
+
+    const finish = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      setSheetDragging(false);
+      setSheetDragHeight(null);
+      if (!moved) return;
+      suppressSheetClickRef.current = true;
+      const candidates: Array<{ state: SheetState; height: number }> = [
+        { state: 'collapsed', height: sheetHeights.peek },
+        { state: 'half', height: sheetHeights.half },
+        { state: 'full', height: sheetHeights.full },
+      ];
+      let nearest = candidates[0];
+      for (const candidate of candidates) {
+        if (Math.abs(candidate.height - currentHeight) < Math.abs(nearest.height - currentHeight)) {
+          nearest = candidate;
+        }
+      }
+      setSheetState(nearest.state);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  };
 
   const showToast = useCallback((message: string, kind: ToastKind = 'success') => {
     setToast({ id: Date.now(), message, kind });
@@ -703,13 +824,11 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [view, activeId, compactStage]);
 
-  // Each editor tab starts from the top of its own controls. On mobile the
-  // panel header is sticky and the document scrolls, so return the page to the
-  // top of the workspace instead of leaving the user halfway down new content.
+  // Each editor tab starts from the top of its own controls. The panel body is
+  // its own scroll container on both desktop and the mobile bottom sheet.
   useEffect(() => {
     panelBodyRef.current?.scrollTo({ top: 0 });
-    if (compactStage) window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [tab, compactStage]);
+  }, [tab]);
 
   // Warn once if browser storage fills up (usually from many large portraits).
   useEffect(() => {
@@ -1016,7 +1135,8 @@ export default function App() {
       zoomAnchorRef.current = null;
       setZoom(1);
       setTab('content');
-      setMobilePane('edit');
+      setSheetState(defaultSheetState());
+      lastOpenSheetRef.current = defaultOpenSheetState();
       setView('editor');
       showToast(t('Created “{name}” from the “{recipe}” recipe.', { name: created.name, recipe: isKm ? recipe.khmerLabel : recipe.label }), 'success');
     } else {
@@ -1111,7 +1231,8 @@ export default function App() {
     setZoom(1);
     switchInstance(id);
     setTab('content');
-    setMobilePane('edit');
+    setSheetState(defaultSheetState());
+    lastOpenSheetRef.current = defaultOpenSheetState();
     setView('editor');
     setRenamingId(null);
   };
@@ -1166,7 +1287,8 @@ export default function App() {
     zoomAnchorRef.current = null;
     setZoom(1);
     setTab('content');
-    setMobilePane('edit');
+    setSheetState(defaultSheetState());
+    lastOpenSheetRef.current = defaultOpenSheetState();
     setView('editor');
     showToast(t('Created “{name}” — it has its own text, style, portrait and fonts.', { name: created.name }), 'success');
   };
@@ -1215,7 +1337,7 @@ export default function App() {
     const current = posterRef.current;
     if (current.photoZoom <= 1.01) {
       setTab('photo');
-      setMobilePane('edit');
+      setSheetState((previous) => (previous === 'collapsed' ? lastOpenSheetRef.current : previous));
       showToast(t('Zoom the portrait in first, then drag it to fine-tune the crop.'), 'info');
       return;
     }
@@ -1953,8 +2075,13 @@ export default function App() {
           onDeleteRecipient={handleDeleteRecipient}
         />
       ) : (
-      <div className={`workspace is-pane-${mobilePane}`}>
-        {/* Compact mobile-only bar: keeps back navigation and Preview/Edit available in both panes. */}
+      <div
+        ref={workspaceRef}
+        className={`workspace is-sheet-${sheetState}${sheetDragging ? ' is-sheet-dragging' : ''}`}
+        style={compactStage ? ({ '--sheet-height': `${currentSheetHeight}px` } as CSSProperties) : undefined}
+      >
+        {/* Compact mobile-only bar: keeps back navigation and the poster name
+            visible while the control panel overlays the preview from below. */}
         <header className="workspace__mobile-bar">
           <div className="workspace__identity">
             <button
@@ -1972,33 +2099,30 @@ export default function App() {
               {activeInstance.name}
             </span>
           </div>
-          <div className="pane-toggle" role="tablist" aria-label={t('Preview and edit')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobilePane === 'preview'}
-              className={mobilePane === 'preview' ? 'is-active' : ''}
-              onClick={() => {
-                setMobilePane('preview');
-                window.scrollTo({ top: 0, behavior: 'auto' });
-              }}
-            >
-              {t('Preview')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobilePane === 'edit'}
-              className={mobilePane === 'edit' ? 'is-active' : ''}
-              onClick={() => setMobilePane('edit')}
-            >
-              {t('Edit')}
-            </button>
-          </div>
         </header>
 
-        <aside className="panel">
-          <div className="panel__header">
+        <aside
+          className="panel"
+          ref={panelRef}
+          id="poster-controls-panel"
+          aria-label={t('Poster editor')}
+        >
+          <div className="panel__header" ref={panelHeaderRef}>
+            <button
+              type="button"
+              className="sheet-handle"
+              onClick={handleSheetClick}
+              onPointerDown={handleSheetPointerDown}
+              aria-label={sheetState === 'collapsed' ? t('Show poster controls') : t('Hide poster controls')}
+              aria-expanded={sheetState !== 'collapsed'}
+              aria-controls="poster-controls-panel-body"
+              title={sheetState === 'collapsed' ? t('Show poster controls') : t('Hide poster controls')}
+            >
+              <span className="sheet-handle__grabber" aria-hidden="true" />
+              {sheetState === 'collapsed'
+                ? <ChevronUp size={16} aria-hidden="true" />
+                : <ChevronDown size={16} aria-hidden="true" />}
+            </button>
             <div className="tabs" role="tablist" aria-label={t('Poster editor')}>
               {TABS.map((item) => (
                 <button
@@ -2009,7 +2133,7 @@ export default function App() {
                   className={`tab ${tab === item.id ? 'is-active' : ''}`}
                   onClick={() => {
                     setTab(item.id);
-                    setMobilePane('edit');
+                    setSheetState((previous) => (previous === 'collapsed' ? lastOpenSheetRef.current : previous));
                   }}
                 >
                   {item.icon}
@@ -2021,7 +2145,13 @@ export default function App() {
 
           </div>
 
-          <div className="panel__body" ref={panelBodyRef}>
+          <div
+            className="panel__body"
+            id="poster-controls-panel-body"
+            ref={panelBodyRef}
+            inert={compactStage && sheetState === 'collapsed' ? true : undefined}
+            aria-hidden={compactStage && sheetState === 'collapsed' ? true : undefined}
+          >
             {tab === 'content' ? (
               <>
                 <div className="content-tools">

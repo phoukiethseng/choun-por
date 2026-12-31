@@ -24,7 +24,7 @@ Choun Por (ជូនពរ) means “to offer wishes and blessings”. It is a l
 - **Khmer / English UI toggle** for the whole interface, remembered on the device.
 - **Project backup** — export every poster (text, styles, fonts, portraits, logos) as a JSON file and import it on another device.
 - **SQLite storage on desktop** (with IndexedDB in the browser) for large portraits and automatic migration of older saves; the browser keeps a localStorage fallback, while desktop never writes workspaces to localStorage.
-- **Installable PWA** with an offline app shell and a mobile **Preview / Edit** pane switch.
+- **Installable PWA** with an offline app shell and a mobile slide-up control sheet.
 - **Autosave** in the browser, with undo/redo per poster.
 - **Responsive** desktop and mobile layouts.
 
@@ -70,7 +70,7 @@ Both libraries are shared across every poster, saved with the workspace (SQLite 
 
 ![Editor](previews/editor.jpg)
 
-The editor has three tabs — **Content**, **Style** and **Portrait** — at the top of the right-hand panel and a live preview. Back navigation (**← All posters**) sits in the top-left corner of the canvas bar; the theme name and poster name appear next to it. On mobile, a compact bar above the workspace keeps **← All posters**, the poster name and the **Preview / Edit** switch available in both panes.
+The editor has three tabs — **Content**, **Style** and **Portrait** — at the top of the right-hand panel and a live preview. Back navigation (**← All posters**) sits in the top-left corner of the canvas bar; the theme name and poster name appear next to it. On mobile, a compact bar above the workspace keeps **← All posters** and the poster name visible while the controls live in a bottom sheet that overlays the live preview.
 
 ### Content
 
@@ -371,7 +371,7 @@ Troubleshooting:
 
 - `public/manifest.webmanifest` and the icons in `public/icons/` make the studio installable. Chromium browsers offer an install button in the top bar of the library when available; iOS uses the standard **Add to Home Screen** action and the supplied Apple touch icon.
 - `public/sw.js` is registered only in production builds. It precaches the app shell, serves navigations network-first with a cached fallback, and serves static assets (scripts, styles, fonts, images) cache-first with a background refresh. After the first successful load the studio opens and works offline.
-- On screens up to 980 px the workspace shows one pane at a time: a **Preview / Edit** switch in the workspace bar swaps between the live poster and the controls, so the editor is usable on a phone without scrolling past a full-height preview. Choosing a tab or opening a poster switches to Edit.
+- On screens up to 980 px the live preview stays on screen and the control panel overlays it as a bottom sheet. Drag the handle (or tap it) to move between collapsed, half-height and full-height positions; the poster and zoom controls stay above the sheet. Tapping a tab while collapsed opens the sheet, and opening a poster starts at half height on phones (collapsed on short landscape screens).
 - Safe-area padding is applied for notched devices, and the export menu becomes a full-width sheet on small screens.
 
 ## Khmer / English interface
