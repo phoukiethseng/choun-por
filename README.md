@@ -39,7 +39,7 @@ More previews and detailed explanations live in the [user guide](docs/user-guide
 
 ### Web / PWA
 
-Open **<https://phoukiethseng.github.io/choun-por/>** in a current Chromium-based browser or install it as an app from the browser's install prompt. After the first load it works offline.
+Visit the project page at **<https://phoukiethseng.github.io/choun-por/>** or open the web app directly at **<https://phoukiethseng.github.io/choun-por/app/>** in a current Chromium-based browser, then install it as an app from the browser's install prompt. After the first load it works offline.
 
 ### Desktop
 
@@ -112,7 +112,8 @@ The [user guide](docs/user-guide.md) covers every panel, style preset, typeface,
 .github/          CI, Pages deploy and release workflows; issue templates; funding config
 desktop/          Electrobun Bun main process and SQLite workspace helpers
 public/           self-hosted fonts, PWA icons/manifest and offline service worker
-scripts/          Hutch helper, version check/bump and service-worker cache stamping
+site/             GitHub Pages landing page (HTML/CSS), copied into _site/ by scripts/build-pages.mjs
+scripts/          Hutch helper, version check/bump, service-worker stamping and Pages build
 src/              React app: components, data registries, hooks, lib, poster renderer, platform bridge
 docs/             user guide, release procedure, design/research notes and preview images
 electrobun.config.ts, hutch.config.ts, vite.config.ts
@@ -123,7 +124,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#project-structure) for the file-by-file ma
 ## CI/CD and releases
 
 - **CI** (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: version sync check, web/PWA build and desktop builds on Windows, macOS and Linux.
-- **Web deploy** (`.github/workflows/deploy-web.yml`) publishes the PWA to GitHub Pages from `main`.
+- **Web deploy** (`.github/workflows/deploy-web.yml`) publishes the project landing page at the Pages root and the PWA under `/app/` from `main`.
 - **Release** (`.github/workflows/release.yml`) triggers on `v*.*.*` tags, builds web + all desktop targets, packages ZIPs with `SHA256SUMS.txt` and publishes a GitHub Release. Tags containing `-` (for example `v1.0.0-beta.1`) build the canary channel and publish a pre-release.
 
 ```bash

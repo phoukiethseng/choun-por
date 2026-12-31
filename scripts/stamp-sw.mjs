@@ -6,15 +6,15 @@
  *   node scripts/stamp-sw.mjs <cache-token>
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const SW_FILE = join(ROOT, 'dist', 'sw.js');
+const SW_FILE = process.argv[3] ? resolve(process.argv[3]) : join(ROOT, 'dist', 'sw.js');
 const token = process.argv[2];
 
 if (!token) {
-  console.error('Usage: node scripts/stamp-sw.mjs <cache-token>');
+  console.error('Usage: node scripts/stamp-sw.mjs <cache-token> [sw-file]');
   process.exit(1);
 }
 
@@ -28,4 +28,4 @@ if (!pattern.test(source)) {
 }
 
 writeFileSync(SW_FILE, source.replace(pattern, `const CACHE_VERSION = 'chounpor-shell-${safeToken}';`));
-console.log(`Stamped dist/sw.js cache version: chounpor-shell-${safeToken}`);
+console.log(`Stamped ${SW_FILE} cache version: chounpor-shell-${safeToken}`);

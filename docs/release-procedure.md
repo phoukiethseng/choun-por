@@ -2,7 +2,7 @@
 
 The project ships two products from one codebase:
 
-- **Web/PWA** — static Vite build in `dist/`, deployed to GitHub Pages.
+- **Web/PWA** — static landing page in `site/` plus the Vite app in `dist/`, assembled into `_site/` and deployed to GitHub Pages (landing page at the root, app at `/app/`).
 - **Desktop app (Electrobun)** — native installers built on each target OS with Hutch, published to GitHub Releases.
 
 Both are automated in `.github/workflows/`:
@@ -10,7 +10,7 @@ Both are automated in `.github/workflows/`:
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
-| `deploy-web.yml` | Pushes to `main`, manual | Builds the PWA with the Pages base path, stamps a fresh service-worker cache version, deploys to GitHub Pages. |
+| `deploy-web.yml` | Pushes to `main`, manual | Runs `scripts/build-pages.mjs`: builds the PWA with `<base>/app/`, assembles the landing page from `site/` plus `dist/`, stamps a fresh service-worker cache version and deploys `_site/` to GitHub Pages. |
 | `release.yml` | Tags matching `v*.*.*`, manual | Validates the tag against the version, builds web + all desktop targets, packages ZIPs + update artifacts (`*-update.json`, checksum sidecars, `.tar.zst`, patches), publishes a GitHub Release and updates the rolling `canary` update feed for pre-releases. A manual run on a branch is a build-only dry run. |
 
 All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml` updates them monthly.
@@ -18,7 +18,7 @@ All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml`
 ## One-time repository setup
 
 1. **Public repository** — open-sourcing unlocks GitHub Pages on the free plan, anonymous release downloads and GitHub Sponsors. The project is licensed under **AGPL-3.0-only** (`LICENSE`); keep the license and copyright notices intact in releases and in `public/THIRD_PARTY_NOTICES.txt`. Review `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` for anything you do not want public.
-2. **GitHub Pages** — Settings → Pages → Build and deployment → Source: **GitHub Actions**. The `deploy-web.yml` workflow uses `actions/configure-pages` so the app is built for the correct base path automatically (`/choun-por/` for a project site, `/` for a custom domain or user site). Pages is available for public repositories on the free plan; private repositories need a plan that includes Pages.
+2. **GitHub Pages** — Settings → Pages → Build and deployment → Source: **GitHub Actions**. The `deploy-web.yml` workflow uses `actions/configure-pages` so `scripts/build-pages.mjs` builds the PWA for the correct base path automatically (`/choun-por/app/` for a project site, `/app/` for a custom domain or user site) and puts the landing page at the root. Pages is available for public repositories on the free plan; private repositories need a plan that includes Pages.
 3. **GitHub Sponsors** — set up your Sponsors profile, then `.github/FUNDING.yml` (`github: phoukiethseng`) adds the Sponsor button to the repository. Sponsorship is optional; keep all features free and do not gate beta access on it.
 4. **Private vulnerability reporting** — Settings → Security → enable **Private vulnerability reporting** so `SECURITY.md` points to a working channel.
 5. **Discussions (optional)** — enable GitHub Discussions if you want a place for beta feedback beyond issues.
@@ -106,7 +106,7 @@ The pipeline is ready for public beta testing without further workflow changes:
    - `SHA256SUMS.txt`
    - flat updater artifacts: `stable-<os>-<arch>-update.json`, `stable-<os>-<arch>-checksum.json`, `stable-<os>-<arch>-ChounPor.tar.zst` (and patches when a previous release was reachable)
    - for a pre-release tag, the rolling `canary` pre-release contains the matching `canary-*` update artifacts
-7. **Smoke-test the built artifacts** (see checklist below) and confirm the deployed PWA loads from the Pages URL.
+7. **Smoke-test the built artifacts** (see checklist below) and confirm the landing page loads at the Pages root and the PWA loads from `/app/`.
 8. **Announce** with the release link. Desktop users download the ZIP for their OS and run the installer inside.
 
 ### Dry run
@@ -165,6 +165,10 @@ Still open for desktop distribution:
 # Web/PWA build (same as CI, no Hutch download)
 CHOUNPOR_SKIP_HUTCH=1 bun install --frozen-lockfile
 bun run build
+
+# Full GitHub Pages site (landing page + app under /app/) in _site/
+node scripts/build-pages.mjs
+# Preview locally, e.g. with: python -m http.server 4173 --directory _site
 
 # Desktop build for the current OS
 bun install --frozen-lockfile

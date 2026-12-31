@@ -1343,7 +1343,7 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
     textScale: 1, lineHeight: 1.75, blockGap: 14, recipientGap: 6, shadowStrength: 0.35, textShadow: false,
   },
   emerald: {
-    ornament: 'kbach', displayFont: 'preahvihear', bodyFont: 'koh-santepheap',
+    ornament: 'kbach', displayFont: 'preahvihear', bodyFont: 'noto-sans',
     portraitShape: 'oval', portraitDecor: 'laurel', patternStrength: 1,
     textScale: 0.99, lineHeight: 1.72, blockGap: 16, recipientGap: 8, shadowStrength: 0.32, textShadow: false,
   },
@@ -1353,7 +1353,7 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
     textScale: 0.98, lineHeight: 1.7, blockGap: 15, recipientGap: 7, shadowStrength: 0.3, textShadow: false,
   },
   ruby: {
-    ornament: 'kbach', displayFont: 'bayon', bodyFont: 'battambang',
+    ornament: 'kbach', displayFont: 'bayon', bodyFont: 'kantumruy',
     portraitShape: 'oval', portraitDecor: 'crown', patternStrength: 1,
     textScale: 1.01, lineHeight: 1.74, blockGap: 14, recipientGap: 6, shadowStrength: 0.42, textShadow: true,
   },
@@ -1363,7 +1363,7 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
     textScale: 1, lineHeight: 1.72, blockGap: 15, recipientGap: 7, shadowStrength: 0.45, textShadow: false,
   },
   plum: {
-    ornament: 'kbach', displayFont: 'angkor', bodyFont: 'hanuman',
+    ornament: 'kbach', displayFont: 'angkor', bodyFont: 'noto-sans',
     portraitShape: 'oval', portraitDecor: 'crown', patternStrength: 1,
     textScale: 0.99, lineHeight: 1.74, blockGap: 15, recipientGap: 7, shadowStrength: 0.34, textShadow: false,
   },
@@ -1378,7 +1378,7 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
     textScale: 1, lineHeight: 1.72, blockGap: 14, recipientGap: 6, shadowStrength: 0.34, textShadow: false,
   },
   peacock: {
-    ornament: 'kbach', displayFont: 'kdam-thmor', bodyFont: 'koh-santepheap',
+    ornament: 'kbach', displayFont: 'kdam-thmor', bodyFont: 'noto-sans',
     portraitShape: 'oval', portraitDecor: 'sunburst', patternStrength: 1,
     textScale: 0.99, lineHeight: 1.74, blockGap: 15, recipientGap: 7, shadowStrength: 0.34, textShadow: false,
   },

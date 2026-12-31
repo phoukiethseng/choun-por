@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://phoukiethseng.github.io/choun-por/sitemap.xml

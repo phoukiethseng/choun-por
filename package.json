@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "pages:build": "node scripts/build-pages.mjs",
     "desktop:prepare": "bun scripts/hutch.mjs ensure",
     "desktop:dev": "bun scripts/hutch.mjs run desktop:dev",
     "desktop:dev:hmr": "bun scripts/hutch.mjs run desktop:dev:hmr",
