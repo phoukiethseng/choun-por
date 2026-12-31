@@ -384,13 +384,15 @@ function Signature({ poster, logoUrl }: TemplateProps) {
     ? 'emerald'
     : poster.template === 'mekong' ? 'midnight' : poster.template;
   return (
-    <div className="composition-signature">
-      <Text role="footer">{poster.footer}</Text>
-      {poster.showLogo ? (
-        logoUrl
-          ? <div className="poster-logo composition-seal"><img src={logoUrl} alt="" draggable={false} /></div>
-          : <DefaultSeal variant={variant} className="composition-seal" />
-      ) : null}
+    <div className="composition-signature-motion">
+      <div className="composition-signature">
+        <Text role="footer">{poster.footer}</Text>
+        {poster.showLogo ? (
+          logoUrl
+            ? <div className="poster-logo composition-seal"><img src={logoUrl} alt="" draggable={false} /></div>
+            : <DefaultSeal variant={variant} className="composition-seal" />
+        ) : null}
+      </div>
     </div>
   );
 }

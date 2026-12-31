@@ -4002,6 +4002,7 @@ label:focus-within,
 .composition-frame--circle.is-interactive:active { cursor: grabbing; }
 .poster--flow .composition-crest { width: 160px; height: 71px; }
 .poster--flow .composition-divider { width: 260px; height: 22px; }
+.composition-signature-motion { display: flex; justify-content: center; width: 100%; }
 .composition-signature { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .poster--flow .composition-seal { width: 72px; height: 72px; flex: none; filter: var(--fx-depth, none); }
 .composition-occasion {
@@ -4130,6 +4131,18 @@ label:focus-within,
   to { opacity: 1; }
 }
 
+/* Animate the boxed sign-off independently from its Khmer footer text. */
+@keyframes posterSignoffBreathe {
+  from { transform: scale(1); }
+  to { transform: scale(1.018); }
+}
+
+@keyframes posterSignoffReveal {
+  0% { transform: scale(0.94); }
+  9%, 86% { transform: scale(1); }
+  94%, 100% { transform: scale(1.012); }
+}
+
 @keyframes posterSeal {
   from { transform: scale(1); }
   to { transform: scale(1.035); }
@@ -4197,6 +4210,11 @@ label:focus-within,
   animation: posterSeal calc(var(--motion-unit, 1s) * 4.8) ease-in-out infinite alternate;
 }
 
+.poster.is-animated:not(.is-motion-paused) .composition-signature-motion {
+  animation: posterSignoffBreathe calc(var(--motion-unit, 1s) * 5.2) ease-in-out infinite alternate;
+  transform-origin: center;
+}
+
 /* Gentle is the ambient-only preset: pattern drift, portrait float and Ken Burns. */
 .poster.is-animated:not(.is-motion-paused)[data-motion='gentle'] .poster-pattern-motion {
   animation: posterPatternDrift calc(var(--motion-unit, 1s) * 15) ease-in-out infinite alternate;
@@ -4222,6 +4240,10 @@ label:focus-within,
   animation: posterDecorationReveal calc(var(--motion-unit, 1s) * 7) cubic-bezier(0.22, 0.7, 0.25, 1) both infinite;
 }
 .poster.is-animated:not(.is-motion-paused):is([data-motion='ceremonial'], [data-motion='festive']) .composition-seal {
+  animation-delay: calc(var(--motion-unit, 1s) * 1.15);
+}
+.poster.is-animated:not(.is-motion-paused):is([data-motion='ceremonial'], [data-motion='festive']) .composition-signature-motion {
+  animation: posterSignoffReveal calc(var(--motion-unit, 1s) * 7) cubic-bezier(0.22, 0.7, 0.25, 1) both infinite;
   animation-delay: calc(var(--motion-unit, 1s) * 1.15);
 }
 .poster.is-animated:not(.is-motion-paused):is([data-motion='ceremonial'], [data-motion='festive']) .iv-halo {
@@ -4279,6 +4301,7 @@ label:focus-within,
 
 .poster.is-animated:not(.is-motion-paused)[data-motion='festive'] .composition-text,
 .poster.is-animated:not(.is-motion-paused)[data-motion='festive'] .poster-pattern-motion,
+.poster.is-animated:not(.is-motion-paused)[data-motion='festive'] .composition-signature-motion,
 .poster.is-animated:not(.is-motion-paused)[data-motion='festive'] .composition-portrait {
   animation-duration: calc(var(--motion-unit, 1s) * 6);
 }

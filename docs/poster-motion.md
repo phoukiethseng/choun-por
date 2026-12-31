@@ -23,6 +23,7 @@ The poster is a layered composition. The safest animations use **transform** and
 | Text blocks (`.composition-text--*`) | Staggered fade reveal | CSS opacity only, per-role delay | Safe; avoid transforms on scaled Khmer text because Chromium can composite clipped glyph bands |
 | Divider (`.composition-divider`) | Opacity pulse | CSS opacity | Safe |
 | Seal / logo (`.composition-seal`) | Gentle scale pulse | CSS transform | Safe; do not rotate official seals |
+| Boxed sign-off (`.composition-signature-motion`) | Gentle breathing scale; Ceremonial/Festive reveal | CSS transform on a wrapper | Safe; footer text keeps its own opacity-only reveal |
 | Layout / type metrics | — | **Do not animate** | Would trigger fit recalculation, reflow and possible Khmer shaping jitter |
 | Text filters / heavy blur | — | **Avoid** | Blur and strong glow hurt Khmer cluster legibility |
 
@@ -35,7 +36,7 @@ The poster is a layered composition. The safest animations use **transform** and
 | Preset | Behaviour |
 | --- | --- |
 | **Still** | No motion. Static poster. |
-| **Gentle** | Ambient only: pattern drift, portrait Ken Burns + float, frame breathing, glow/sheen, and independent twinkle/glow for borders, ornaments, crests, halos, pedestals, wreaths, dividers and seals. No text reveal. |
+| **Gentle** | Ambient only: pattern drift, portrait Ken Burns + float, frame breathing, glow/sheen, and independent twinkle/glow for borders, ornaments, crests, halos, pedestals, wreaths, dividers, seals and the boxed sign-off. No text reveal. |
 | **Ceremonial** | Staggered reveal: pattern → border/ornaments/layout decorations → portrait → fading text lines, with soft glow/sheen. No drifting. |
 | **Festive** | Faster pop-up reveal with stronger sheen and the same decorative-element choreography. No drifting. |
 
