@@ -42,11 +42,6 @@ function openDatabase(): Database {
       name TEXT NOT NULL,
       data TEXT NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS workspace_brand_kits (
-      position INTEGER PRIMARY KEY,
-      id TEXT NOT NULL,
-      data TEXT NOT NULL
-    );
     CREATE TABLE IF NOT EXISTS workspace_signoffs (
       position INTEGER PRIMARY KEY,
       id TEXT NOT NULL,
@@ -61,6 +56,7 @@ function openDatabase(): Database {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+    DROP TABLE IF EXISTS workspace_brand_kits;
   `);
   database = db;
   return db;
@@ -88,7 +84,6 @@ export function loadWorkspace(): StoredWorkspace | null {
     version: meta.version,
     activeId: meta.active_id,
     instances: readList(db, 'workspace_instances'),
-    brandKits: readList(db, 'workspace_brand_kits'),
     signoffs: readList(db, 'workspace_signoffs'),
     recipients: readList(db, 'workspace_recipients'),
     savedAt: meta.saved_at,
@@ -106,7 +101,6 @@ export function saveWorkspace(workspace: StoredWorkspace): void {
     typeof workspace.savedAt === 'number' && Number.isFinite(workspace.savedAt)
       ? workspace.savedAt
       : Date.now();
-  const brandKits = Array.isArray(workspace.brandKits) ? workspace.brandKits : [];
   const signoffs = Array.isArray(workspace.signoffs) ? workspace.signoffs : [];
   const recipients = Array.isArray(workspace.recipients) ? workspace.recipients : [];
 
@@ -122,7 +116,6 @@ export function saveWorkspace(workspace: StoredWorkspace): void {
 
     db.exec(`
       DELETE FROM workspace_instances;
-      DELETE FROM workspace_brand_kits;
       DELETE FROM workspace_signoffs;
       DELETE FROM workspace_recipients;
     `);
@@ -136,13 +129,6 @@ export function saveWorkspace(workspace: StoredWorkspace): void {
           ? (entry as { name: string }).name
           : '';
       insertInstance.run(index, entryId(entry), name, JSON.stringify(entry));
-    });
-
-    const insertKit = db.prepare(
-      'INSERT INTO workspace_brand_kits (position, id, data) VALUES (?, ?, ?)',
-    );
-    brandKits.forEach((entry, index) => {
-      insertKit.run(index, entryId(entry), JSON.stringify(entry));
     });
 
     const insertSignoff = db.prepare(
@@ -167,7 +153,6 @@ export function deleteWorkspace(): void {
   const db = openDatabase();
   db.exec(`
     DELETE FROM workspace_instances;
-    DELETE FROM workspace_brand_kits;
     DELETE FROM workspace_signoffs;
     DELETE FROM workspace_recipients;
     DELETE FROM workspace_meta;

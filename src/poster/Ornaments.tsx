@@ -601,6 +601,194 @@ export function EmeraldWreath({ className = '', tone = 'gold' }: { className?: s
 }
 
 /* ------------------------------------------------------------------ */
+/*  Portrait decorators — independent of the portrait frame shape      */
+/* ------------------------------------------------------------------ */
+
+export function PortraitSunburst({ className = '', tone = 'gold' }: { className?: string; tone?: OrnamentTone }) {
+  const raw = useUid('sunburst');
+  const gold = `${raw}-gold`;
+  const gold2 = `${raw}-gold2`;
+  const shadow = `${raw}-shadow`;
+  const blur = `${raw}-blur`;
+  const palette = TONES[tone];
+  const rays = Array.from({ length: 28 }, (_, index) => index);
+  return (
+    <svg viewBox="0 0 600 600" className={className} aria-hidden="true">
+      <defs>
+        <GoldStops id={gold} stops={palette.stopsA} />
+        <GoldStops id={gold2} stops={palette.stopsB} x1="0" y1="1" x2="1" y2="0" />
+        <filter id={blur} x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor={palette.drop} floodOpacity={tone === 'gold' ? 0.45 : 0.18} />
+        </filter>
+      </defs>
+      <g transform="translate(300 300)" filter={`url(#${blur})`}>
+        {rays.map((index) => {
+          const long = index % 2 === 0;
+          const angle = (index * 360) / rays.length;
+          return (
+            <g key={index} transform={`rotate(${angle})`}>
+              <path
+                d={long
+                  ? 'M0 -148 L13 -270 L0 -296 L-13 -270 Z'
+                  : 'M0 -166 L8 -244 L0 -262 L-8 -244 Z'}
+                fill={`url(#${index % 4 === 0 ? gold2 : gold})`}
+                opacity={long ? 0.78 : 0.5}
+                stroke={shadow}
+                strokeWidth="1"
+                strokeOpacity="0.32"
+              />
+              <path
+                d={long ? 'M0 -164 L0 -270' : 'M0 -178 L0 -240'}
+                stroke={palette.highlight}
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                opacity="0.68"
+              />
+            </g>
+          );
+        })}
+        <circle r="216" fill="none" stroke={`url(#${gold2})`} strokeWidth="5" opacity="0.6" />
+        <circle r="207" fill="none" stroke={palette.highlight} strokeWidth="1.7" opacity="0.68" strokeDasharray="2 10" strokeLinecap="round" />
+        {Array.from({ length: 14 }, (_, index) => {
+          const angle = (index * 360) / 14;
+          const rad = (angle * Math.PI) / 180;
+          const x = Math.cos(rad) * 234;
+          const y = Math.sin(rad) * 234;
+          return (
+            <g key={`bead-${index}`} transform={`translate(${x} ${y}) rotate(${angle + 90})`}>
+              <path d="M0 -8 L5.5 0 L0 8 L-5.5 0 Z" fill={`url(#${index % 2 === 0 ? gold : gold2})`} stroke={shadow} strokeWidth="0.8" />
+            </g>
+          );
+        })}
+      </g>
+    </svg>
+  );
+}
+
+function LaurelSide({ gold, gold2, shadow, highlight }: { gold: string; gold2: string; shadow: string; highlight: string }) {
+  const line = { stroke: shadow, strokeWidth: 1, strokeOpacity: 0.5, strokeLinejoin: 'round' as const };
+  const leaves = [
+    { x: 122, y: 536, r: -72, s: 0.86, second: true },
+    { x: 96, y: 462, r: -64, s: 1, second: false },
+    { x: 76, y: 384, r: -56, s: 0.96, second: true },
+    { x: 68, y: 306, r: -46, s: 1, second: false },
+    { x: 74, y: 230, r: -34, s: 0.94, second: true },
+    { x: 90, y: 160, r: -20, s: 0.9, second: false },
+    { x: 112, y: 98, r: -4, s: 0.82, second: true },
+  ];
+  return (
+    <g>
+      <path d="M136 582 C64 496 42 318 116 42" fill="none" stroke={`url(#${gold})`} strokeWidth="8" strokeLinecap="round" />
+      <path d="M136 582 C64 496 42 318 116 42" fill="none" stroke={highlight} strokeWidth="2" strokeLinecap="round" opacity="0.65" />
+      {leaves.map((leaf, index) => (
+        <g key={index} transform={`translate(${leaf.x} ${leaf.y}) rotate(${leaf.r}) scale(${leaf.s})`}>
+          <path
+            d="M0 0 C24 -20 58 -20 82 4 C54 24 20 20 0 0 Z"
+            fill={`url(#${leaf.second ? gold2 : gold})`}
+            {...line}
+          />
+          <path d="M10 2 C32 -6 54 -4 70 3" fill="none" stroke={highlight} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+          {index % 2 === 0 ? (
+            <g transform="translate(28 -28) scale(0.72)">
+              <path d="M0 0 C18 -16 44 -16 62 3 C40 18 15 15 0 0 Z" fill={`url(#${leaf.second ? gold : gold2})`} {...line} />
+            </g>
+          ) : null}
+        </g>
+      ))}
+      <circle cx="134" cy="570" r="8" fill={`url(#${gold})`} stroke={shadow} strokeWidth="1" />
+      <circle cx="128" cy="564" r="2.6" fill="#FFF6D8" opacity="0.85" />
+    </g>
+  );
+}
+
+export function PortraitLaurel({ className = '', tone = 'gold' }: { className?: string; tone?: OrnamentTone }) {
+  const raw = useUid('laurel');
+  const gold = `${raw}-gold`;
+  const gold2 = `${raw}-gold2`;
+  const shadow = `${raw}-shadow`;
+  const blur = `${raw}-blur`;
+  const palette = TONES[tone];
+  return (
+    <svg viewBox="0 0 560 620" className={className} aria-hidden="true">
+      <defs>
+        <GoldStops id={gold} stops={palette.stopsA} />
+        <GoldStops id={gold2} stops={palette.stopsB} x1="0" y1="1" x2="1" y2="0" />
+        <filter id={blur} x="-15%" y="-15%" width="130%" height="130%">
+          <feDropShadow dx="0" dy="5" stdDeviation="5" floodColor={palette.drop} floodOpacity={tone === 'gold' ? 0.5 : 0.2} />
+        </filter>
+      </defs>
+      <g filter={`url(#${blur})`}>
+        <LaurelSide gold={gold} gold2={gold2} shadow={shadow} highlight={palette.highlight} />
+        <g transform="translate(560 0) scale(-1 1)">
+          <LaurelSide gold={gold} gold2={gold2} shadow={shadow} highlight={palette.highlight} />
+        </g>
+        <g transform="translate(280 50)">
+          <path d="M0 0 C20 24 22 52 0 74 C-22 52 -20 24 0 0 Z" fill={`url(#${gold})`} stroke={shadow} strokeWidth="1.1" strokeOpacity="0.5" />
+          <path d="M0 16 C8 30 9 48 0 62 C-9 48 -8 30 0 16 Z" fill={`url(#${gold2})`} />
+          <path d="M0 22 L0 56" stroke={palette.highlight} strokeWidth="2" strokeLinecap="round" opacity="0.78" />
+          <path d="M-12 54 C-34 32 -60 30 -80 44 C-56 48 -38 58 -26 74 Z" fill={`url(#${gold})`} stroke={shadow} strokeWidth="1" strokeOpacity="0.5" />
+          <path d="M12 54 C34 32 60 30 80 44 C56 48 38 58 26 74 Z" fill={`url(#${gold})`} stroke={shadow} strokeWidth="1" strokeOpacity="0.5" />
+        </g>
+        <g transform="translate(280 584)">
+          <path d="M-42 0 C-24 -14 24 -14 42 0 C24 14 -24 14 -42 0 Z" fill={`url(#${gold})`} stroke={shadow} strokeWidth="1" strokeOpacity="0.5" />
+          <circle r="8" fill={`url(#${gold2})`} stroke={shadow} strokeWidth="1" />
+          <circle cx="-2.4" cy="-2.4" r="2.4" fill="#FFF5D2" opacity="0.85" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+export function PortraitCrown({ className = '', tone = 'gold' }: { className?: string; tone?: OrnamentTone }) {
+  const raw = useUid('crown');
+  const gold = `${raw}-gold`;
+  const gold2 = `${raw}-gold2`;
+  const shadow = `${raw}-shadow`;
+  const blur = `${raw}-blur`;
+  const palette = TONES[tone];
+  const line = { stroke: shadow, strokeWidth: 1.1, strokeOpacity: 0.52, strokeLinejoin: 'round' as const };
+  const side = (mirror: boolean) => (
+    <g transform={mirror ? 'translate(560 0) scale(-1 1)' : undefined}>
+      <path d="M146 150 C112 124 82 118 54 132 C84 140 106 156 120 176 C128 162 136 154 146 150 Z" fill={`url(#${gold2})`} {...line} />
+      <path d="M126 150 C102 140 78 140 60 146" fill="none" stroke={palette.highlight} strokeWidth="2" strokeLinecap="round" opacity="0.72" />
+      <path d="M176 132 C148 100 122 80 88 76 C108 92 122 112 130 140 C144 132 160 130 176 132 Z" fill={`url(#${gold})`} {...line} />
+      <path d="M118 90 C136 104 148 120 154 136" fill="none" stroke={palette.highlight} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+      <path d="M108 164 C78 158 52 168 34 192 C60 182 84 182 106 190 C104 180 104 172 108 164 Z" fill={`url(#${gold})`} {...line} />
+      <circle cx="76" cy="122" r="5" fill={`url(#${gold2})`} stroke={shadow} strokeWidth="0.9" />
+      <circle cx="102" cy="190" r="4" fill={`url(#${gold})`} stroke={shadow} strokeWidth="0.8" />
+    </g>
+  );
+  return (
+    <svg viewBox="0 0 560 220" className={className} aria-hidden="true">
+      <defs>
+        <GoldStops id={gold} stops={palette.stopsA} />
+        <GoldStops id={gold2} stops={palette.stopsB} x1="0" y1="1" x2="1" y2="0" />
+        <filter id={blur} x="-15%" y="-25%" width="130%" height="160%">
+          <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor={palette.drop} floodOpacity={tone === 'gold' ? 0.42 : 0.16} />
+        </filter>
+      </defs>
+      <g filter={`url(#${blur})`}>
+        {side(false)}
+        {side(true)}
+        <g transform="translate(280 198)">
+          <path d="M-128 0 C-74 -14 74 -14 128 0 C74 14 -74 14 -128 0 Z" fill={`url(#${gold})`} {...line} />
+          <path d="M-94 -2 C-48 -10 48 -10 94 -2" fill="none" stroke={palette.highlight} strokeWidth="2.4" strokeLinecap="round" opacity="0.75" />
+          <path d="M0 -172 C30 -126 32 -64 0 -18 C-32 -64 -30 -126 0 -172 Z" fill={`url(#${gold})`} {...line} />
+          <path d="M0 -140 C16 -110 17 -70 0 -38 C-17 -70 -16 -110 0 -140 Z" fill={`url(#${gold2})`} />
+          <path d="M0 -128 L0 -52" stroke={palette.highlight} strokeWidth="2.4" strokeLinecap="round" opacity="0.82" />
+          <path d="M-22 -28 C-54 -62 -86 -64 -112 -44 C-82 -38 -58 -22 -42 2 C-32 -14 -26 -22 -22 -28 Z" fill={`url(#${gold2})`} {...line} />
+          <path d="M22 -28 C54 -62 86 -64 112 -44 C82 -38 58 -22 42 2 C32 -14 26 -22 22 -28 Z" fill={`url(#${gold2})`} {...line} />
+          <circle cy="-12" r="17" fill={`url(#${gold})`} stroke={shadow} strokeWidth="1.2" strokeOpacity="0.55" />
+          <circle cy="-12" r="10" fill={`url(#${gold2})`} stroke={shadow} strokeWidth="0.9" />
+          <circle cy="-12" r="4.2" fill={tone === 'gold' ? '#8A5414' : '#5A3414'} />
+          <circle cx="-1.6" cy="-13.6" r="1.4" fill="#FFF5D2" opacity="0.9" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Default seal / logo                                                */
 /* ------------------------------------------------------------------ */
 

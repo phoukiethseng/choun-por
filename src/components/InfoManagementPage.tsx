@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowLeft, ImagePlus, Loader2, PenLine, Plus, Trash2, UserRound, X } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { ImagePlus, Loader2, PenLine, Plus, Trash2, UserRound, X } from 'lucide-react';
 import {
   MAX_RECIPIENTS,
   MAX_SIGNOFFS,
@@ -18,7 +18,6 @@ interface InfoManagementPageProps {
   recipients: Recipient[];
   section: InfoSection;
   onSectionChange: (section: InfoSection) => void;
-  onBack: () => void;
   onAddSignoff: () => SignOff | null;
   onUpdateSignoff: (id: string, patch: Partial<Pick<SignOff, 'label' | 'text'>>) => void;
   onDeleteSignoff: (item: SignOff, index: number) => void;
@@ -30,6 +29,8 @@ interface InfoManagementPageProps {
   onDeleteRecipient: (item: Recipient, index: number) => void;
 }
 
+const SECTION_ORDER: InfoSection[] = ['signoffs', 'recipients'];
+
 function firstLine(value: string) {
   return value.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
 }
@@ -39,7 +40,6 @@ export function InfoManagementPage({
   recipients,
   section,
   onSectionChange,
-  onBack,
   onAddSignoff,
   onUpdateSignoff,
   onDeleteSignoff,
@@ -51,6 +51,10 @@ export function InfoManagementPage({
   const [focusId, setFocusId] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const tabRefs = useRef<Record<InfoSection, HTMLButtonElement | null>>({
+    signoffs: null,
+    recipients: null,
+  });
 
   useEffect(() => {
     setFocusId(null);
@@ -58,7 +62,9 @@ export function InfoManagementPage({
   }, [section]);
 
   const isSignoffs = section === 'signoffs';
-  const atLimit = isSignoffs ? signoffs.length >= MAX_SIGNOFFS : recipients.length >= MAX_RECIPIENTS;
+  const count = isSignoffs ? signoffs.length : recipients.length;
+  const limit = isSignoffs ? MAX_SIGNOFFS : MAX_RECIPIENTS;
+  const atLimit = count >= limit;
 
   const handleAdd = () => {
     if (isSignoffs) {
@@ -68,6 +74,20 @@ export function InfoManagementPage({
       const created = onAddRecipient();
       if (created) setFocusId(created.id);
     }
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const currentIndex = SECTION_ORDER.indexOf(section);
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % SECTION_ORDER.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + SECTION_ORDER.length) % SECTION_ORDER.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = SECTION_ORDER.length - 1;
+    const nextSection = SECTION_ORDER[nextIndex];
+    onSectionChange(nextSection);
+    tabRefs.current[nextSection]?.focus();
   };
 
   const handlePhotoFile = async (id: string, file: File | undefined) => {
@@ -93,10 +113,6 @@ export function InfoManagementPage({
     <main className="info-page">
       <div className="info-page__inner">
         <header className="info-hero">
-          <button type="button" className="back-link info-back" onClick={onBack}>
-            <ArrowLeft size={14} />
-            {t('All posters')}
-          </button>
           <p className="library__kicker">{t('Reusable details')}</p>
           <h1 className="info-title">{isKm ? 'គ្រប់គ្រងព័ត៌មាន' : t('Info management')}</h1>
           <p className="info-sub">
@@ -111,8 +127,13 @@ export function InfoManagementPage({
             id="info-tab-signoffs"
             aria-selected={isSignoffs}
             aria-controls="info-panel-signoffs"
+            tabIndex={isSignoffs ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current.signoffs = node;
+            }}
             className={`info-tab ${isSignoffs ? 'is-active' : ''}`}
             onClick={() => onSectionChange('signoffs')}
+            onKeyDown={handleTabKeyDown}
           >
             <span className="info-tab__icon"><PenLine size={16} /></span>
             <span className="info-tab__copy">
@@ -127,8 +148,13 @@ export function InfoManagementPage({
             id="info-tab-recipients"
             aria-selected={!isSignoffs}
             aria-controls="info-panel-recipients"
+            tabIndex={!isSignoffs ? 0 : -1}
+            ref={(node) => {
+              tabRefs.current.recipients = node;
+            }}
             className={`info-tab ${!isSignoffs ? 'is-active' : ''}`}
             onClick={() => onSectionChange('recipients')}
+            onKeyDown={handleTabKeyDown}
           >
             <span className="info-tab__icon"><UserRound size={16} /></span>
             <span className="info-tab__copy">
@@ -147,7 +173,15 @@ export function InfoManagementPage({
         >
           <div className="info-panel__head">
             <div>
-              <h2>{isSignoffs ? t('Sign-off messages') : t('Recipients')}</h2>
+              <div className="info-panel__title">
+                <h2>{isSignoffs ? t('Sign-off messages') : t('Recipients')}</h2>
+                <span
+                  className="info-panel__count"
+                  aria-label={t('Showing {count} of {total}', { count, total: limit })}
+                >
+                  {count} / {limit}
+                </span>
+              </div>
               <p>
                 {isSignoffs
                   ? t('Reusable closing lines shared by every poster. Name each one so exported files stay recognisable.')
@@ -196,36 +230,49 @@ export function InfoManagementPage({
                       <span className="info-card__index" aria-hidden="true">
                         {String(index + 1).padStart(2, '0')}
                       </span>
-                      <input
-                        className="input info-card__label"
-                        value={item.label}
-                        maxLength={60}
-                        placeholder={t('Name (optional)')}
-                        aria-label={t('Version name for sign-off {n}', { n: index + 1 })}
-                        onChange={(event) => onUpdateSignoff(item.id, { label: event.target.value })}
-                      />
+                      <label className="info-card__name">
+                        <span className="info-field-head">
+                          <span className="info-field__label">{t('Version name')}</span>
+                          <span className="info-field__hint">{t('Optional · used in export file names')}</span>
+                        </span>
+                        <input
+                          className="input info-card__label"
+                          value={item.label}
+                          maxLength={60}
+                          placeholder={t('e.g. Organising committee')}
+                          autoComplete="off"
+                          aria-label={t('Version name for sign-off {n}', { n: index + 1 })}
+                          onChange={(event) => onUpdateSignoff(item.id, { label: event.target.value })}
+                        />
+                      </label>
                       <button
                         type="button"
-                        className="icon-btn icon-btn--tiny info-card__delete"
+                        className="icon-btn info-card__delete"
                         title={t('Delete sign-off message')}
                         aria-label={t('Delete sign-off message “{name}”', {
                           name: signoffName(item, index),
                         })}
                         onClick={() => onDeleteSignoff(item, index)}
                       >
-                        <Trash2 size={15} />
+                        <Trash2 size={16} />
                       </button>
                     </div>
-                    <textarea
-                      className="textarea info-card__text"
-                      lang="km"
-                      rows={3}
-                      value={item.text}
-                      placeholder={t('Sign-off message')}
-                      aria-label={t('Sign-off message {n}', { n: index + 1 })}
-                      autoFocus={item.id === focusId}
-                      onChange={(event) => onUpdateSignoff(item.id, { text: event.target.value })}
-                    />
+                    <label className="info-field info-card__message">
+                      <span className="info-field-head">
+                        <span className="info-field__label">{t('Sign-off message')}</span>
+                        <span className="info-field__hint">{t('Shown at the foot of the poster')}</span>
+                      </span>
+                      <textarea
+                        className="textarea info-card__text"
+                        lang="km"
+                        rows={3}
+                        value={item.text}
+                        placeholder={t('Sign-off message')}
+                        aria-label={t('Sign-off message {n}', { n: index + 1 })}
+                        autoFocus={item.id === focusId}
+                        onChange={(event) => onUpdateSignoff(item.id, { text: event.target.value })}
+                      />
+                    </label>
                   </article>
                 ))}
               </div>
@@ -244,36 +291,46 @@ export function InfoManagementPage({
                     <span className="info-card__index" aria-hidden="true">
                       {String(index + 1).padStart(2, '0')}
                     </span>
-                    <input
-                      className="input info-card__label"
-                      value={item.label}
-                      maxLength={60}
-                      placeholder={t('Profile name (optional)')}
-                      aria-label={t('Profile name for recipient {n}', { n: index + 1 })}
-                      onChange={(event) => onUpdateRecipient(item.id, { label: event.target.value })}
-                    />
+                    <label className="info-card__name">
+                      <span className="info-field-head">
+                        <span className="info-field__label">{t('Profile name')}</span>
+                        <span className="info-field__hint">{t('Optional · shown in the recipient picker')}</span>
+                      </span>
+                      <input
+                        className="input info-card__label"
+                        value={item.label}
+                        maxLength={60}
+                        placeholder={t('e.g. Ministry of Education')}
+                        autoComplete="off"
+                        autoFocus={item.id === focusId}
+                        aria-label={t('Profile name for recipient {n}', { n: index + 1 })}
+                        onChange={(event) => onUpdateRecipient(item.id, { label: event.target.value })}
+                      />
+                    </label>
                     <button
                       type="button"
-                      className="icon-btn icon-btn--tiny info-card__delete"
+                      className="icon-btn info-card__delete"
                       title={t('Delete recipient')}
                       aria-label={t('Delete recipient “{name}”', {
                         name: recipientName(item, index),
                       })}
                       onClick={() => onDeleteRecipient(item, index)}
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
 
                   <div className="info-recipient-body">
                     <div className="info-portrait-field">
                       <span className="info-field__label">{t('Portrait')}</span>
-                      <div className={`info-portrait ${item.photo ? 'has-photo' : ''}`}>
-                        {item.photo ? (
-                          <img src={item.photo} alt="" draggable={false} />
-                        ) : (
-                          <span className="info-portrait__placeholder"><UserRound size={26} /></span>
-                        )}
+                      <div className="info-portrait-stack">
+                        <div className={`info-portrait ${item.photo ? 'has-photo' : ''}`}>
+                          {item.photo ? (
+                            <img src={item.photo} alt="" draggable={false} />
+                          ) : (
+                            <span className="info-portrait__placeholder"><UserRound size={24} /></span>
+                          )}
+                        </div>
                         <div className="info-portrait__actions">
                           <label className={`info-portrait__upload ${uploadingId === item.id ? 'is-busy' : ''}`}>
                             <input
@@ -288,10 +345,10 @@ export function InfoManagementPage({
                               }}
                             />
                             {uploadingId === item.id
-                              ? <Loader2 size={13} className="is-spinning" />
-                              : <ImagePlus size={13} />}
+                              ? <Loader2 size={14} className="is-spinning" />
+                              : <ImagePlus size={14} />}
                             {uploadingId === item.id
-                              ? t('Uploading portrait…')
+                              ? t('Uploading…')
                               : item.photo ? t('Change photo') : t('Choose photo')}
                           </label>
                           {item.photo ? (
@@ -301,7 +358,7 @@ export function InfoManagementPage({
                               onClick={() => onUpdateRecipient(item.id, { photo: null })}
                               title={t('Remove photo')}
                             >
-                              <X size={12} />
+                              <X size={13} />
                               {t('Remove photo')}
                             </button>
                           ) : null}
@@ -311,7 +368,7 @@ export function InfoManagementPage({
 
                     <div className="info-recipient-fields">
                       <div className="info-field">
-                        <span>{t('Title')}</span>
+                        <span className="info-field__label">{t('Title')}</span>
                         <TitleSelect
                           key={item.id}
                           value={item.title}
@@ -320,7 +377,7 @@ export function InfoManagementPage({
                         />
                       </div>
                       <label className="info-field">
-                        <span>{t('Honoree name')}</span>
+                        <span className="info-field__label">{t('Honoree name')}</span>
                         <textarea
                           className="textarea"
                           lang="km"
@@ -331,8 +388,8 @@ export function InfoManagementPage({
                           onChange={(event) => onUpdateRecipient(item.id, { name: event.target.value })}
                         />
                       </label>
-                      <label className="info-field">
-                        <span>{t('Position')}</span>
+                      <label className="info-field info-field--position">
+                        <span className="info-field__label">{t('Position')}</span>
                         <textarea
                           className="textarea"
                           lang="km"

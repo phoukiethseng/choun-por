@@ -4,13 +4,15 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "postinstall": "bun scripts/hutch.mjs ensure || node scripts/hutch.mjs ensure",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "desktop:dev": "hutch run desktop:dev",
-    "desktop:dev:hmr": "hutch run desktop:dev:hmr",
-    "desktop:build": "hutch run desktop:build",
-    "desktop:build:canary": "hutch run desktop:build:canary"
+    "desktop:prepare": "bun scripts/hutch.mjs ensure",
+    "desktop:dev": "bun scripts/hutch.mjs run desktop:dev",
+    "desktop:dev:hmr": "bun scripts/hutch.mjs run desktop:dev:hmr",
+    "desktop:build": "bun scripts/hutch.mjs run desktop:build",
+    "desktop:build:canary": "bun scripts/hutch.mjs run desktop:build:canary"
   },
   "dependencies": {
     "gifenc": "^1.0.3",

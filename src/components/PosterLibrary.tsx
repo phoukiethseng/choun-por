@@ -316,7 +316,7 @@ export function PosterLibrary({
                     }}
                   >
                     <span className="library__more-icon"><LayoutTemplate size={16} /></span>
-                    {t('Start with an occasion')}
+                    {t('Start with a preset')}
                   </button>
                   <button
                     type="button"

@@ -67,6 +67,14 @@ import {
   MOTION_IDS,
   PATTERNS,
   PATTERN_IDS,
+  PORTRAIT_DECORS,
+  PORTRAIT_SHAPES,
+  PORTRAIT_SHAPE_IDS,
+  compatiblePortraitDecors,
+  decorativeStylePatch,
+  defaultPortraitDecorForShape,
+  isPortraitDecorCompatible,
+  recipeStylePatch,
   SAMPLE_CONTENT,
   SAMPLE_PHOTO,
   TEMPLATES,
@@ -76,12 +84,13 @@ import {
   type ArtboardFormat,
   type BodyFontId,
   type BorderId,
-  type BrandKit,
   type DisplayFontId,
   type FrameBorderId,
   type LayoutId,
   type MotionId,
   type PatternId,
+  type PortraitDecorId,
+  type PortraitShapeId,
   type PosterState,
   type Recipe,
   type Recipient,
@@ -114,7 +123,18 @@ import {
 } from './lib/exportPdf';
 import { useI18n } from './lib/i18n';
 import { prepareLogo, preparePortrait } from './lib/images';
-import { BrandMark, DefaultSeal, KbachCorner, OrnamentCorner, isOrnamentFamily } from './poster/Ornaments';
+import {
+  BrandMark,
+  DefaultSeal,
+  EmeraldWreath,
+  KbachCorner,
+  LotusPedestal,
+  OrnamentCorner,
+  PortraitCrown,
+  PortraitLaurel,
+  PortraitSunburst,
+  isOrnamentFamily,
+} from './poster/Ornaments';
 import { PosterRenderer } from './poster/PosterRenderer';
 import { TemplateThumb } from './components/TemplateThumb';
 import { PosterLibrary } from './components/PosterLibrary';
@@ -133,8 +153,7 @@ type ViewId = 'library' | 'editor' | 'info';
 type ToastKind = 'success' | 'error' | 'info';
 type PendingDelete =
   | { kind: 'signoff'; item: SignOff; index: number }
-  | { kind: 'recipient'; item: Recipient; index: number }
-  | { kind: 'brandKit'; kit: BrandKit };
+  | { kind: 'recipient'; item: Recipient; index: number };
 type ExportScale = 1 | 2 | 3;
 type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif';
 type ExportFormat = ImageFormat | 'pdf';
@@ -192,7 +211,7 @@ const CONTENT_GROUPS: Array<ControlGroupDefinition<ContentGroupId>> = [
   {
     id: 'occasion',
     title: 'Occasion & opening',
-    khmer: 'ឱកាស និងបន្ទាត់បើក',
+    khmer: 'ព្រឹត្តិការណ៍ និងបន្ទាត់បើក',
     hint: 'Set the opening line and headline.',
     icon: <Sparkles size={17} />,
     count: 2,
@@ -314,6 +333,16 @@ function Section({
   );
 }
 
+function PortraitDecorThumb({ id }: { id: PortraitDecorId }) {
+  if (id === 'none') return <span className="ornament-picker__plain" />;
+  const className = `portrait-decor-thumb portrait-decor-thumb--${id}`;
+  if (id === 'pedestal') return <LotusPedestal className={className} />;
+  if (id === 'wreath') return <EmeraldWreath className={className} />;
+  if (id === 'sunburst') return <PortraitSunburst className={className} />;
+  if (id === 'laurel') return <PortraitLaurel className={className} />;
+  return <PortraitCrown className={className} />;
+}
+
 function ControlGroupTabs<T extends string>({
   groups,
   active,
@@ -424,9 +453,10 @@ function Field({
   );
 }
 
-function RangeField({ label, khmer, value, min, max, step = 1, unit = '', onChange }: {
+function RangeField({ label, khmer, value, min, max, step = 1, unit = '', onChange, onReset }: {
   label: string; khmer: string; value: number; min: number; max: number; step?: number; unit?: string;
   onChange: (value: number) => void;
+  onReset?: () => void;
 }) {
   const { t } = useI18n();
   return (
@@ -438,6 +468,17 @@ function RangeField({ label, khmer, value, min, max, step = 1, unit = '', onChan
         <input id={`decoration-${label.replaceAll(' ', '-')}`} type="range" min={min} max={max} step={step}
           value={value} aria-label={t(label)} onChange={(event) => onChange(Number(event.target.value))} />
         <output className="slider-row__value">{Number.isInteger(value) ? value : value.toFixed(2)}{unit}</output>
+        {onReset ? (
+          <button
+            type="button"
+            className="icon-btn icon-btn--tiny"
+            title={t('Reset')}
+            aria-label={`${t('Reset')} ${t(label)}`}
+            onClick={onReset}
+          >
+            <RotateCcw size={13} />
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -485,7 +526,6 @@ export default function App() {
   const { t, isKm, toggleLang } = useI18n();
   const {
     instances,
-    brandKits,
     signoffs,
     recipients,
     activeId,
@@ -504,8 +544,6 @@ export default function App() {
     renameInstance,
     switchInstance,
     importWorkspace,
-    saveBrandKit,
-    deleteBrandKit,
     addSignoff,
     updateSignoff,
     deleteSignoff,
@@ -513,14 +551,13 @@ export default function App() {
     updateRecipient,
     deleteRecipient,
   } = usePosterWorkspace();
-  const { savedAt, saveError, saving } = useAutoSave(instances, activeId, brandKits, signoffs, recipients, hydrated);
+  const { savedAt, saveError, saving } = useAutoSave(instances, activeId, signoffs, recipients, hydrated);
 
   const [view, setView] = useState<ViewId>('library');
   const [tab, setTab] = useState<TabId>('content');
   const [contentGroup, setContentGroup] = useState<ContentGroupId>('occasion');
   const [styleGroup, setStyleGroup] = useState<StyleGroupId>('canvas');
   const [portraitGroup, setPortraitGroup] = useState<PortraitGroupId>('photo');
-  const [brandKitOpen, setBrandKitOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<MobilePane>('preview');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -541,8 +578,6 @@ export default function App() {
   const [motionPlaying, setMotionPlaying] = useState(
     () => typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
-  const [brandKitName, setBrandKitName] = useState('');
-  const [selectedKitId, setSelectedKitId] = useState('');
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
   useEffect(() => {
@@ -568,7 +603,9 @@ export default function App() {
   const compactStage = useMediaQuery('(max-width: 980px)');
   const exportNodeRef = useRef<HTMLDivElement | null>(null);
   const gifCancelRef = useRef<AbortController | null>(null);
-  const zoomAnchorRef = useRef<{ rx: number; ry: number } | null>(null);
+  const zoomAnchorRef = useRef<{ rx: number; ry: number; offsetX?: number; offsetY?: number } | null>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -681,16 +718,6 @@ export default function App() {
   );
   const gifDurationLabel = `${(gifSpec.durationMs / 1000).toFixed(1).replace(/\.0$/, '')}s`;
 
-  useEffect(() => {
-    if (brandKits.length === 0) {
-      if (selectedKitId) setSelectedKitId('');
-      return;
-    }
-    if (!brandKits.some((kit) => kit.id === selectedKitId)) {
-      setSelectedKitId(brandKits[0].id);
-    }
-  }, [brandKits, selectedKitId]);
-
   const fitScale = useMemo(() => {
     if (canvasSize.width <= 0 || canvasSize.height <= 0) return 0;
     const padX = compactStage ? 28 : 56;
@@ -719,6 +746,25 @@ export default function App() {
         zoomAnchorRef.current = { rx: 0.5, ry: 0.5 };
       }
     }
+    zoomRef.current = clamped;
+    setZoom(clamped);
+  }, [canvasRef]);
+
+  const zoomAtPoint = useCallback((nextZoom: number, clientX: number, clientY: number) => {
+    const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nextZoom));
+    const canvas = canvasRef.current;
+    if (canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const offsetX = Math.min(Math.max(clientX - rect.left, 0), canvas.clientWidth);
+      const offsetY = Math.min(Math.max(clientY - rect.top, 0), canvas.clientHeight);
+      zoomAnchorRef.current = {
+        rx: (canvas.scrollLeft + offsetX) / Math.max(canvas.scrollWidth, 1),
+        ry: (canvas.scrollTop + offsetY) / Math.max(canvas.scrollHeight, 1),
+        offsetX,
+        offsetY,
+      };
+    }
+    zoomRef.current = clamped;
     setZoom(clamped);
   }, [canvasRef]);
 
@@ -732,11 +778,92 @@ export default function App() {
     }
     const anchor = zoomAnchorRef.current;
     if (!anchor) return;
-    const left = anchor.rx * canvas.scrollWidth - canvas.clientWidth / 2;
-    const top = anchor.ry * canvas.scrollHeight - canvas.clientHeight / 2;
+    const offsetX = anchor.offsetX ?? canvas.clientWidth / 2;
+    const offsetY = anchor.offsetY ?? canvas.clientHeight / 2;
+    const left = anchor.rx * canvas.scrollWidth - offsetX;
+    const top = anchor.ry * canvas.scrollHeight - offsetY;
     canvas.scrollTo({ left: Math.max(0, left), top: Math.max(0, top) });
     zoomAnchorRef.current = null;
   }, [zoom, previewScale, canvasRef]);
+
+  // Trackpad pinch (ctrl + wheel), touch pinch and Safari gesture events all
+  // zoom around the pointer so the artwork stays under the fingers.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * 0.01);
+      zoomAtPoint(zoomRef.current * factor, event.clientX, event.clientY);
+    };
+
+    const touchDistance = (a: Touch, b: Touch) =>
+      Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const touchMidpoint = (a: Touch, b: Touch) => ({
+      x: (a.clientX + b.clientX) / 2,
+      y: (a.clientY + b.clientY) / 2,
+    });
+    let pinch: { startDistance: number; startZoom: number } | null = null;
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 2) return;
+      event.preventDefault();
+      dragCleanupRef.current?.();
+      const [a, b] = [event.touches[0], event.touches[1]];
+      pinch = {
+        startDistance: Math.max(touchDistance(a, b), 1),
+        startZoom: zoomRef.current,
+      };
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      const [a, b] = [event.touches[0], event.touches[1]];
+      const ratio = touchDistance(a, b) / pinch.startDistance;
+      const mid = touchMidpoint(a, b);
+      zoomAtPoint(pinch.startZoom * ratio, mid.x, mid.y);
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.touches.length < 2) pinch = null;
+    };
+
+    type GestureLikeEvent = Event & { scale?: number; clientX?: number; clientY?: number };
+    let gestureStartZoom = zoomRef.current;
+    const onGestureStart = (event: Event) => {
+      event.preventDefault();
+      gestureStartZoom = zoomRef.current;
+    };
+    const onGestureChange = (event: Event) => {
+      event.preventDefault();
+      const gesture = event as GestureLikeEvent;
+      if (typeof gesture.scale !== 'number') return;
+      zoomAtPoint(gestureStartZoom * gesture.scale, gesture.clientX ?? 0, gesture.clientY ?? 0);
+    };
+    const onGestureEnd = (event: Event) => {
+      event.preventDefault();
+    };
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd);
+    canvas.addEventListener('touchcancel', onTouchEnd);
+    canvas.addEventListener('gesturestart', onGestureStart, { passive: false });
+    canvas.addEventListener('gesturechange', onGestureChange, { passive: false });
+    canvas.addEventListener('gestureend', onGestureEnd, { passive: false });
+    return () => {
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('touchstart', onTouchStart);
+      canvas.removeEventListener('touchmove', onTouchMove);
+      canvas.removeEventListener('touchend', onTouchEnd);
+      canvas.removeEventListener('touchcancel', onTouchEnd);
+      canvas.removeEventListener('gesturestart', onGestureStart);
+      canvas.removeEventListener('gesturechange', onGestureChange);
+      canvas.removeEventListener('gestureend', onGestureEnd);
+    };
+  }, [canvasRef, zoomAtPoint, view]);
 
   const fitToWindow = () => {
     zoomAnchorRef.current = null;
@@ -816,17 +943,7 @@ export default function App() {
     target: 'new' | 'current',
     styleOnly: boolean,
   ) => {
-    const style: Partial<PosterState> = {
-      template: recipe.template,
-      layout: recipe.layout,
-      pattern: recipe.pattern,
-      border: 'frame',
-      ornament: recipe.border === 'corners' ? 'kbach'
-        : (FRAME_IDS as readonly string[]).includes(recipe.border) ? 'none'
-          : recipe.border as PosterState['ornament'],
-      displayFont: recipe.displayFont,
-      bodyFont: recipe.bodyFont,
-    };
+    const style = recipeStylePatch(recipe);
     const patch: Partial<PosterState> = styleOnly ? style : { ...sample.content, ...style };
     if (target === 'new') {
       const created = addInstance(
@@ -858,70 +975,6 @@ export default function App() {
     }
   };
 
-  const handleApplyBrandKit = (kit: BrandKit, mode: 'identity' | 'full') => {
-    const identity: Partial<PosterState> = {
-      logo: kit.logo,
-      showLogo: kit.showLogo,
-      displayFont: kit.displayFont,
-      bodyFont: kit.bodyFont,
-    };
-    if (kit.footer.trim()) identity.footer = kit.footer;
-    const patch: Partial<PosterState> = mode === 'full'
-      ? {
-          ...identity,
-          template: kit.template,
-          pattern: kit.pattern,
-          patternStrength: kit.patternStrength,
-          border: kit.border,
-          ornament: kit.ornament,
-          borderInset: kit.borderInset,
-          borderInsetX: kit.borderInsetX,
-          borderInsetY: kit.borderInsetY,
-          borderGap: kit.borderGap,
-          borderWidth: kit.borderWidth,
-          borderOpacity: kit.borderOpacity,
-          ornamentSize: kit.ornamentSize,
-          ornamentMargin: kit.ornamentMargin,
-          ornamentMarginX: kit.ornamentMarginX,
-          ornamentMarginY: kit.ornamentMarginY,
-          ornamentOpacity: kit.ornamentOpacity,
-          ornamentPlacement: kit.ornamentPlacement,
-          contentPaddingX: kit.contentPaddingX,
-          contentPaddingY: kit.contentPaddingY,
-        }
-      : identity;
-    update(patch, 'brand-kit', false);
-    showToast(
-      t('Applied brand kit “{name}” ({mode}). Press Undo to restore the previous design.', {
-        name: kit.name,
-        mode: mode === 'full' ? t('full style') : t('identity only'),
-      }),
-      'info',
-    );
-  };
-
-  const handleSaveBrandKit = () => {
-    const name = brandKitName.trim();
-    if (!name) {
-      showToast(t('Give this brand kit a name first.'), 'error');
-      return;
-    }
-    const kit = saveBrandKit(name);
-    if (!kit) {
-      showToast(t('You can keep up to {max} brand kits. Delete an unused kit first.', { max: 24 }), 'error');
-      return;
-    }
-    setSelectedKitId(kit.id);
-    setBrandKitName('');
-    showToast(t('Saved brand kit “{name}” from the current poster.', { name: kit.name }), 'success');
-  };
-
-  const handleDeleteBrandKit = () => {
-    const kit = brandKits.find((item) => item.id === selectedKitId);
-    if (!kit) return;
-    setPendingDelete({ kind: 'brandKit', kit });
-  };
-
   const signoffDisplayName = (item: SignOff, index: number) =>
     item.label.trim() || t('Sign-off {n}', { n: index + 1 });
   const recipientDisplayName = (item: Recipient, index: number) => {
@@ -937,24 +990,15 @@ export default function App() {
       const name = signoffDisplayName(pending.item, pending.index);
       deleteSignoff(pending.item.id);
       showToast(t('Deleted sign-off message “{name}”.', { name }), 'info');
-    } else if (pending.kind === 'recipient') {
+    } else {
       const name = recipientDisplayName(pending.item, pending.index);
       deleteRecipient(pending.item.id);
       showToast(t('Deleted recipient “{name}”.', { name }), 'info');
-    } else {
-      deleteBrandKit(pending.kit.id);
-      showToast(t('Deleted brand kit “{name}”.', { name: pending.kit.name }), 'info');
     }
   };
 
   const handleTemplate = (template: TemplateId) => {
-    const preset = TEMPLATES[template];
-    const decoration: Partial<PosterState> = preset.border === 'corners'
-      ? { border: 'frame', ornament: 'kbach' }
-      : (FRAME_IDS as readonly string[]).includes(preset.border)
-        ? { border: preset.border as FrameBorderId, ornament: 'none' }
-        : { border: 'frame', ornament: preset.border as PosterState['ornament'] };
-    update({ template, pattern: preset.pattern, ...decoration }, 'template', false);
+    update(decorativeStylePatch(template), 'template', false);
   };
 
   const handlePattern = (pattern: PatternId) => {
@@ -1353,7 +1397,7 @@ export default function App() {
 
   const handleExportProject = async () => {
     try {
-      const backup = createWorkspaceBackup(instances, activeId, brandKits, signoffs, recipients);
+      const backup = createWorkspaceBackup(instances, activeId, signoffs, recipients);
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const filename = `chounpor-project-${new Date().toISOString().slice(0, 10)}.json`;
       const saved = await saveBlob(blob, filename);
@@ -1380,7 +1424,6 @@ export default function App() {
       }
       if (
         result.added === 0 &&
-        result.kitsAdded === 0 &&
         result.signoffsAdded === 0 &&
         result.recipientsAdded === 0
       ) {
@@ -1392,14 +1435,12 @@ export default function App() {
       }
       if (
         result.skipped > 0 ||
-        result.kitsAdded > 0 ||
         result.signoffsAdded > 0 ||
         result.recipientsAdded > 0
       ) {
         showToast(
-          t('Imported {count} poster(s), {kits} brand kit(s), {signoffs} sign-off message(s) and {recipients} recipient(s). {skipped} skipped because a limit was reached.', {
+          t('Imported {count} poster(s), {signoffs} sign-off message(s) and {recipients} recipient(s). {skipped} skipped because a limit was reached.', {
             count: result.added,
-            kits: result.kitsAdded,
             signoffs: result.signoffsAdded,
             recipients: result.recipientsAdded,
             skipped: result.skipped,
@@ -1430,7 +1471,6 @@ export default function App() {
       : savedAt
         ? t('Saved')
         : t('Autosave on');
-  const selectedKit = brandKits.find((kit) => kit.id === selectedKitId) ?? brandKits[0];
   // Short, fixed-width badges keep the export button stable across page sizes.
   const pdfSizeShort =
     pdfSizeId === 'photo-10x15'
@@ -1448,13 +1488,11 @@ export default function App() {
             name: signoffDisplayName(pendingDelete.item, pendingDelete.index),
           }),
         }
-      : pendingDelete.kind === 'recipient'
-        ? {
-            title: t('Delete recipient “{name}”?', {
-              name: recipientDisplayName(pendingDelete.item, pendingDelete.index),
-            }),
-          }
-        : { title: t('Delete brand kit “{name}”?', { name: pendingDelete.kit.name }) }
+      : {
+          title: t('Delete recipient “{name}”?', {
+            name: recipientDisplayName(pendingDelete.item, pendingDelete.index),
+          }),
+        }
     : null;
 
   const handleTopbarDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -1765,7 +1803,7 @@ export default function App() {
               </span>
             </span>
           </button>
-        ) : view === 'editor' && !compactStage ? (
+        ) : view === 'info' || (view === 'editor' && !compactStage) ? (
           <button
             type="button"
             className={`back-link topbar__back${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
@@ -1841,7 +1879,6 @@ export default function App() {
           recipients={recipients}
           section={infoSection}
           onSectionChange={setInfoSection}
-          onBack={goLibrary}
           onAddSignoff={handleAddSignoff}
           onUpdateSignoff={updateSignoff}
           onDeleteSignoff={handleDeleteSignoff}
@@ -1921,95 +1958,7 @@ export default function App() {
                     </span>
                     <ChevronRight size={15} aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    className={`content-tool ${brandKitOpen ? 'is-active' : ''}`}
-                    onClick={() => setBrandKitOpen((open) => !open)}
-                    aria-expanded={brandKitOpen}
-                    aria-controls="brand-kit-panel"
-                  >
-                    <span className="content-tool__icon"><Users size={17} /></span>
-                    <span className="content-tool__copy">
-                      <strong>{t('Brand kit')}</strong>
-                      <small>{brandKits.length > 0 ? t('{count} saved', { count: brandKits.length }) : t('Save a reusable identity')}</small>
-                    </span>
-                    <ChevronRight size={15} aria-hidden="true" />
-                  </button>
                 </div>
-
-                {brandKitOpen ? (
-                  <section className="brand-kit-panel" id="brand-kit-panel" aria-label={t('Brand kit')}>
-                    <div className="brand-kit-panel__head">
-                      <h3>{t('Brand kit')}</h3>
-                      <span lang={isKm ? 'en' : 'km'}>{isKm ? 'Brand kit' : 'ឈុតម៉ាក'}</span>
-                    </div>
-                    <p className="section__hint">
-                      {t('Save this poster’s logo, fonts, colours, pattern and sign-off as a reusable kit for your organisation or client.')}
-                    </p>
-                    {brandKits.length > 0 ? (
-                      <>
-                        <div className="brand-kit-row">
-                          <Select
-                            className="brand-kit-select"
-                            ariaLabel={t('Brand kit')}
-                            value={selectedKitId}
-                            onChange={setSelectedKitId}
-                            options={brandKits.map((kit) => ({ value: kit.id, label: kit.name }))}
-                          />
-                          <button
-                            type="button"
-                            className="icon-btn icon-btn--tiny"
-                            title={t('Delete brand kit')}
-                            aria-label={t('Delete brand kit')}
-                            onClick={handleDeleteBrandKit}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                        <div className="brand-kit-actions">
-                          <button
-                            type="button"
-                            className="btn btn--soft btn--sm"
-                            disabled={!selectedKit}
-                            onClick={() => selectedKit && handleApplyBrandKit(selectedKit, 'identity')}
-                          >
-                            {t('Apply identity')}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn--primary btn--sm"
-                            disabled={!selectedKit}
-                            onClick={() => selectedKit && handleApplyBrandKit(selectedKit, 'full')}
-                          >
-                            {t('Apply full style')}
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <p className="seg-hint">{t('No brand kits yet. Save the current poster to create your first one.')}</p>
-                    )}
-                    <div className="brand-kit-save">
-                      <input
-                        className="input"
-                        value={brandKitName}
-                        maxLength={40}
-                        onChange={(event) => setBrandKitName(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault();
-                            handleSaveBrandKit();
-                          }
-                        }}
-                        placeholder={t('Kit name, e.g. Ministry seal')}
-                        aria-label={t('Brand kit name')}
-                      />
-                      <button type="button" className="btn btn--soft btn--sm" onClick={handleSaveBrandKit}>
-                        <Plus size={14} />
-                        {t('Save current')}
-                      </button>
-                    </div>
-                  </section>
-                ) : null}
 
                 <ControlGroupTabs
                   groups={CONTENT_GROUPS}
@@ -2043,7 +1992,7 @@ export default function App() {
 
                         <Field
                           label="Occasion / headline"
-                          khmer="ឱកាស / ចំណងជើង"
+                          khmer="ព្រឹត្តិការណ៍ / ចំណងជើង"
                           meta={
                             <>
                               <AutoFitNote />
@@ -2380,7 +2329,7 @@ export default function App() {
                 <Section
                   title="Decorative style"
                   khmer="រចនាបថ"
-                  hint={t('Choose a signature palette and motif. Picking one sets theme, pattern and border together; every style works with all four layouts.')}
+                  hint={t('Choose a complete decorative style. Picking one sets palette, background pattern, frame, ornaments, portrait shape and typefaces together.')}
                   hidden={styleGroup !== 'decoration'}
                 >
                   <div className="template-grid" role="radiogroup" aria-label={t('Decorative style')}>
@@ -2892,6 +2841,129 @@ export default function App() {
                       <span className="slider-row__value">{Math.round(poster.portraitSize * 100)}%</span>
                     </div>
                     <p className="seg-hint">{t('Resize the portrait and its frame. Text below adjusts to the available space.')}</p>
+                  </div>
+
+                  <div className="photo-tools">
+                    <div className="photo-tools__head">
+                      <strong>{t('Portrait shape')}</strong>
+                    </div>
+                    <div className="choice-grid choice-grid--three portrait-picker" role="radiogroup" aria-label={t('Portrait shape')}>
+                      {PORTRAIT_SHAPE_IDS.map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="radio"
+                          aria-checked={poster.portraitShape === id}
+                          title={t(PORTRAIT_SHAPES[id].hint)}
+                          className={`choice-btn portrait-picker__btn ${poster.portraitShape === id ? 'is-active' : ''}`}
+                          onClick={() => {
+                            const nextShape = id as PortraitShapeId;
+                            const nextDecor = isPortraitDecorCompatible(nextShape, poster.portraitDecor)
+                              ? poster.portraitDecor
+                              : defaultPortraitDecorForShape(nextShape);
+                            update(
+                              nextDecor === poster.portraitDecor
+                                ? { portraitShape: nextShape }
+                                : { portraitShape: nextShape, portraitDecor: nextDecor },
+                              'portrait-shape',
+                              false,
+                            );
+                          }}
+                        >
+                          <span className="portrait-picker__preview" aria-hidden="true">
+                            <span className={`portrait-shape-swatch portrait-shape-swatch--${id}`} />
+                          </span>
+                          <span>{t(PORTRAIT_SHAPES[id].name)}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="seg-hint">{t('Choose the photo frame shape. It stays independent of the layout and decoration.')}</p>
+                  </div>
+
+                  <div className="photo-tools">
+                    <div className="photo-tools__head">
+                      <strong>{t('Portrait decoration')}</strong>
+                      {poster.portraitDecor !== 'none' ? (
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn--tiny"
+                          title={t('Reset decoration adjustments')}
+                          aria-label={t('Reset decoration adjustments')}
+                          onClick={() => update({
+                            portraitDecorSize: 1,
+                            portraitDecorX: 0,
+                            portraitDecorY: 0,
+                            portraitDecorOpacity: 1,
+                          }, 'portrait-decor-reset', false)}
+                        >
+                          <RotateCcw size={14} />
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="choice-grid choice-grid--three portrait-picker" role="radiogroup" aria-label={t('Portrait decoration')}>
+                      {compatiblePortraitDecors(poster.portraitShape).map((id) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="radio"
+                          aria-checked={poster.portraitDecor === id}
+                          title={t(PORTRAIT_DECORS[id].hint)}
+                          className={`choice-btn portrait-picker__btn ${poster.portraitDecor === id ? 'is-active' : ''}`}
+                          onClick={() => update({ portraitDecor: id as PortraitDecorId }, 'portrait-decor', false)}
+                        >
+                          <span className="portrait-picker__preview portrait-picker__preview--decor" aria-hidden="true">
+                            <PortraitDecorThumb id={id} />
+                          </span>
+                          <span>{t(PORTRAIT_DECORS[id].name)}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="seg-hint">{t('Available decorations depend on the selected portrait shape.')}</p>
+                    {poster.portraitDecor !== 'none' ? (
+                      <>
+                        <RangeField
+                          label="Decoration size"
+                          khmer="ទំហំក្បាច់"
+                          min={40}
+                          max={180}
+                          value={Math.round(poster.portraitDecorSize * 100)}
+                          unit="%"
+                          onChange={(v) => update({ portraitDecorSize: v / 100 }, 'portrait-decor-size', true)}
+                          onReset={() => update({ portraitDecorSize: 1 }, 'portrait-decor-size-reset', false)}
+                        />
+                        <RangeField
+                          label="Horizontal offset"
+                          khmer="ផ្លាស់ទីផ្តេក"
+                          min={-180}
+                          max={180}
+                          value={poster.portraitDecorX}
+                          unit="px"
+                          onChange={(v) => update({ portraitDecorX: v }, 'portrait-decor-x', true)}
+                          onReset={() => update({ portraitDecorX: 0 }, 'portrait-decor-x-reset', false)}
+                        />
+                        <RangeField
+                          label="Vertical offset"
+                          khmer="ផ្លាស់ទីបញ្ឈរ"
+                          min={-180}
+                          max={180}
+                          value={poster.portraitDecorY}
+                          unit="px"
+                          onChange={(v) => update({ portraitDecorY: v }, 'portrait-decor-y', true)}
+                          onReset={() => update({ portraitDecorY: 0 }, 'portrait-decor-y-reset', false)}
+                        />
+                        <RangeField
+                          label="Decoration opacity"
+                          khmer="ភាពស្រអាប់ក្បាច់"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={Math.round(poster.portraitDecorOpacity * 100)}
+                          unit="%"
+                          onChange={(v) => update({ portraitDecorOpacity: v / 100 }, 'portrait-decor-opacity', true)}
+                          onReset={() => update({ portraitDecorOpacity: 1 }, 'portrait-decor-opacity-reset', false)}
+                        />
+                      </>
+                    ) : null}
                   </div>
 
                   <div className="photo-tools">

@@ -72,7 +72,7 @@ export const DEFAULT_DECORATION: DecorationSettings = {
   ornamentOpacity: 1, ornamentPlacement: 'all', contentPaddingX: 0, contentPaddingY: 0,
 };
 
-/** Shared by hydration, import, brand kits and curated recipe application. */
+/** Shared by hydration, import and curated recipe application. */
 export function normalizeDecoration(value: Partial<DecorationSettings> & { border?: unknown }): DecorationSettings & { border: FrameBorderId; ornament: OrnamentId } {
   const legacy = value.border === 'kbach-dots' ? 'kbach' : value.border;
   const known = typeof legacy === 'string'
@@ -138,6 +138,90 @@ export function resolvedOrnamentMargin(
     x: valid(poster.ornamentMarginX) ?? uniform,
     y: valid(poster.ornamentMarginY) ?? uniform,
   };
+}
+
+export type PortraitShapeId = 'arch' | 'oval' | 'circle' | 'rounded' | 'hexagon' | 'diamond';
+export const PORTRAIT_SHAPE_IDS: PortraitShapeId[] = ['arch', 'oval', 'circle', 'rounded', 'hexagon', 'diamond'];
+
+export interface PortraitShapeDefinition {
+  id: PortraitShapeId;
+  name: string;
+  hint: string;
+}
+
+export const PORTRAIT_SHAPES: Record<PortraitShapeId, PortraitShapeDefinition> = {
+  arch: { id: 'arch', name: 'Arch', hint: 'Ceremonial arched frame with a rounded crown.' },
+  oval: { id: 'oval', name: 'Oval', hint: 'Soft courtly oval frame.' },
+  circle: { id: 'circle', name: 'Circle', hint: 'Compact circular medallion frame.' },
+  rounded: { id: 'rounded', name: 'Rounded', hint: 'Modern portrait card with soft corners.' },
+  hexagon: { id: 'hexagon', name: 'Hexagon', hint: 'Faceted geometric frame with pointed ends.' },
+  diamond: { id: 'diamond', name: 'Diamond', hint: 'Regal lozenge frame with crisp facets.' },
+};
+
+export type PortraitDecorId = 'none' | 'pedestal' | 'wreath' | 'sunburst' | 'laurel' | 'crown';
+export const PORTRAIT_DECOR_IDS: PortraitDecorId[] = ['none', 'pedestal', 'wreath', 'sunburst', 'laurel', 'crown'];
+
+export interface PortraitDecorDefinition {
+  id: PortraitDecorId;
+  name: string;
+  hint: string;
+}
+
+export const PORTRAIT_DECORS: Record<PortraitDecorId, PortraitDecorDefinition> = {
+  none: { id: 'none', name: 'None', hint: 'A clean frame with no added ornament.' },
+  pedestal: { id: 'pedestal', name: 'Lotus pedestal', hint: 'Golden lotus blossoms resting beneath the portrait.' },
+  wreath: { id: 'wreath', name: 'Gold wreath', hint: 'A laurel wreath encircling the frame.' },
+  sunburst: { id: 'sunburst', name: 'Sunburst halo', hint: 'Radiating ceremonial rays behind the portrait.' },
+  laurel: { id: 'laurel', name: 'Laurel branches', hint: 'Paired leafy branches framing both sides.' },
+  crown: { id: 'crown', name: 'Kbach crown', hint: 'A lotus crown crest above the portrait.' },
+};
+
+export function isPortraitShape(value: unknown): value is PortraitShapeId {
+  return typeof value === 'string' && (PORTRAIT_SHAPE_IDS as string[]).includes(value);
+}
+
+export function isPortraitDecor(value: unknown): value is PortraitDecorId {
+  return typeof value === 'string' && (PORTRAIT_DECOR_IDS as string[]).includes(value);
+}
+
+/** Decorations that suit each portrait frame silhouette. */
+export const PORTRAIT_SHAPE_DECORS: Record<PortraitShapeId, PortraitDecorId[]> = {
+  arch: ['none', 'pedestal', 'wreath', 'sunburst', 'laurel', 'crown'],
+  oval: ['none', 'pedestal', 'sunburst', 'laurel', 'crown'],
+  circle: ['none', 'wreath', 'sunburst', 'laurel'],
+  rounded: ['none', 'pedestal', 'wreath', 'sunburst', 'laurel', 'crown'],
+  hexagon: ['none', 'sunburst', 'crown'],
+  diamond: ['none', 'sunburst', 'laurel', 'crown'],
+};
+
+export function compatiblePortraitDecors(shape: PortraitShapeId): PortraitDecorId[] {
+  return PORTRAIT_SHAPE_DECORS[shape] ?? PORTRAIT_DECOR_IDS;
+}
+
+export function isPortraitDecorCompatible(shape: PortraitShapeId, decor: PortraitDecorId): boolean {
+  return compatiblePortraitDecors(shape).includes(decor);
+}
+
+/** Preferred fallback when a shape change makes the current decoration incompatible. */
+export function defaultPortraitDecorForShape(shape: PortraitShapeId): PortraitDecorId {
+  if (shape === 'arch') return 'pedestal';
+  if (shape === 'oval') return 'laurel';
+  if (shape === 'circle') return 'wreath';
+  if (shape === 'rounded') return 'crown';
+  return 'sunburst';
+}
+
+/** Legacy posters keep the portrait frame their layout used to draw. */
+export function defaultPortraitShapeForLayout(layout: LayoutId): PortraitShapeId {
+  if (layout === 'circle') return 'circle';
+  if (layout === 'arch') return 'arch';
+  return 'oval';
+}
+
+export function defaultPortraitDecorForLayout(layout: LayoutId): PortraitDecorId {
+  if (layout === 'arch') return 'pedestal';
+  if (layout === 'circle') return 'none';
+  return 'laurel';
 }
 
 export type ArtboardFormat = 'print' | 'feed' | 'square' | 'story';
@@ -662,6 +746,10 @@ export interface PosterState extends DecorationSettings {
   /** Color theme; retained as `template` for compatibility with saved workspaces. */
   template: TemplateId;
   layout: LayoutId;
+  /** Portrait frame shape, independent of layout and portrait decoration. */
+  portraitShape: PortraitShapeId;
+  /** Ornament drawn around the portrait, independent of its shape and layout. */
+  portraitDecor: PortraitDecorId;
   /** Output artboard: 2:3 print, 4:5 feed, 1:1 square or 9:16 story. */
   format: ArtboardFormat;
   /** Preview motion preset. Exports stay still until an export path is added. */
@@ -685,6 +773,11 @@ export interface PosterState extends DecorationSettings {
   footer: string;
   photo: string;
   portraitSize: number;
+  /** Independent ornament adjustments around the portrait. */
+  portraitDecorSize: number;
+  portraitDecorX: number;
+  portraitDecorY: number;
+  portraitDecorOpacity: number;
   photoZoom: number;
   photoX: number;
   photoY: number;
@@ -710,36 +803,6 @@ export interface SampleContent {
   content: Pick<PosterState, 'kicker' | 'headline' | 'salutation' | 'title' | 'name' | 'role' | 'message' | 'footer'>;
 }
 
-/** A reusable organisation identity. Applied as one undoable change. */
-export interface BrandKit extends DecorationSettings {
-  id: string;
-  name: string;
-  logo: string | null;
-  showLogo: boolean;
-  template: TemplateId;
-  pattern: PatternId;
-  patternStrength: number;
-  border: BorderId;
-  displayFont: DisplayFontId;
-  bodyFont: BodyFontId;
-  footer: string;
-}
-
-export type RecipeLookId =
-  | 'royal'
-  | 'festive'
-  | 'ruby'
-  | 'emerald'
-  | 'ivory'
-  | 'rose'
-  | 'peacock'
-  | 'saffron'
-  | 'midnight'
-  | 'plum'
-  | 'solemn'
-  | 'mekong'
-  | 'coral';
-
 export interface Recipe {
   id: string;
   occasionId: string;
@@ -749,9 +812,13 @@ export interface Recipe {
   template: TemplateId;
   layout: LayoutId;
   pattern: PatternId;
+  patternStrength: number;
   border: BorderId;
+  ornament: OrnamentId;
   displayFont: DisplayFontId;
   bodyFont: BodyFontId;
+  portraitShape: PortraitShapeId;
+  portraitDecor: PortraitDecorId;
 }
 
 /** Relative so the same build works from `/` (web) and `views://mainview/` (desktop). */
@@ -1017,6 +1084,8 @@ export const DEFAULT_STATE: PosterState = {
   ...DEFAULT_DECORATION,
   template: 'azure',
   layout: 'arch',
+  portraitShape: 'arch',
+  portraitDecor: 'pedestal',
   format: 'print',
   motion: 'ceremonial',
   motionSpeed: 1,
@@ -1028,6 +1097,10 @@ export const DEFAULT_STATE: PosterState = {
   ...SAMPLE_CONTENT[0].content,
   photo: SAMPLE_PHOTO,
   portraitSize: 1,
+  portraitDecorSize: 1,
+  portraitDecorX: 0,
+  portraitDecorY: 0,
+  portraitDecorOpacity: 1,
   photoZoom: 1.08,
   photoX: 0,
   photoY: 0,
@@ -1217,184 +1290,173 @@ export const TEMPLATES: Record<
   },
 };
 
+/**
+ * The complete decorative half of a preset: palette (`template`) plus
+ * background pattern, frame/ornament, portrait framing and typefaces.
+ * Applied together from Style → Decorative style and from Quick Start.
+ */
+export const DECORATIVE_STYLE_DEFAULTS: Record<
+  TemplateId,
+  {
+    ornament: OrnamentId;
+    displayFont: DisplayFontId;
+    bodyFont: BodyFontId;
+    portraitShape: PortraitShapeId;
+    portraitDecor: PortraitDecorId;
+    patternStrength: number;
+  }
+> = {
+  azure: {
+    ornament: 'kbach', displayFont: 'moul', bodyFont: 'noto-serif',
+    portraitShape: 'arch', portraitDecor: 'pedestal', patternStrength: 1,
+  },
+  emerald: {
+    ornament: 'kbach', displayFont: 'preahvihear', bodyFont: 'koh-santepheap',
+    portraitShape: 'oval', portraitDecor: 'laurel', patternStrength: 1,
+  },
+  'emerald-blessing': {
+    ornament: 'kbach', displayFont: 'moul', bodyFont: 'noto-serif',
+    portraitShape: 'circle', portraitDecor: 'wreath', patternStrength: 1,
+  },
+  ruby: {
+    ornament: 'kbach', displayFont: 'bayon', bodyFont: 'battambang',
+    portraitShape: 'oval', portraitDecor: 'crown', patternStrength: 1,
+  },
+  midnight: {
+    ornament: 'kbach', displayFont: 'moul', bodyFont: 'noto-serif',
+    portraitShape: 'arch', portraitDecor: 'pedestal', patternStrength: 1,
+  },
+  plum: {
+    ornament: 'kbach', displayFont: 'angkor', bodyFont: 'hanuman',
+    portraitShape: 'oval', portraitDecor: 'crown', patternStrength: 1,
+  },
+  ivory: {
+    ornament: 'kbach', displayFont: 'noto-serif', bodyFont: 'noto-sans',
+    portraitShape: 'oval', portraitDecor: 'laurel', patternStrength: 1,
+  },
+  saffron: {
+    ornament: 'kbach', displayFont: 'bayon', bodyFont: 'kantumruy',
+    portraitShape: 'circle', portraitDecor: 'wreath', patternStrength: 1,
+  },
+  peacock: {
+    ornament: 'kbach', displayFont: 'kdam-thmor', bodyFont: 'koh-santepheap',
+    portraitShape: 'oval', portraitDecor: 'sunburst', patternStrength: 1,
+  },
+  rose: {
+    ornament: 'kbach', displayFont: 'freehand', bodyFont: 'kantumruy',
+    portraitShape: 'arch', portraitDecor: 'crown', patternStrength: 1,
+  },
+  mekong: {
+    ornament: 'river-scroll', displayFont: 'moul', bodyFont: 'noto-serif',
+    portraitShape: 'circle', portraitDecor: 'sunburst', patternStrength: 1,
+  },
+  coral: {
+    ornament: 'botanical', displayFont: 'noto-serif', bodyFont: 'noto-sans',
+    portraitShape: 'oval', portraitDecor: 'laurel', patternStrength: 1,
+  },
+};
+
+export type DecorativeStylePatch = Pick<
+  PosterState,
+  | 'template'
+  | 'layout'
+  | 'pattern'
+  | 'patternStrength'
+  | 'border'
+  | 'ornament'
+  | 'displayFont'
+  | 'bodyFont'
+  | 'portraitShape'
+  | 'portraitDecor'
+>;
+
+export function decorativeStylePatch(template: TemplateId): DecorativeStylePatch {
+  const preset = TEMPLATES[template];
+  const extras = DECORATIVE_STYLE_DEFAULTS[template];
+  const portraitDecor = isPortraitDecorCompatible(extras.portraitShape, extras.portraitDecor)
+    ? extras.portraitDecor
+    : defaultPortraitDecorForShape(extras.portraitShape);
+  return {
+    template,
+    layout: preset.layout,
+    pattern: preset.pattern,
+    patternStrength: extras.patternStrength,
+    border: 'frame',
+    ornament: extras.ornament,
+    displayFont: extras.displayFont,
+    bodyFont: extras.bodyFont,
+    portraitShape: extras.portraitShape,
+    portraitDecor,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /*  Curated occasion recipes                                           */
 /* ------------------------------------------------------------------ */
 
-interface RecipeLook extends Omit<Recipe, 'id' | 'occasionId' | 'label' | 'khmerLabel' | 'description'> {
-  lookLabel: string;
-  lookKhmer: string;
-}
-
-const RECIPE_LOOKS: Record<RecipeLookId, RecipeLook> = {
-  mekong: {
-    lookLabel: 'Moonlit Mekong',
-    lookKhmer: 'ចន្ទរាត្រីមេគង្គ',
-    template: 'mekong',
-    layout: 'circle',
-    pattern: 'river-ripples',
-    border: 'river-scroll',
-    displayFont: 'moul',
-    bodyFont: 'noto-serif',
-  },
-  coral: {
-    lookLabel: 'Coral Paper',
-    lookKhmer: 'ក្រដាសផ្កាថ្ម',
-    template: 'coral',
-    layout: 'editorial',
-    pattern: 'petal-margins',
-    border: 'botanical',
-    displayFont: 'noto-serif',
-    bodyFont: 'noto-sans',
-  },
-  royal: {
-    lookLabel: 'Royal Classic',
-    lookKhmer: 'រាជបុរាណ',
-    template: 'azure',
-    layout: 'arch',
-    pattern: 'lattice',
-    border: 'kbach',
-    displayFont: 'moul',
-    bodyFont: 'noto-serif',
-  },
-  festive: {
-    lookLabel: 'Festive Court',
-    lookKhmer: 'បុណ្យរាជវាំង',
-    template: 'ruby',
-    layout: 'oval',
-    pattern: 'weave-sunburst',
-    border: 'kbach',
-    displayFont: 'moul',
-    bodyFont: 'battambang',
-  },
-  ruby: {
-    lookLabel: 'Ruby Celebration',
-    lookKhmer: 'គុសុមជ័យ',
-    template: 'ruby',
-    layout: 'oval',
-    pattern: 'weave-sunburst',
-    border: 'kbach',
-    displayFont: 'bayon',
-    bodyFont: 'battambang',
-  },
-  emerald: {
-    lookLabel: 'Emerald Court',
-    lookKhmer: 'មរកតរាជវាំង',
-    template: 'emerald',
-    layout: 'oval',
-    pattern: 'weave',
-    border: 'kbach',
-    displayFont: 'preahvihear',
-    bodyFont: 'koh-santepheap',
-  },
-  ivory: {
-    lookLabel: 'Ivory Editorial',
-    lookKhmer: 'អក្សរសាស្ត្រសូត្រ',
-    template: 'ivory',
-    layout: 'editorial',
-    pattern: 'paper',
-    border: 'kbach',
-    displayFont: 'noto-serif',
-    bodyFont: 'noto-sans',
-  },
-  rose: {
-    lookLabel: 'Rose Arch',
-    lookKhmer: 'ក្លោងផ្កាកុលាប',
-    template: 'rose',
-    layout: 'arch',
-    pattern: 'rose-arches',
-    border: 'kbach',
-    displayFont: 'freehand',
-    bodyFont: 'kantumruy',
-  },
-  peacock: {
-    lookLabel: 'Peacock Star',
-    lookKhmer: 'ក្ងោករស្មី',
-    template: 'peacock',
-    layout: 'oval',
-    pattern: 'peacock-stars',
-    border: 'kbach',
-    displayFont: 'kdam-thmor',
-    bodyFont: 'koh-santepheap',
-  },
-  saffron: {
-    lookLabel: 'Saffron Blessing',
-    lookKhmer: 'ស្នោរជូនពរ',
-    template: 'saffron',
-    layout: 'circle',
-    pattern: 'saffron-bloom',
-    border: 'kbach',
-    displayFont: 'bayon',
-    bodyFont: 'kantumruy',
-  },
-  midnight: {
-    lookLabel: 'Midnight Gold',
-    lookKhmer: 'ខ្មៅមាសប្រណីត',
-    template: 'midnight',
-    layout: 'arch',
-    pattern: 'lattice-sunburst',
-    border: 'kbach',
-    displayFont: 'moul',
-    bodyFont: 'noto-serif',
-  },
-  plum: {
-    lookLabel: 'Royal Plum',
-    lookKhmer: 'ស្វាយរាជវាំង',
-    template: 'plum',
-    layout: 'oval',
-    pattern: 'weave-sunburst',
-    border: 'kbach',
-    displayFont: 'angkor',
-    bodyFont: 'hanuman',
-  },
-  solemn: {
-    lookLabel: 'Solemn',
-    lookKhmer: 'ស្ងប់ស្ងាត់',
-    template: 'midnight',
-    layout: 'editorial',
-    pattern: 'paper',
-    border: 'frame',
-    displayFont: 'noto-serif',
-    bodyFont: 'noto-serif',
-  },
-};
-
-const OCCASION_LOOKS: Record<string, RecipeLookId[]> = {
-  'new-year': ['royal', 'festive'],
+/** Preferred decorative styles shown first for each occasion; every style remains available. */
+const OCCASION_STYLE_ORDER: Record<string, TemplateId[]> = {
+  'new-year': ['azure', 'ruby'],
   'pchum-ben': ['emerald', 'ivory'],
-  'water-festival': ['peacock', 'royal', 'mekong'],
+  'water-festival': ['peacock', 'azure', 'mekong'],
   'visak-bochea': ['ivory', 'emerald'],
   'womens-day': ['rose', 'saffron'],
   birthday: ['saffron', 'ruby'],
   graduation: ['midnight', 'ivory'],
   retirement: ['ivory', 'emerald'],
-  housewarming: ['festive', 'royal'],
+  housewarming: ['ruby', 'azure'],
   appreciation: ['ivory', 'peacock', 'coral'],
   appointment: ['emerald', 'midnight'],
   wedding: ['rose', 'ivory'],
   anniversary: ['rose', 'plum'],
-  condolence: ['ivory', 'solemn'],
+  condolence: ['ivory', 'midnight'],
 };
 
+const STYLE_IDS = Object.keys(TEMPLATES) as TemplateId[];
+
 export const RECIPES: Recipe[] = SAMPLE_CONTENT.flatMap((sample) => {
-  const looks = OCCASION_LOOKS[sample.id] ?? (['royal', 'ivory'] as [RecipeLookId, RecipeLookId]);
-  return looks.map((lookId) => {
-    const look = RECIPE_LOOKS[lookId];
+  const preferred = OCCASION_STYLE_ORDER[sample.id] ?? [];
+  const ordered = [
+    ...preferred.filter((template) => STYLE_IDS.includes(template)),
+    ...STYLE_IDS.filter((template) => !preferred.includes(template)),
+  ];
+  return ordered.map((template) => {
+    const style = decorativeStylePatch(template);
+    const preset = TEMPLATES[template];
     return {
-      id: `${sample.id}-${lookId}`,
+      id: `${sample.id}-${template}`,
       occasionId: sample.id,
-      label: `${sample.label} · ${look.lookLabel}`,
-      khmerLabel: `${sample.khmerLabel} · ${look.lookKhmer}`,
-      description: `${sample.description} ${TEMPLATES[look.template].name} look.`,
-      template: look.template,
-      layout: look.layout,
-      pattern: look.pattern,
-      border: look.border,
-      displayFont: look.displayFont,
-      bodyFont: look.bodyFont,
+      label: `${sample.label} · ${preset.name}`,
+      khmerLabel: `${sample.khmerLabel} · ${preset.khmerName}`,
+      description: `${sample.description} ${preset.name} decorative style.`,
+      template,
+      layout: style.layout,
+      pattern: style.pattern,
+      patternStrength: style.patternStrength,
+      border: style.border,
+      ornament: style.ornament,
+      displayFont: style.displayFont,
+      bodyFont: style.bodyFont,
+      portraitShape: style.portraitShape,
+      portraitDecor: style.portraitDecor,
     };
   });
 });
+
+export function recipeStylePatch(recipe: Recipe): DecorativeStylePatch {
+  return {
+    template: recipe.template,
+    layout: recipe.layout,
+    pattern: recipe.pattern,
+    patternStrength: recipe.patternStrength,
+    border: 'frame',
+    ornament: recipe.ornament,
+    displayFont: recipe.displayFont,
+    bodyFont: recipe.bodyFont,
+    portraitShape: recipe.portraitShape,
+    portraitDecor: recipe.portraitDecor,
+  };
+}
 
 export function recipesForOccasion(occasionId: string): Recipe[] {
   return RECIPES.filter((recipe) => recipe.occasionId === occasionId);

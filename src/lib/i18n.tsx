@@ -80,7 +80,7 @@ const KM: Record<string, string> = {
   Portrait: 'រូបថត',
   'Message controls': 'ការគ្រប់គ្រងសារ',
   'Message sections': 'ផ្នែកសារ',
-  'Occasion & opening': 'ឱកាស និងបន្ទាត់បើក',
+  'Occasion & opening': 'ព្រឹត្តិការណ៍ និងបន្ទាត់បើក',
   Recipient: 'អ្នកទទួល',
   'Wishes & sign-off': 'សារជូនពរ និងសារបញ្ចប់',
   'Set the opening line and headline.': 'កំណត់បន្ទាត់បើក និងចំណងជើក។',
@@ -90,7 +90,6 @@ const KM: Record<string, string> = {
   '{count} fields': '{count} ប្រអប់',
   '{count} sections': '{count} ផ្នែក',
   '{count} saved': 'បានរក្សាទុក {count}',
-  'Save a reusable identity': 'រក្សាទុកអត្តសញ្ញាណប្រើឡើងវិញ',
   'Style sections': 'ផ្នែករចនាបថ',
   'Format & motion': 'ទម្រង់ និងចលនា',
   'Layout & spacing': 'ប្លង់ និងចន្លោះ',
@@ -105,6 +104,30 @@ const KM: Record<string, string> = {
   'Choose the mark at the foot of the poster.': 'ជ្រើសសញ្ញានៅផ្នែកក្រោយផ្ទាំងរូបភាព។',
   'Style controls': 'ការគ្រប់គ្រងរចនាបថ',
   'Portrait controls': 'ការគ្រប់គ្រងរូបថត',
+  'Portrait shape': 'រាងរូបថត',
+  'Portrait decoration': 'ក្បាច់រូបថត',
+  'Choose the photo frame shape. It stays independent of the layout and decoration.':
+    'ជ្រើសរើសរាងស៊ុមរូបថត។ វាដាច់ដោយឡែកពីប្លង់ និងក្បាច់រូបថត។',
+  'Add an ornament around the portrait. It works with every shape and layout.':
+    'បន្ថែមក្បាច់ជុំវិញរូបថត។ វាប្រើបានជាមួយគ្រប់រាង និងប្លង់។',
+  'Available decorations depend on the selected portrait shape.':
+    'ក្បាច់ដែលអាចប្រើបានអាស្រ័យលើរាងរូបថតដែលបានជ្រើស។',
+  'Arch': 'ក្លោងទ្វារ',
+  'Oval': 'រាងមូលវែង',
+  'Circle': 'រង្វង់',
+  'Rounded': 'ជ្រុងមូល',
+  'Hexagon': 'ឆកោណ',
+  'Diamond': 'ពេជ្រ',
+  'Lotus pedestal': 'ផ្កាឈូកមូលដ្ឋាន',
+  'Gold wreath': 'កម្រងមាស',
+  'Sunburst halo': 'ពន្លឺព្រះអាទិត្យ',
+  'Laurel branches': 'មែកឈើចម្រុង',
+  'Kbach crown': 'មកុដក្បាច់',
+  'Decoration size': 'ទំហំក្បាច់រូបថត',
+  'Horizontal offset': 'ផ្លាស់ទីផ្តេក',
+  'Vertical offset': 'ផ្លាស់ទីបញ្ឈរ',
+  'Decoration opacity': 'ភាពស្រអាប់ក្បាច់រូបថត',
+  'Reset decoration adjustments': 'កំណត់ការលៃតម្រូវក្បាច់ឡើងវិញ',
   'Live preview': 'មើលជាមុនផ្ទាល់',
   'Zoom out': 'បង្រួម',
   'Zoom in': 'ពង្រីក',
@@ -138,8 +161,8 @@ const KM: Record<string, string> = {
   // Hints and controls
   'Choose a traditional message, then make it your own.': 'ជ្រើសរើសសារប្រពៃណី បន្ទាប់មកកែសម្រួលតាមអ្នក។',
   'Edit each line below. Press Enter to add a line break.': 'កែសម្រួលជួរនីមួយៗខាងក្រោម។ ចុច Enter ដើម្បីបន្ថែមបន្ទាត់ថ្មី។',
-  'Choose a signature palette and motif. Picking one sets theme, pattern and border together; every style works with all four layouts.':
-    'ជ្រើសរើសពណ៌ និងលំនាំសម្គាល់។ ការជ្រើសរើសមួយនឹងកំណត់ពណ៌ លំនាំ និងស៊ុមជាមួយគ្នា។ រចនាបថទាំងអស់ប្រើបានជាមួយប្លង់ទាំងបួន។',
+  'Choose a complete decorative style. Picking one sets palette, background pattern, frame, ornaments, portrait shape and typefaces together.':
+    'ជ្រើសរើសរចនាបថលម្អពេញលេញ។ ការជ្រើសរើសមួយនឹងកំណត់ពណ៌ លំនាំផ្ទៃ ស៊ុម ក្បាច់ រាងរូបថត និងពុម្ពអក្សរជាមួយគ្នា។',
   'Move blocks within the stacks this layout supports. Auto-fit keeps everything inside the frame.':
     'ផ្លាស់ទីប្លុកអត្ថបទក្នុងជង់ដែលប្លង់នេះគាំទ្រ។ ការសមទំហំស្វ័យប្រវត្តិរក្សាអ្វីៗក្នុងស៊ុម។',
   'All message text shares one base size and one modular scale; each role sits on a scale step and the active layout and theme set the ratio. 100% means the default for that role.':
@@ -173,7 +196,7 @@ const KM: Record<string, string> = {
 
   // Fields and roles
   'Opening line': 'បន្ទាត់បើក',
-  'Occasion / headline': 'ឱកាស / ចំណងជើង',
+  'Occasion / headline': 'ព្រឹត្តិការណ៍ / ចំណងជើង',
   'Addressed to': 'ជូនចំពោះ',
   Title: 'គោរមងារ',
   Position: 'តំណែង',
@@ -428,7 +451,7 @@ const KM: Record<string, string> = {
   'App installed. You can open Choun Por from your home screen.':
     'បានដំឡើងកម្មវិធី។ អ្នកអាចបើក Choun Por ពីអេក្រង់ដើម។',
 
-  // P0: artboards, brand kits, quick start, batch
+  // P0: artboards, quick start, batch
   'Export image': 'នាំចេញរូបភាព',
   'Export {format}': 'នាំចេញ {format}',
   Image: 'រូបភាព',
@@ -447,43 +470,19 @@ const KM: Record<string, string> = {
   'Stories, Reels and TikTok covers': 'ស្តូរី Reels និងគម្រប TikTok',
   'Switch the output format without retyping. The layout reflows for each ratio; text and portraits stay editable.':
     'ប្តូរទម្រង់នាំចេញដោយមិនបាច់វាយឡើងវិញ។ ប្លង់នឹងសមតាមសមាមាត្រនីមួយៗ ហើយអត្ថបទ និងរូបថតនៅតែកែបាន។',
-  'Start with an occasion': 'ចាប់ផ្តើមតាមឱកាស',
-  'Browse all {count} occasions & looks': 'មើលឱកាស និងរចនាបថទាំង {count}',
-  'Pick an occasion, choose a curated look, and make it your own. Everything stays editable.':
-    'ជ្រើសរើសឱកាស រួចជ្រើសរចនាបថដែលបានរៀបចំ ហើយកែតាមអ្នក។ អ្វីៗនៅតែកែបាន។',
-  Occasions: 'ឱកាស',
-  'Selected occasion': 'ឱកាសដែលបានជ្រើស',
-  '{count} curated looks': 'រចនាបថរៀបចំរួច {count}',
+  'Start with a preset': 'ចាប់ផ្តើមតាមរូបមន្ត',
+  'Browse all {count} occasions & looks': 'មើលព្រឹត្តិការណ៍ និងរចនាបថទាំង {count}',
+  'Each preset pairs occasion-ready Khmer copy with a complete decorative style — palette, pattern, frame and type. Everything stays editable.':
+    'រូបមន្តនីមួយៗផ្គូផ្គងសារខ្មែរដែលត្រៀមរួចសម្រាប់ព្រឹត្តិការណ៍ ជាមួយរចនាបថលម្អពេញលេញ — ពណ៌ លំនាំ ស៊ុម និងពុម្ពអក្សរ។ អ្វីៗនៅតែកែបាន។',
+  Occasions: 'ព្រឹត្តិការណ៍',
+  'Selected occasion': 'ព្រឹត្តិការណ៍ដែលបានជ្រើស',
+  '{count} presets': 'រូបមន្ត {count}',
   'Create poster': 'បង្កើតផ្ទាំងរូបភាព',
   'Apply full recipe': 'ប្រើរូបមន្តពេញលេញ',
   'Style only': 'រចនាបថតែប៉ុណ្ណោះ',
   'Created “{name}” from the “{recipe}” recipe.': 'បានបង្កើត “{name}” ពីរូបមន្ត “{recipe}”។',
   'Applied the “{recipe}” recipe. Press Undo to restore your previous design.':
     'បានប្រើរូបមន្ត “{recipe}”។ ចុច ត្រឡប់ក្រោយ ដើម្បីស្តារការរចនាមុន។',
-  'Brand kit': 'ឈុតម៉ាក',
-  'Brand kit name': 'ឈ្មោះឈុតម៉ាក',
-  'Save this poster’s logo, fonts, colours, pattern and sign-off as a reusable kit for your organisation or client.':
-    'រក្សាទុកឡូហ្គោ ពុម្ពអក្សរ ពណ៌ លំនាំ និងសារបញ្ចប់របស់ផ្ទាំងនេះជាឈុតដែលអាចប្រើឡើងវិញបានសម្រាប់ស្ថាប័ន ឬអតិថិជន។',
-  'Apply identity': 'ប្រើអត្តសញ្ញាណ',
-  'Apply full style': 'ប្រើរចនាបថពេញលេញ',
-  'Save current': 'រក្សាទុកបច្ចុប្បន្ន',
-  'Delete brand kit': 'លុបឈុតម៉ាក',
-  'No brand kits yet. Save the current poster to create your first one.':
-    'មិនទាន់មានឈុតម៉ាកទេ។ រក្សាទុកផ្ទាំងបច្ចុប្បន្នដើម្បីបង្កើតឈុតដំបូង។',
-  'Kit name, e.g. Ministry seal': 'ឈ្មោះឈុត ឧ. ត្រាក្រសួង',
-  'Give this brand kit a name first.': 'សូមដាក់ឈ្មោះឈុតម៉ាកជាមុនសិន។',
-  'Saved brand kit “{name}” from the current poster.': 'បានរក្សាទុកឈុតម៉ាក “{name}” ពីផ្ទាំងបច្ចុប្បន្ន។',
-  'Applied brand kit “{name}” ({mode}). Press Undo to restore the previous design.':
-    'បានប្រើឈុតម៉ាក “{name}” ({mode})។ ចុច ត្រឡប់ក្រោយ ដើម្បីស្តារការរចនាមុន។',
-  'full style': 'រចនាបថពេញលេញ',
-  'identity only': 'អត្តសញ្ញាណតែប៉ុណ្ណោះ',
-  'Delete brand kit “{name}”? Posters that already use it are not changed.':
-    'លុបឈុតម៉ាក “{name}” មែនទេ? ផ្ទាំងដែលបានប្រើវារួចមិនផ្លាស់ប្តូរទេ។',
-  'Deleted brand kit “{name}”.': 'បានលុបឈុតម៉ាក “{name}”។',
-  'You can keep up to {max} brand kits. Delete an unused kit first.':
-    'អ្នកអាចរក្សាឈុតម៉ាកបានរហូតដល់ {max}។ សូមលុបឈុតដែលមិនប្រើជាមុនសិន។',
-  'Imported {count} poster(s) and {kits} brand kit(s). {skipped} skipped because the library is full.':
-    'បាននាំចូលផ្ទាំងរូបភាព {count} និងឈុតម៉ាក {kits}។ រំលង {skipped} ព្រោះបណ្ណាល័យពេញ។',
   'Batch posters': 'ផ្ទាំងរូបភាពជាបាច់',
   'Batch posters…': 'ផ្ទាំងរូបភាពជាបាច់…',
   'Personalise this design for a list of recipients': 'កែរចនានេះសម្រាប់បញ្ជីអ្នកទទួល',
@@ -548,7 +547,12 @@ const KM: Record<string, string> = {
     'អ្នកអាចរក្សាកំណែសារបញ្ចប់បានរហូតដល់ {max}។ សូមលុបកំណែដែលមិនប្រើជាមុនសិន។',
   'Version name': 'ឈ្មោះកំណែ',
   'Optional · used in export file names': 'ស្រេចចិត្ត · ប្រើក្នុងឈ្មោះឯកសារនាំចេញ',
+  'Optional · shown in the recipient picker': 'ស្រេចចិត្ត · បង្ហាញនៅពេលជ្រើសអ្នកទទួល',
+  'Shown at the foot of the poster': 'បង្ហាញនៅផ្នែកខាងក្រោមនៃផ្ទាំងរូបភាព',
   'e.g. Organising committee': 'ឧ. គណៈកម្មាធិការរៀបចំពិធី',
+  'e.g. Ministry of Education': 'ឧ. ក្រសួងអប់រំ',
+  'Profile name': 'ឈ្មោះប្រវត្តិរូប',
+  'Uploading…': 'កំពុងបញ្ចូល…',
   'Export sign-off versions…': 'នាំចេញកំណែសារបញ្ចប់…',
   'One poster, {count} sign-off versions': 'ផ្ទាំងរូបភាពមួយ កំណែសារបញ្ចប់ {count}',
   'Export sign-off versions': 'នាំចេញកំណែសារបញ្ចប់',
@@ -589,7 +593,6 @@ const KM: Record<string, string> = {
   'Posters that already use it are not changed.': 'ផ្ទាំងរូបភាពដែលបានប្រើវារួចមិនផ្លាស់ប្តូរទេ។',
   'Delete sign-off message “{name}”?': 'លុបសារបញ្ចប់ “{name}” មែនទេ?',
   'Delete recipient “{name}”?': 'លុបអ្នកទទួល “{name}” មែនទេ?',
-  'Delete brand kit “{name}”?': 'លុបឈុតម៉ាក “{name}” មែនទេ?',
   'Delete sign-off message “{name}”? Posters that already use it are not changed.':
     'លុបសារបញ្ចប់ “{name}” មែនទេ? ផ្ទាំងរូបភាពដែលបានប្រើវារួចមិនផ្លាស់ប្តូរទេ។',
   'Deleted sign-off message “{name}”.': 'បានលុបសារបញ្ចប់ “{name}”។',
@@ -597,10 +600,8 @@ const KM: Record<string, string> = {
     'អ្នកអាចរក្សាសារបញ្ចប់បានរហូតដល់ {max}។ សូមលុបសារដែលមិនប្រើជាមុនសិន។',
   'No saved sign-offs yet. Add one to reuse it across posters and export versions.':
     'មិនទាន់មានសារបញ្ចប់ដែលបានរក្សាទុកទេ។ បន្ថែមមួយដើម្បីប្រើឡើងវិញលើគ្រប់ផ្ទាំងរូបភាព និងនាំចេញច្រើនកំណែ។',
-  'Imported {count} poster(s), {kits} brand kit(s) and {signoffs} sign-off message(s). {skipped} skipped because a limit was reached.':
-    'បាននាំចូលផ្ទាំងរូបភាព {count} ឈុតម៉ាក {kits} និងសារបញ្ចប់ {signoffs}។ រំលង {skipped} ព្រោះដល់ដែនកំណត់។',
-  'Imported {count} poster(s), {kits} brand kit(s), {signoffs} sign-off message(s) and {recipients} recipient(s). {skipped} skipped because a limit was reached.':
-    'បាននាំចូលផ្ទាំងរូបភាព {count} ឈុតម៉ាក {kits} សារបញ្ចប់ {signoffs} និងអ្នកទទួល {recipients}។ រំលង {skipped} ព្រោះដល់ដែនកំណត់។',
+  'Imported {count} poster(s), {signoffs} sign-off message(s) and {recipients} recipient(s). {skipped} skipped because a limit was reached.':
+    'បាននាំចូលផ្ទាំងរូបភាព {count} សារបញ្ចប់ {signoffs} និងអ្នកទទួល {recipients}។ រំលង {skipped} ព្រោះដល់ដែនកំណត់។',
   Info: 'ព័ត៌មាន',
   'Reusable details': 'ព័ត៌មានដែលអាចប្រើឡើងវិញ',
   'Info management': 'គ្រប់គ្រងព័ត៌មាន',

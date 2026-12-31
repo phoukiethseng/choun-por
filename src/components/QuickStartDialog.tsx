@@ -3,10 +3,10 @@ import { ArrowRight, Check, LayoutTemplate, Sparkles, X } from 'lucide-react';
 import {
   ARTBOARDS,
   DEFAULT_DECORATION,
-  FRAME_IDS,
   SAMPLE_CONTENT,
   SAMPLE_PHOTO,
   TEMPLATES,
+  recipeStylePatch,
   recipesForOccasion,
   type ArtboardFormat,
   type PosterState,
@@ -29,23 +29,18 @@ interface QuickStartDialogProps {
 
 function recipePoster(sample: SampleContent, recipe: Recipe, format: ArtboardFormat): PosterState {
   return {
-    template: recipe.template,
-    layout: recipe.layout,
+    ...DEFAULT_DECORATION,
+    ...recipeStylePatch(recipe),
     format,
     motion: 'ceremonial',
     motionSpeed: 1,
-    pattern: recipe.pattern,
-    patternStrength: 1,
-    ...DEFAULT_DECORATION,
-    border: 'frame',
-    ornament: recipe.border === 'corners' ? 'kbach'
-      : (FRAME_IDS as readonly string[]).includes(recipe.border) ? 'none'
-        : recipe.border as PosterState['ornament'],
-    displayFont: recipe.displayFont,
-    bodyFont: recipe.bodyFont,
     ...sample.content,
     photo: SAMPLE_PHOTO,
     portraitSize: 1,
+    portraitDecorSize: 1,
+    portraitDecorX: 0,
+    portraitDecorY: 0,
+    portraitDecorOpacity: 1,
     photoZoom: 1.08,
     photoX: 0,
     photoY: 0,
@@ -119,8 +114,8 @@ export function QuickStartDialog({ open, onClose, mode, format, onApply }: Quick
           <div className="modal__title">
             <span className="modal__icon"><LayoutTemplate size={18} /></span>
             <div>
-              <h2 id="quickstart-title">{t('Start with an occasion')}</h2>
-              <p>{t('Pick an occasion, choose a curated look, and make it your own. Everything stays editable.')}</p>
+              <h2 id="quickstart-title">{t('Start with a preset')}</h2>
+              <p>{t('Each preset pairs occasion-ready Khmer copy with a complete decorative style — palette, pattern, frame and type. Everything stays editable.')}</p>
             </div>
           </div>
           <button type="button" className="icon-btn modal__close" onClick={onClose} aria-label={t('Close')}>
@@ -161,7 +156,7 @@ export function QuickStartDialog({ open, onClose, mode, format, onApply }: Quick
                 <p>{t(selected.description)}</p>
               </div>
               <span className="quickstart-count">
-                <Sparkles size={13} /> {t('{count} curated looks', { count: recipes.length })}
+                <Sparkles size={13} /> {t('{count} presets', { count: recipes.length })}
               </span>
             </div>
 

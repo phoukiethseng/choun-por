@@ -38,7 +38,7 @@ Validation: 64 default-copy combinations (four families × four layouts × four 
 
 ## Independent border and ornament controls
 
-Border style is now independent from ornament choice. Border inset/gap/thickness/opacity and ornament size/margin/opacity/placement are persisted per poster and brand kit. Content padding adjusts the safe reading area and triggers text re-fit. Legacy combined `border` values migrate to `border: frame` plus the matching ornament; new `ornament` values take precedence.
+Border style is now independent from ornament choice. Border inset/gap/thickness/opacity and ornament size/margin/opacity/placement are persisted per poster. Content padding adjusts the safe reading area and triggers text re-fit. Legacy combined `border` values migrate to `border: frame` plus the matching ornament; new `ornament` values take precedence.
 
 ![Custom border, ornament and padding settings](previews/decoration-settings.png)
 

@@ -11,6 +11,8 @@ import {
   modularTypeScale,
   orderBlocks,
   decorationGeometry,
+  defaultPortraitDecorForShape,
+  isPortraitDecorCompatible,
   resolvedBorderInset,
   resolvedOrnamentMargin,
   type BorderId,
@@ -29,6 +31,9 @@ import {
   LotusPedestal,
   PaperGrain,
   PeacockStars,
+  PortraitCrown,
+  PortraitLaurel,
+  PortraitSunburst,
   RoseArches,
   RiverRipples,
   PetalMargins,
@@ -129,6 +134,10 @@ function layoutStyle(poster: PosterState): CSSProperties {
     '--poster-h': `${artboard.height}px`,
     '--motion-unit': `${1 / Math.max(0.5, poster.motionSpeed ?? 1)}s`,
     '--portrait-size': poster.portraitSize ?? 1,
+    '--portrait-decor-scale': poster.portraitDecorSize ?? 1,
+    '--portrait-decor-x': `${poster.portraitDecorX ?? 0}px`,
+    '--portrait-decor-y': `${poster.portraitDecorY ?? 0}px`,
+    '--portrait-decor-opacity': poster.portraitDecorOpacity ?? 1,
     '--block-gap': `${poster.blockGap ?? 14}px`,
     '--recipient-gap': `${poster.recipientGap ?? 6}px`,
     '--copy-line-height': poster.lineHeight ?? 1.75,
@@ -452,27 +461,33 @@ function Portrait({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
   const pointer = interactive ? onPhotoPointerDown : undefined;
   const active = interactive ? 'is-interactive' : '';
   const tone = poster.template === 'ivory' || poster.template === 'coral' ? 'bronze' : 'gold';
+  const shape = poster.portraitShape;
+  const decor = isPortraitDecorCompatible(shape, poster.portraitDecor)
+    ? poster.portraitDecor
+    : defaultPortraitDecorForShape(shape);
   return (
-    <div className="composition-portrait">
-      {poster.layout === 'arch' ? (
-        <div className="composition-frame composition-frame--arch">
-          <div className={`az-arch ${active}`} onPointerDown={pointer}>
-            <div className="az-arch-inner">{image}<div className="az-arch-shade" /></div>
+    <div
+      className="composition-portrait"
+      data-portrait-shape={shape}
+      data-portrait-decor={decor}
+    >
+      <div className={`composition-frame composition-frame--${shape}`}>
+        <div className={`portrait-ring ${active}`} onPointerDown={pointer}>
+          <div className="portrait-clip">
+            {image}
+            <div className="portrait-shade" />
           </div>
-          <LotusPedestal className="az-pedestal" />
         </div>
-      ) : poster.layout === 'circle' ? (
-        <div className={`composition-frame composition-frame--circle ${active}`} onPointerDown={pointer}>
-          <div className="bl-photo-clip">{image}</div>
-        </div>
-      ) : (
-        <div className="composition-frame composition-frame--oval">
-          <div className={`oval-photo-ring ${active}`} onPointerDown={pointer}>
-            <div className="oval-photo-clip">{image}<div className="oval-photo-shade" /></div>
+        {decor !== 'none' ? (
+          <div className={`portrait-decor-layer portrait-decor-layer--${decor}`}>
+            {decor === 'sunburst' ? <PortraitSunburst tone={tone} className="portrait-decor" /> : null}
+            {decor === 'pedestal' ? <LotusPedestal className="portrait-decor" /> : null}
+            {decor === 'wreath' ? <EmeraldWreath tone={tone} className="portrait-decor" /> : null}
+            {decor === 'laurel' ? <PortraitLaurel tone={tone} className="portrait-decor" /> : null}
+            {decor === 'crown' ? <PortraitCrown tone={tone} className="portrait-decor" /> : null}
           </div>
-          <EmeraldWreath tone={tone} className="oval-wreath" />
-        </div>
-      )}
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -511,7 +526,9 @@ export function PosterRenderer(props: TemplateProps) {
   const typography = useFitText([
     poster.kicker, poster.headline, poster.salutation, honoreeName, poster.role,
     poster.message, poster.footer, poster.textScale, poster.displayFont,
-    poster.bodyFont, poster.portraitSize, poster.showLogo, layout, template, format,
+    poster.bodyFont, poster.portraitSize, poster.portraitShape, poster.portraitDecor,
+    poster.portraitDecorSize, poster.portraitDecorX, poster.portraitDecorY, poster.portraitDecorOpacity,
+    poster.showLogo, layout, template, format,
     poster.textSizes, poster.textOrder, poster.blockGap, poster.recipientGap, poster.lineHeight,
     poster.contentPaddingX, poster.contentPaddingY,
     poster.border, poster.ornament, poster.borderInset, poster.borderInsetX, poster.borderInsetY,
@@ -521,6 +538,9 @@ export function PosterRenderer(props: TemplateProps) {
     : layout === 'editorial' ? 'ivory'
       : layout === 'circle' ? 'emerald-blessing'
         : (template === 'ruby' || template === 'plum' ? template : 'emerald');
+  const portraitDecor = isPortraitDecorCompatible(poster.portraitShape, poster.portraitDecor)
+    ? poster.portraitDecor
+    : defaultPortraitDecorForShape(poster.portraitShape);
 
   const text = (role: TextRoleId) => (
     <Text key={role} role={role}>
@@ -552,6 +572,8 @@ export function PosterRenderer(props: TemplateProps) {
       data-template={template}
       data-theme={template}
       data-layout={layout}
+      data-portrait-shape={poster.portraitShape}
+      data-portrait-decor={portraitDecor}
       data-format={format}
       data-motion={poster.motion}
       data-width={artboard.width}
