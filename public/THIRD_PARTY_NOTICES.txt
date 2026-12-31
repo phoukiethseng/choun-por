@@ -2,9 +2,40 @@ THIRD-PARTY NOTICES — CHOUN POR
 
 This file covers third-party software distributed with Choun Por.
 Fonts are licensed under the SIL Open Font License 1.1; their copyright
-and license texts are included in /fonts/OFL-*.txt. The sample portrait,
-favicon, PWA icons, kbach ornaments, seals and poster artwork are original
+and license texts are included in /fonts/OFL-*.txt. The sample portrait is
+generated from Avataaars by Pablo Stanley (see the artwork notice below).
+The favicon, PWA icons, kbach ornaments, seals and poster artwork are original
 project assets. User-supplied portraits and logos remain the user's property.
+
+==============================================================================
+Avataaars — sample portrait artwork
+Creator: Pablo Stanley; repository contributors include Fang-Pen Lin
+Source: https://avataaars.com/
+Repository licence: https://github.com/fangpenlin/avataaars/blob/master/LICENSE
+Licence: MIT
+Generated locally via DiceBear 11.x; SVG metadata is preserved in the asset.
+==============================================================================
+MIT License
+
+Copyright (c) 2017 Pablo Stanley, Fang-Pen Lin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ==============================================================================
 gifenc@1.0.3

@@ -1,6 +1,6 @@
 # Illustrated portrait sources — licence review
 
-Research date: 31 December 2026. Status: awaiting source choice; the current original SVG remains unchanged.
+Research date: 31 December 2026. Status: approved and implemented with Avataaars.
 
 ## Findings
 
@@ -21,6 +21,10 @@ If the requirement is strictly **CC0 with no attribution conditions**, use **Ope
 ## Preview gallery
 
 [Open the visual comparison](previews/portrait-source-review.html) and [view the screenshot](previews/portrait-source-review.png). The three Avataaars examples use deterministic seeds, blazer clothing, short hair, neutral expressions and warm ivory backgrounds. The other examples use default seeded options.
+
+## Implemented asset
+
+`public/images/sample-portrait.svg` is generated locally from Avataaars using the official DiceBear 11.x HTTP API and saved as a static 600 × 600 SVG. No runtime network request is made. Options: `seed=Professional`, navy blazer and shirt, short flat hair, default eyes/brows, smile, no accessories or facial hair, warm skin tone and ivory background. Source metadata is preserved inside the SVG; the MIT notice is in `public/THIRD_PARTY_NOTICES.txt`. The service-worker cache version was bumped for existing installations.
 
 ## Licence caveat
 

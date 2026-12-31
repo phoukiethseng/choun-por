@@ -30,11 +30,11 @@ Validation: 64 default-copy combinations (four families × four layouts × four 
 
 ![Four original ornament families](previews/ornament-families.png)
 
-## Redesigned sample portrait
+## Sample portrait
 
-`public/images/sample-portrait.svg` was redrawn as an original fictional Khmer professional: warm ivory studio backdrop, soft circular halo, refined facial proportions, neatly swept dark hair, navy tailoring, folded red tie and subtle rim lighting. It contains no photograph, traced reference, real person's likeness or externally sourced artwork. The file path and 600 × 800 viewBox are unchanged; existing saves, circular clips and arched frames continue to work. The service-worker cache version was bumped so installed clients receive the updated illustration.
+`public/images/sample-portrait.svg` now uses **Avataaars by Pablo Stanley**, approved after the [source and licence review](illustrated-portrait-sources.md). It is a generated fictional professional in a navy blazer against an ivory background. The SVG is bundled locally with its source metadata; the MIT notice is included in `public/THIRD_PARTY_NOTICES.txt`. The file path is unchanged, so existing saves continue to work.
 
-![Redesigned portrait in circular and arched layouts](previews/redesigned-sample-portrait.png)
+![Avataaars portrait in circular and arched layouts](previews/avataaars-sample-portrait.png)
 
 ## Independent border and ornament controls
 
