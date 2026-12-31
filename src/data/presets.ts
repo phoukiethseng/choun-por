@@ -27,52 +27,78 @@ export type PatternId =
   | 'river-ripples'
   | 'petal-margins';
 
-/** Legacy combined IDs remain readable; new controls write frame/single/none. */
-export type BorderId = 'kbach' | 'frame' | 'single' | 'corners' | 'none' | 'lotus-fan' | 'botanical' | 'river-scroll' | 'stepped-diamond';
+/** Legacy combined IDs remain readable; frame controls write a frame style id. */
+export type BorderId =
+  | 'kbach'
+  | 'frame'
+  | 'single'
+  | 'triple'
+  | 'dashed'
+  | 'dotted'
+  | 'corners'
+  | 'none'
+  | 'lotus-fan'
+  | 'botanical'
+  | 'river-scroll'
+  | 'stepped-diamond';
 export type OrnamentId = 'none' | 'kbach' | 'lotus-fan' | 'botanical' | 'river-scroll' | 'stepped-diamond';
 export const ORNAMENT_IDS: OrnamentId[] = ['none', 'kbach', 'lotus-fan', 'botanical', 'river-scroll', 'stepped-diamond'];
-export const FRAME_IDS = ['none', 'single', 'frame'] as const;
+export const FRAME_IDS = ['none', 'single', 'frame', 'triple', 'dashed', 'dotted'] as const;
+export type FrameBorderId = (typeof FRAME_IDS)[number];
 export interface DecorationSettings {
   ornament: OrnamentId;
   /** Null follows the layout's original geometry. Dimensions use 1080px artboard units. */
   borderInset: number | null;
+  /** Per-axis inset overrides; legacy `borderInset` remains the uniform fallback. */
+  borderInsetX: number | null;
+  borderInsetY: number | null;
   borderGap: number | null;
   borderWidth: number;
   borderOpacity: number;
   ornamentSize: number;
   ornamentMargin: number | null;
+  /** Per-axis margin overrides; legacy `ornamentMargin` remains the uniform fallback. */
+  ornamentMarginX: number | null;
+  ornamentMarginY: number | null;
   ornamentOpacity: number;
   ornamentPlacement: 'all' | 'top' | 'bottom' | 'diagonal';
   contentPaddingX: number;
   contentPaddingY: number;
 }
 export const DEFAULT_DECORATION: DecorationSettings = {
-  ornament: 'kbach', borderInset: null, borderGap: null, borderWidth: 1, borderOpacity: 1,
-  ornamentSize: 1, ornamentMargin: null, ornamentOpacity: 1, ornamentPlacement: 'all',
-  contentPaddingX: 0, contentPaddingY: 0,
+  ornament: 'kbach', borderInset: null, borderInsetX: null, borderInsetY: null,
+  borderGap: null, borderWidth: 1, borderOpacity: 1,
+  ornamentSize: 1, ornamentMargin: null, ornamentMarginX: null, ornamentMarginY: null,
+  ornamentOpacity: 1, ornamentPlacement: 'all', contentPaddingX: 0, contentPaddingY: 0,
 };
 
 /** Shared by hydration, import, brand kits and curated recipe application. */
-export function normalizeDecoration(value: Partial<DecorationSettings> & { border?: unknown }): DecorationSettings & { border: 'none' | 'single' | 'frame'; ornament: OrnamentId } {
+export function normalizeDecoration(value: Partial<DecorationSettings> & { border?: unknown }): DecorationSettings & { border: FrameBorderId; ornament: OrnamentId } {
   const legacy = value.border === 'kbach-dots' ? 'kbach' : value.border;
-  const known = typeof legacy === 'string' && ['frame', 'single', 'none', 'corners', ...ORNAMENT_IDS].includes(legacy);
-  const border = known ? legacy : 'frame';
-  const legacyId = border === 'corners' ? 'kbach' : border;
-  const inferred: OrnamentId = legacyId === 'frame' || legacyId === 'none' || legacyId === 'single' ? 'none'
-    : ORNAMENT_IDS.includes(legacyId as OrnamentId) ? legacyId as OrnamentId : 'kbach';
+  const known = typeof legacy === 'string'
+    && (['corners', ...ORNAMENT_IDS, ...FRAME_IDS] as string[]).includes(legacy);
+  const border = known ? legacy as string : 'frame';
+  const isFrameStyle = (FRAME_IDS as readonly string[]).includes(border);
+  const inferred: OrnamentId = isFrameStyle ? 'none'
+    : border === 'corners' ? 'kbach'
+    : ORNAMENT_IDS.includes(border as OrnamentId) ? border as OrnamentId : 'kbach';
   const bounded = (v: unknown, min: number, max: number, fallback: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
   const nullable = (v: unknown, max: number) => typeof v === 'number' && Number.isFinite(v)
     ? Math.max(0, Math.min(max, v)) : null;
   return {
-    border: border === 'none' || border === 'corners' ? 'none' : border === 'single' ? 'single' : 'frame',
+    border: border === 'corners' ? 'none' : isFrameStyle ? border as FrameBorderId : 'frame',
     ornament: ORNAMENT_IDS.includes(value.ornament as OrnamentId) ? value.ornament! : inferred,
     borderInset: nullable(value.borderInset, 160),
+    borderInsetX: nullable(value.borderInsetX, 160),
+    borderInsetY: nullable(value.borderInsetY, 160),
     borderGap: nullable(value.borderGap, 60),
     borderWidth: bounded(value.borderWidth, 0.25, 4, 1),
     borderOpacity: bounded(value.borderOpacity, 0, 1, 1),
     ornamentSize: bounded(value.ornamentSize, 0.4, 1.8, 1),
     ornamentMargin: nullable(value.ornamentMargin, 180),
+    ornamentMarginX: nullable(value.ornamentMarginX, 180),
+    ornamentMarginY: nullable(value.ornamentMarginY, 180),
     ornamentOpacity: bounded(value.ornamentOpacity, 0, 1, 1),
     ornamentPlacement: ['all', 'top', 'bottom', 'diagonal'].includes(value.ornamentPlacement ?? '')
       ? value.ornamentPlacement! : 'all',
@@ -87,6 +113,30 @@ export function decorationGeometry(layout: LayoutId, ornament: OrnamentId) {
     gap: layout === 'circle' ? 18 : layout === 'arch' ? 15 : 13,
     margin: layout === 'circle' ? 80 : layout === 'arch' ? 24 : 22,
     size: ornament !== 'kbach' ? 176 : layout === 'circle' ? 240 : layout === 'arch' ? 214 : layout === 'editorial' ? 160 : 188,
+  };
+}
+
+export function resolvedBorderInset(
+  poster: Pick<PosterState, 'layout' | 'borderInset' | 'borderInsetX' | 'borderInsetY'>,
+) {
+  const fallback = decorationGeometry(poster.layout, 'kbach').inset;
+  const valid = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const uniform = valid(poster.borderInset) ?? fallback;
+  return {
+    x: valid(poster.borderInsetX) ?? uniform,
+    y: valid(poster.borderInsetY) ?? uniform,
+  };
+}
+
+export function resolvedOrnamentMargin(
+  poster: Pick<PosterState, 'layout' | 'ornament' | 'ornamentMargin' | 'ornamentMarginX' | 'ornamentMarginY'>,
+) {
+  const fallback = decorationGeometry(poster.layout, poster.ornament).margin;
+  const valid = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const uniform = valid(poster.ornamentMargin) ?? fallback;
+  return {
+    x: valid(poster.ornamentMarginX) ?? uniform,
+    y: valid(poster.ornamentMarginY) ?? uniform,
   };
 }
 
@@ -452,61 +502,80 @@ export interface BorderDefinition {
 
 export const BORDERS: Record<BorderId, BorderDefinition> = {
   single: {
-    id: 'single', name: 'Single line', hint: 'One fine frame, independent of ornaments.',
+    id: 'single', name: 'Single frame', hint: 'One thin frame around the poster.',
     features: { frame: true, corners: false },
   },
   'lotus-fan': {
     id: 'lotus-fan',
     name: 'Lotus fans',
-    hint: 'Layered petal fans and pearl buds with a fine frame.',
+    hint: 'Layered petal fans and pearl buds.',
     features: { frame: true, corners: true },
   },
   botanical: {
     id: 'botanical',
     name: 'Botanical sprigs',
-    hint: 'Open leafy branches and seed clusters with a fine frame.',
+    hint: 'Open leafy branches and seed clusters.',
     features: { frame: true, corners: true },
   },
   'river-scroll': {
     id: 'river-scroll',
     name: 'River scrolls',
-    hint: 'Flowing nested scrolls and droplets with a fine frame.',
+    hint: 'Flowing nested scrolls and droplets.',
     features: { frame: true, corners: true },
   },
   'stepped-diamond': {
     id: 'stepped-diamond',
     name: 'Stepped diamonds',
-    hint: 'Architectural stepped lines and diamond inlays with a fine frame.',
+    hint: 'Architectural stepped lines and diamond inlays.',
     features: { frame: true, corners: true },
   },
   kbach: {
     id: 'kbach',
     name: 'Frame + kbach',
-    hint: 'Layout frame with mirrored kbach corner rosettes.',
+    hint: 'Mirrored kbach corner rosettes.',
     features: { frame: true, corners: true },
   },
   frame: {
     id: 'frame',
-    name: 'Frame only',
-    hint: 'Layout frame with no corner kbach.',
+    name: 'Double frame',
+    hint: 'Two nested frames with an adjustable gap.',
+    features: { frame: true, corners: false },
+  },
+  triple: {
+    id: 'triple',
+    name: 'Triple frame',
+    hint: 'Three nested frames with adjustable gaps.',
+    features: { frame: true, corners: false },
+  },
+  dashed: {
+    id: 'dashed',
+    name: 'Dashed frame',
+    hint: 'A single frame with a dashed stroke.',
+    features: { frame: true, corners: false },
+  },
+  dotted: {
+    id: 'dotted',
+    name: 'Dotted frame',
+    hint: 'A single frame with rounded dots.',
     features: { frame: true, corners: false },
   },
   corners: {
     id: 'corners',
     name: 'Kbach corners',
-    hint: 'Corner kbach only, with no frame.',
+    hint: 'Kbach corners without a frame.',
     features: { frame: false, corners: true },
   },
   none: {
     id: 'none',
-    name: 'None',
-    hint: 'No frame or corner kbach — clean edge.',
+    name: 'No frame',
+    hint: 'No frame around the poster.',
     features: { frame: false, corners: false },
   },
 };
 
 export const BORDER_IDS: BorderId[] = [
-  'kbach', 'lotus-fan', 'botanical', 'river-scroll', 'stepped-diamond', 'frame', 'corners', 'none',
+  'kbach', 'lotus-fan', 'botanical', 'river-scroll', 'stepped-diamond',
+  'frame', 'triple', 'dashed', 'dotted', 'corners', 'none',
 ];
 
 export const DEFAULT_TEXT_SIZES: TextSizes = {
@@ -542,7 +611,8 @@ export interface Recipient {
   id: string;
   /** Optional profile name used in the picker and management page. */
   label: string;
-  salutation: string;
+  /** Optional portrait applied to the poster when this recipient is chosen. */
+  photo: string | null;
   name: string;
   role: string;
 }
@@ -880,7 +950,7 @@ export const DEFAULT_RECIPIENTS: Recipient[] = [
   {
     id: 'recipient-1',
     label: '',
-    salutation: SAMPLE_CONTENT[0].content.salutation,
+    photo: SAMPLE_PHOTO,
     name: SAMPLE_CONTENT[0].content.name,
     role: SAMPLE_CONTENT[0].content.role,
   },

@@ -6,6 +6,7 @@ import {
   POSTER_WIDTH,
   borderFrameGeometry,
   circleFrameGeometry,
+  frameDashSpec,
 } from '../poster/PosterRenderer';
 
 type FrameTheme = keyof typeof FRAME_ACCENTS;
@@ -95,9 +96,17 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
   if (!BORDERS[border]?.features.frame) return;
   const { width, height } = posterSize(node);
   const borderWidth = Number(poster.style.getPropertyValue('--border-width-scale')) || 1;
-  const borderInset = Number.parseFloat(poster.style.getPropertyValue('--border-inset'));
+  const parseInset = (name: string) => {
+    const value = Number.parseFloat(poster.style.getPropertyValue(name));
+    return Number.isFinite(value) ? value : null;
+  };
+  const borderInset = parseInset('--border-inset');
+  const borderInsetX = parseInset('--border-inset-x');
+  const borderInsetY = parseInset('--border-inset-y');
+  const borderGap = parseInset('--border-gap');
   const geometry = borderFrameGeometry({ layout, border, borderWidth,
-    borderInset: Number.isFinite(borderInset) ? borderInset : null, borderGap: null });
+    borderInset, borderInsetX, borderInsetY, borderGap });
+  const dash = frameDashSpec(geometry.style.stroke, borderWidth);
 
   const context = canvas.getContext('2d');
   if (!context) return;
@@ -105,26 +114,31 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
   context.setTransform(scale, 0, 0, scale, 0, 0);
   context.strokeStyle = accent;
   context.lineJoin = 'miter';
+  context.lineCap = dash.cap;
+  context.setLineDash(dash.dash);
 
   if (layout === 'circle') {
-    const path = circleFrameGeometry(width, height, geometry.outer, border === 'single' ? 0 : geometry.inner - geometry.outer);
-    context.lineWidth = border === 'single' ? geometry.outerWidth : 3 * borderWidth;
-    context.stroke(new Path2D(path.outer));
-    if (border !== 'single') {
-      context.globalAlpha = 0.75;
-      context.stroke(new Path2D(path.inner));
-    }
+    const firstLine = geometry.lines[0];
+    const paths = circleFrameGeometry(
+      width,
+      height,
+      firstLine?.insetX ?? geometry.outerX,
+      firstLine?.insetY ?? geometry.outerY,
+      geometry.gap,
+      geometry.lines.length,
+    ).paths;
+    geometry.lines.forEach((line, index) => {
+      context.globalAlpha = line.opacity;
+      context.lineWidth = line.width;
+      context.stroke(new Path2D(paths[index]));
+    });
   } else {
-    const { outer, inner, outerWidth, innerWidth } = geometry;
-    context.lineWidth = outerWidth;
-    context.strokeRect(outer + outerWidth / 2, outer + outerWidth / 2,
-      width - (outer * 2 + outerWidth), height - (outer * 2 + outerWidth));
-    if (innerWidth > 0) {
-      context.globalAlpha = 0.76;
-      context.lineWidth = innerWidth;
-      context.strokeRect(inner + innerWidth / 2, inner + innerWidth / 2,
-        width - (inner * 2 + innerWidth), height - (inner * 2 + innerWidth));
-    }
+    geometry.lines.forEach((line) => {
+      context.globalAlpha = line.opacity;
+      context.lineWidth = line.width;
+      context.strokeRect(line.insetX + line.width / 2, line.insetY + line.width / 2,
+        width - (line.insetX * 2 + line.width), height - (line.insetY * 2 + line.width));
+    });
   }
   context.restore();
 }

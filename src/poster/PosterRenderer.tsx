@@ -10,6 +10,9 @@ import {
   modularTypeScale,
   orderBlocks,
   decorationGeometry,
+  resolvedBorderInset,
+  resolvedOrnamentMargin,
+  type BorderId,
   type PosterState,
   type TextOrderId as TextRoleId,
 } from '../data/presets';
@@ -95,6 +98,31 @@ function layoutStyle(poster: PosterState): CSSProperties {
   const ratio = layoutMeta.ratio + (themeMeta?.typeRatioShift ?? 0);
   const typeScale = modularTypeScale(layoutMeta.steps, ratio);
   const artboard = artboardFor(poster);
+  const borderInset = resolvedBorderInset(poster);
+  const ornamentMargin = resolvedOrnamentMargin(poster);
+  // Follow the decoration sliders, but keep a clearance inside the actual
+  // innermost border line so content can never cross the frame.
+  const layoutGeometry = decorationGeometry(poster.layout, poster.ornament);
+  const borderActive = Boolean(BORDERS[poster.border]?.features.frame);
+  const ornamentActive = poster.ornament !== 'none';
+  const contentShiftX = (borderActive ? borderInset.x : 0)
+    + (ornamentActive ? ornamentMargin.x : 0)
+    - layoutGeometry.inset
+    - layoutGeometry.margin;
+  const contentShiftY = (borderActive ? borderInset.y : 0)
+    + (ornamentActive ? ornamentMargin.y : 0)
+    - layoutGeometry.inset
+    - layoutGeometry.margin;
+  const frameGeometry = borderFrameGeometry(poster);
+  const lastBorderLine = frameGeometry.lines[frameGeometry.lines.length - 1];
+  const borderEdgeX = lastBorderLine
+    ? lastBorderLine.insetX + lastBorderLine.width / 2
+    : 0;
+  const borderEdgeY = lastBorderLine
+    ? lastBorderLine.insetY + lastBorderLine.width / 2
+    : 0;
+  const contentSafeX = lastBorderLine ? borderEdgeX + 12 : 24;
+  const contentSafeY = lastBorderLine ? borderEdgeY + 12 : 24;
   return {
     '--poster-w': `${artboard.width}px`,
     '--poster-h': `${artboard.height}px`,
@@ -107,7 +135,14 @@ function layoutStyle(poster: PosterState): CSSProperties {
     '--outer-width-default': `${poster.border === 'single' ? 2.6 : 0}px`,
     '--content-pad-y': `${poster.contentPaddingY ?? 0}px`,
     '--border-width-scale': poster.borderWidth,
-    '--border-inset': `${poster.borderInset ?? decorationGeometry(poster.layout, 'kbach').inset}px`,
+    '--border-inset': `${borderInset.x}px`,
+    '--border-inset-x': `${borderInset.x}px`,
+    '--border-inset-y': `${borderInset.y}px`,
+    '--border-gap': `${poster.borderGap ?? decorationGeometry(poster.layout, 'kbach').gap}px`,
+    '--content-shift-x': `${contentShiftX}px`,
+    '--content-shift-y': `${contentShiftY}px`,
+    '--content-safe-x': `${contentSafeX}px`,
+    '--content-safe-y': `${contentSafeY}px`,
     '--type-base': TYPE_BASE_EM,
     '--type-ratio': ratio,
     ...Object.fromEntries(
@@ -206,13 +241,9 @@ function PatternLayer({ poster }: { poster: PosterState }) {
 /*  Frame + kbach border layer                                         */
 /* ------------------------------------------------------------------ */
 
-export function circleFramePath(width: number, height: number) {
-  const r = Math.min(52, width * 0.05, height * 0.04);
-  const inset = 48;
-  const left = 100;
-  const right = width - 100;
-  const top = inset;
-  const bottom = height - inset;
+function roundedFramePath(left: number, top: number, right: number, bottom: number, radius: number) {
+  const r = Math.max(0, Math.min(radius, (right - left) / 2, (bottom - top) / 2));
+  if (r === 0) return `M${left} ${top} H${right} V${bottom} H${left} Z`;
   return [
     `M${left} ${top}`,
     `H${right - r}`,
@@ -227,69 +258,135 @@ export function circleFramePath(width: number, height: number) {
   ].join(' ');
 }
 
-export function borderFrameGeometry(poster: Pick<PosterState, 'layout' | 'border' | 'borderInset' | 'borderGap' | 'borderWidth'>) {
-  const original = decorationGeometry(poster.layout, 'kbach');
-  const outer = poster.borderInset ?? original.inset;
-  const gap = poster.borderGap ?? original.gap;
-  const outerWidth = (poster.layout === 'arch' ? 3.5 : poster.layout === 'editorial' ? 2.4 : 2.6) * poster.borderWidth;
-  const innerWidth = (poster.layout === 'editorial' ? 1 : 1.3) * poster.borderWidth;
-  const single = poster.border === 'single';
-  return { outer, inner: single ? outer : outer + gap, outerWidth, innerWidth: single ? 0 : innerWidth };
+export function circleFramePath(width: number, height: number) {
+  const r = Math.min(52, width * 0.05, height * 0.04);
+  return roundedFramePath(100, 48, width - 100, height - 48, r);
 }
 
-export function circleFrameGeometry(width: number, height: number, inset: number, gap: number) {
-  const r = Math.min(52, width * 0.05, height * 0.04);
-  const left = Math.max(r, inset + 52);
-  const right = Math.min(width - r, width - inset - 52);
-  const top = inset;
-  const bottom = height - inset;
+export type FrameStroke = 'solid' | 'dashed' | 'dotted';
+
+export function frameStyleFor(border: BorderId): { lines: number; stroke: FrameStroke } {
+  if (border === 'triple') return { lines: 3, stroke: 'solid' };
+  if (border === 'dashed') return { lines: 1, stroke: 'dashed' };
+  if (border === 'dotted') return { lines: 1, stroke: 'dotted' };
+  if (border === 'single') return { lines: 1, stroke: 'solid' };
+  if (border === 'none' || border === 'corners') return { lines: 0, stroke: 'solid' };
+  return { lines: 2, stroke: 'solid' };
+}
+
+export function frameDashSpec(stroke: FrameStroke, borderWidth: number): { dash: number[]; cap: 'butt' | 'round' } {
+  if (stroke === 'dashed') return { dash: [16 * borderWidth, 10 * borderWidth], cap: 'butt' };
+  if (stroke === 'dotted') return { dash: [0.01, 8 * borderWidth], cap: 'round' };
+  return { dash: [], cap: 'butt' };
+}
+
+export function borderFrameGeometry(poster: Pick<PosterState, 'layout' | 'border' | 'borderInset' | 'borderInsetX' | 'borderInsetY' | 'borderGap' | 'borderWidth'>) {
+  const original = decorationGeometry(poster.layout, 'kbach');
+  const inset = resolvedBorderInset(poster);
+  const gap = poster.borderGap ?? original.gap;
+  const outerWidth = (poster.layout === 'arch' ? 3.5
+    : poster.layout === 'editorial' ? 2.4
+      : poster.layout === 'circle' ? 3 : 2.6) * poster.borderWidth;
+  const innerWidth = (poster.layout === 'editorial' ? 1
+    : poster.layout === 'circle' ? 2 : 1.3) * poster.borderWidth;
+  const style = frameStyleFor(poster.border);
+  const lines = Array.from({ length: style.lines }, (_, index) => ({
+    insetX: inset.x + index * gap,
+    insetY: inset.y + index * gap,
+    width: index === 0 ? outerWidth : innerWidth,
+    opacity: index === 0 ? 1 : 0.76,
+  }));
   return {
-    outer: `M${left} ${top} H${right - r} Q${right} ${top} ${right} ${top + r} V${bottom - r} Q${right} ${bottom} ${right - r} ${bottom} H${left + r} Q${left} ${bottom} ${left} ${bottom - r} V${top + r} Q${left} ${top} ${left + r} ${top} Z`,
-    inner: `M${inset + gap + 16} ${inset + gap + 18} H${width - inset - gap - 16} V${height - inset - gap - 18} H${inset + gap + 16} Z`,
+    outer: inset.x,
+    outerX: inset.x,
+    outerY: inset.y,
+    inner: inset.x + gap,
+    outerWidth,
+    innerWidth,
+    gap,
+    style,
+    lines,
   };
+}
+
+export function circleFrameGeometry(
+  width: number,
+  height: number,
+  insetX: number,
+  insetY: number,
+  gap: number,
+  lineCount = 2,
+) {
+  const r = Math.min(52, width * 0.05, height * 0.04);
+  const baseX = insetX;
+  const baseY = insetY;
+  const paths = Array.from({ length: Math.max(1, lineCount) }, (_, index) => {
+    const dx = baseX + index * gap;
+    const dy = baseY + index * gap;
+    return roundedFramePath(
+      dx,
+      dy,
+      width - dx,
+      height - dy,
+      Math.max(0, r - index * gap),
+    );
+  });
+  return { outer: paths[0], inner: paths[1] ?? paths[0], paths };
 }
 
 function PosterFrame({ poster }: { poster: PosterState }) {
   const { layout, template } = poster;
   const accent = FRAME_ACCENTS[template];
   const { width, height } = artboardFor(poster);
+  const geometry = borderFrameGeometry(poster);
+  const dash = frameDashSpec(geometry.style.stroke, poster.borderWidth);
+  const dashProps = {
+    strokeDasharray: dash.dash.length ? dash.dash.join(' ') : undefined,
+    strokeLinecap: dash.cap,
+  };
   if (layout === 'circle') {
-    const geometry = borderFrameGeometry(poster);
-    const path = circleFrameGeometry(width, height, geometry.outer, poster.border === 'single' ? 0 : poster.borderGap ?? 18);
+    const firstLine = geometry.lines[0];
+    const paths = circleFrameGeometry(
+      width,
+      height,
+      firstLine?.insetX ?? geometry.outerX,
+      firstLine?.insetY ?? geometry.outerY,
+      geometry.gap,
+      geometry.lines.length,
+    ).paths;
     return (
       <svg className="bl-frame" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" opacity={poster.borderOpacity}>
-        <g fill="none" stroke={accent} strokeWidth={poster.border === 'single' ? geometry.outerWidth : 3 * poster.borderWidth}>
-          <path d={path.outer} />
-          {poster.border !== 'single' ? <path d={path.inner} strokeOpacity=".75" /> : null}
+        <g fill="none" stroke={accent} {...dashProps}>
+          {geometry.lines.map((line, index) => (
+            <path
+              key={index}
+              d={paths[index]}
+              strokeWidth={line.width}
+              strokeOpacity={line.opacity === 1 ? undefined : line.opacity}
+            />
+          ))}
         </g>
       </svg>
     );
   }
 
   // Paint the border as SVG rather than relying on cloned CSS borders. This
-  // keeps both rules intact when html-to-image serializes the export poster.
-  const { outer, inner, outerWidth, innerWidth } = borderFrameGeometry(poster);
+  // keeps every rule intact when html-to-image serializes the export poster.
   return (
     <svg className="poster-frame" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" opacity={poster.borderOpacity}>
-      <rect
-        x={outer + outerWidth / 2}
-        y={outer + outerWidth / 2}
-        width={width - (outer * 2 + outerWidth)}
-        height={height - (outer * 2 + outerWidth)}
-        fill="none"
-        stroke={accent}
-        strokeWidth={outerWidth}
-      />
-      <rect
-        x={inner + innerWidth / 2}
-        y={inner + innerWidth / 2}
-        width={width - (inner * 2 + innerWidth)}
-        height={height - (inner * 2 + innerWidth)}
-        fill="none"
-        stroke={accent}
-        strokeWidth={innerWidth}
-        strokeOpacity=".76"
-      />
+      <g fill="none" stroke={accent} {...dashProps}>
+        {geometry.lines.map((line, index) => (
+          <rect
+            key={index}
+            x={line.insetX + line.width / 2}
+            y={line.insetY + line.width / 2}
+            width={width - (line.insetX * 2 + line.width)}
+            height={height - (line.insetY * 2 + line.width)}
+            strokeWidth={line.width}
+            strokeOpacity={line.opacity === 1 ? undefined : line.opacity}
+          />
+        ))}
+      </g>
     </svg>
   );
 }
@@ -300,13 +397,14 @@ function Background({ poster }: { poster: PosterState }) {
   const tone = template === 'ivory' || template === 'coral' ? 'bronze' : 'gold';
   const geometry = decorationGeometry(layout, poster.ornament);
   const size = (poster.ornamentSize ?? 1) * geometry.size;
-  const margin = poster.ornamentMargin ?? geometry.margin;
+  const margin = resolvedOrnamentMargin(poster);
   const corners = [
-    { key: 'tl', x: margin, y: margin, flipX: false, flipY: false },
-    { key: 'tr', x: -margin, y: margin, flipX: true, flipY: false },
-    { key: 'bl', x: margin, y: -margin, flipX: false, flipY: true },
-    { key: 'br', x: -margin, y: -margin, flipX: true, flipY: true },
-  ].filter(({ key }) => poster.ornamentPlacement === 'all'
+    { key: 'tl', h: 'left', v: 'top', flipX: false, flipY: false },
+    { key: 'tr', h: 'right', v: 'top', flipX: true, flipY: false },
+    { key: 'bl', h: 'left', v: 'bottom', flipX: false, flipY: true },
+    { key: 'br', h: 'right', v: 'bottom', flipX: true, flipY: true },
+  ] as const;
+  const visibleCorners = corners.filter(({ key }) => poster.ornamentPlacement === 'all'
     || (poster.ornamentPlacement === 'top' && key.startsWith('t'))
     || (poster.ornamentPlacement === 'bottom' && key.startsWith('b'))
     || (poster.ornamentPlacement === 'diagonal' && (key === 'tl' || key === 'br')));
@@ -320,9 +418,14 @@ function Background({ poster }: { poster: PosterState }) {
       {BORDERS[poster.border]?.features.frame ? <div className="poster-frame-motion"><PosterFrame poster={poster} /></div> : null}
       {poster.ornament !== 'none' ? (
         <div className={`poster-ornaments ornament-${poster.ornament}`} aria-hidden="true" style={{ opacity: poster.ornamentOpacity }}>
-          {corners.map(({ key, x, y, flipX, flipY }) => {
+          {visibleCorners.map(({ key, h, v, flipX, flipY }) => {
             const props = { className: `poster-ornament poster-ornament--${key}`, flipX, flipY };
-            const style = { width: `${size}px`, height: `${size}px`, ...(x < 0 ? { right: `${margin}px` } : { left: `${margin}px` }), ...(y < 0 ? { bottom: `${margin}px` } : { top: `${margin}px` }) };
+            const style = {
+              width: `${size}px`,
+              height: `${size}px`,
+              ...(h === 'right' ? { right: `${margin.x}px` } : { left: `${margin.x}px` }),
+              ...(v === 'bottom' ? { bottom: `${margin.y}px` } : { top: `${margin.y}px` }),
+            };
             return isOrnamentFamily(poster.ornament)
               ? <OrnamentCorner key={key} family={poster.ornament} color={FRAME_ACCENTS[template]} {...props} style={style} />
               : <KbachCorner key={key} tone={tone} {...props} style={style} />;
@@ -409,6 +512,8 @@ export function PosterRenderer(props: TemplateProps) {
     poster.bodyFont, poster.portraitSize, poster.showLogo, layout, template, format,
     poster.textSizes, poster.textOrder, poster.blockGap, poster.recipientGap, poster.lineHeight,
     poster.contentPaddingX, poster.contentPaddingY,
+    poster.border, poster.ornament, poster.borderInset, poster.borderInsetX, poster.borderInsetY,
+    poster.ornamentMargin, poster.ornamentMarginX, poster.ornamentMarginY,
   ], 0.45, format === 'story' ? 1.1 : format === 'print' ? 1 : format === 'feed' ? 0.98 : 0.92);
   const family = layout === 'arch' ? (template === 'midnight' ? 'midnight' : 'azure')
     : layout === 'editorial' ? 'ivory'

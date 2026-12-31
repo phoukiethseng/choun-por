@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, PenLine, Plus, Trash2, UserRound } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Loader2, PenLine, Plus, Trash2, UserRound, X } from 'lucide-react';
 import {
   MAX_RECIPIENTS,
   MAX_SIGNOFFS,
   type Recipient,
   type SignOff,
 } from '../data/presets';
+import { preparePortrait } from '../lib/images';
 import { useI18n } from '../lib/i18n';
 
 export type InfoSection = 'signoffs' | 'recipients';
@@ -22,7 +23,7 @@ interface InfoManagementPageProps {
   onAddRecipient: () => Recipient | null;
   onUpdateRecipient: (
     id: string,
-    patch: Partial<Pick<Recipient, 'label' | 'salutation' | 'name' | 'role'>>,
+    patch: Partial<Pick<Recipient, 'label' | 'photo' | 'name' | 'role'>>,
   ) => void;
   onDeleteRecipient: (item: Recipient, index: number) => void;
 }
@@ -46,9 +47,12 @@ export function InfoManagementPage({
 }: InfoManagementPageProps) {
   const { t, isKm } = useI18n();
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   useEffect(() => {
     setFocusId(null);
+    setPhotoError(null);
   }, [section]);
 
   const isSignoffs = section === 'signoffs';
@@ -61,6 +65,20 @@ export function InfoManagementPage({
     } else {
       const created = onAddRecipient();
       if (created) setFocusId(created.id);
+    }
+  };
+
+  const handlePhotoFile = async (id: string, file: File | undefined) => {
+    if (!file) return;
+    setPhotoError(null);
+    setUploadingId(id);
+    try {
+      const photo = await preparePortrait(file);
+      onUpdateRecipient(id, { photo });
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : t('Could not open that image.'));
+    } finally {
+      setUploadingId(null);
     }
   };
 
@@ -113,7 +131,7 @@ export function InfoManagementPage({
             <span className="info-tab__icon"><UserRound size={16} /></span>
             <span className="info-tab__copy">
               <strong>{t('Recipients')}</strong>
-              <small>{t('Address line, honoree name and title')}</small>
+              <small>{t('Portrait, honoree name and title')}</small>
             </span>
             <span className="info-tab__count">{recipients.length}</span>
           </button>
@@ -131,7 +149,7 @@ export function InfoManagementPage({
               <p>
                 {isSignoffs
                   ? t('Reusable closing lines shared by every poster. Name each one so exported files stay recognisable.')
-                  : t('Reusable recipient blocks shared by every poster. Pick one in the editor to fill the address, name and title at once.')}
+                  : t('Reusable recipient blocks shared by every poster. Pick one in the editor to fill the portrait, name and title at once.')}
               </p>
             </div>
             <button
@@ -152,6 +170,15 @@ export function InfoManagementPage({
             </button>
           </div>
 
+          {photoError ? (
+            <p className="info-alert" role="alert">
+              {photoError}
+              <button type="button" onClick={() => setPhotoError(null)} aria-label={t('Close')}>
+                <X size={14} />
+              </button>
+            </p>
+          ) : null}
+
           {isSignoffs ? (
             signoffs.length === 0 ? (
               <div className="info-empty">
@@ -163,40 +190,40 @@ export function InfoManagementPage({
               <div className="info-list">
                 {signoffs.map((item, index) => (
                   <article className="info-card info-card--signoff" key={item.id}>
-                    <div className="info-card__side">
+                    <div className="info-card__head">
                       <span className="info-card__index" aria-hidden="true">
                         {String(index + 1).padStart(2, '0')}
                       </span>
                       <input
-                        className="input"
+                        className="input info-card__label"
                         value={item.label}
                         maxLength={60}
                         placeholder={t('Name (optional)')}
                         aria-label={t('Version name for sign-off {n}', { n: index + 1 })}
                         onChange={(event) => onUpdateSignoff(item.id, { label: event.target.value })}
                       />
+                      <button
+                        type="button"
+                        className="icon-btn icon-btn--tiny info-card__delete"
+                        title={t('Delete sign-off message')}
+                        aria-label={t('Delete sign-off message “{name}”', {
+                          name: signoffName(item, index),
+                        })}
+                        onClick={() => onDeleteSignoff(item, index)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
                     </div>
                     <textarea
                       className="textarea info-card__text"
                       lang="km"
-                      rows={2}
+                      rows={3}
                       value={item.text}
                       placeholder={t('Sign-off message')}
                       aria-label={t('Sign-off message {n}', { n: index + 1 })}
                       autoFocus={item.id === focusId}
                       onChange={(event) => onUpdateSignoff(item.id, { text: event.target.value })}
                     />
-                    <button
-                      type="button"
-                      className="icon-btn icon-btn--tiny info-card__delete"
-                      title={t('Delete sign-off message')}
-                      aria-label={t('Delete sign-off message “{name}”', {
-                        name: signoffName(item, index),
-                      })}
-                      onClick={() => onDeleteSignoff(item, index)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
                   </article>
                 ))}
               </div>
@@ -205,7 +232,7 @@ export function InfoManagementPage({
             <div className="info-empty">
               <span className="info-empty__icon"><UserRound size={22} /></span>
               <strong>{t('No saved recipients yet.')}</strong>
-              <p>{t('Add one to reuse the address line, name and title on any poster.')}</p>
+              <p>{t('No saved recipients yet. Add one to reuse the portrait, name and title on any poster.')}</p>
             </div>
           ) : (
             <div className="info-list">
@@ -235,44 +262,78 @@ export function InfoManagementPage({
                       <Trash2 size={15} />
                     </button>
                   </div>
-                  <div className="info-recipient-grid">
-                    <label className="info-field">
-                      <span>{t('Addressed to')}</span>
-                      <textarea
-                        className="textarea"
-                        lang="km"
-                        rows={2}
-                        value={item.salutation}
-                        placeholder="សូមគោរពជូនចំពោះ"
-                        aria-label={t('Addressed to for recipient {n}', { n: index + 1 })}
-                        onChange={(event) => onUpdateRecipient(item.id, { salutation: event.target.value })}
-                      />
-                    </label>
-                    <label className="info-field">
-                      <span>{t('Honoree name')}</span>
-                      <textarea
-                        className="textarea"
-                        lang="km"
-                        rows={2}
-                        value={item.name}
-                        placeholder="ឯកឧត្តម / លោក / លោកស្រី…"
-                        aria-label={t('Honoree name for recipient {n}', { n: index + 1 })}
-                        autoFocus={item.id === focusId}
-                        onChange={(event) => onUpdateRecipient(item.id, { name: event.target.value })}
-                      />
-                    </label>
-                    <label className="info-field">
-                      <span>{t('Title or position')}</span>
-                      <textarea
-                        className="textarea"
-                        lang="km"
-                        rows={2}
-                        value={item.role}
-                        placeholder="នាយកប្រតិបត្តិ នៃ…"
-                        aria-label={t('Title or position for recipient {n}', { n: index + 1 })}
-                        onChange={(event) => onUpdateRecipient(item.id, { role: event.target.value })}
-                      />
-                    </label>
+
+                  <div className="info-recipient-body">
+                    <div className="info-portrait-field">
+                      <span className="info-field__label">{t('Portrait')}</span>
+                      <div className={`info-portrait ${item.photo ? 'has-photo' : ''}`}>
+                        {item.photo ? (
+                          <img src={item.photo} alt="" draggable={false} />
+                        ) : (
+                          <span className="info-portrait__placeholder"><UserRound size={26} /></span>
+                        )}
+                        <div className="info-portrait__actions">
+                          <label className={`info-portrait__upload ${uploadingId === item.id ? 'is-busy' : ''}`}>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/svg+xml"
+                              aria-label={t('Portrait for recipient {n}', { n: index + 1 })}
+                              disabled={uploadingId === item.id}
+                              onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                event.target.value = '';
+                                void handlePhotoFile(item.id, file);
+                              }}
+                            />
+                            {uploadingId === item.id
+                              ? <Loader2 size={13} className="is-spinning" />
+                              : <ImagePlus size={13} />}
+                            {uploadingId === item.id
+                              ? t('Uploading portrait…')
+                              : item.photo ? t('Change photo') : t('Choose photo')}
+                          </label>
+                          {item.photo ? (
+                            <button
+                              type="button"
+                              className="info-portrait__remove"
+                              onClick={() => onUpdateRecipient(item.id, { photo: null })}
+                              title={t('Remove photo')}
+                            >
+                              <X size={12} />
+                              {t('Remove photo')}
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="info-recipient-fields">
+                      <label className="info-field">
+                        <span>{t('Honoree name')}</span>
+                        <textarea
+                          className="textarea"
+                          lang="km"
+                          rows={2}
+                          value={item.name}
+                          placeholder="ឯកឧត្តម / លោក / លោកស្រី…"
+                          aria-label={t('Honoree name for recipient {n}', { n: index + 1 })}
+                          autoFocus={item.id === focusId}
+                          onChange={(event) => onUpdateRecipient(item.id, { name: event.target.value })}
+                        />
+                      </label>
+                      <label className="info-field">
+                        <span>{t('Title or position')}</span>
+                        <textarea
+                          className="textarea"
+                          lang="km"
+                          rows={2}
+                          value={item.role}
+                          placeholder="នាយកប្រតិបត្តិ នៃ…"
+                          aria-label={t('Title or position for recipient {n}', { n: index + 1 })}
+                          onChange={(event) => onUpdateRecipient(item.id, { role: event.target.value })}
+                        />
+                      </label>
+                    </div>
                   </div>
                 </article>
               ))}

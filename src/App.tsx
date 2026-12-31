@@ -53,6 +53,8 @@ import {
   ORNAMENT_IDS,
   FRAME_IDS,
   decorationGeometry,
+  resolvedBorderInset,
+  resolvedOrnamentMargin,
   DEFAULT_STATE,
   DEFAULT_TEXT_SIZES,
   DISPLAY_FONTS,
@@ -73,6 +75,7 @@ import {
   type BorderId,
   type BrandKit,
   type DisplayFontId,
+  type FrameBorderId,
   type LayoutId,
   type MotionId,
   type PatternId,
@@ -726,19 +729,17 @@ export default function App() {
 
   const activeSavedRecipient = recipients.find(
     (item) =>
-      item.salutation === poster.salutation &&
       item.name === poster.name &&
-      item.role === poster.role,
+      item.role === poster.role &&
+      (!item.photo || item.photo === poster.photo),
   );
 
   const handleApplyRecipient = (id: string) => {
     const target = recipients.find((item) => item.id === id);
     if (!target) return;
-    update(
-      { salutation: target.salutation, name: target.name, role: target.role },
-      `recipient-apply-${id}`,
-      false,
-    );
+    const patch: Partial<PosterState> = { name: target.name, role: target.role };
+    if (target.photo) patch.photo = target.photo;
+    update(patch, `recipient-apply-${id}`, false);
   };
 
   const handleAddRecipient = (): Recipient | null => {
@@ -775,7 +776,9 @@ export default function App() {
       layout: recipe.layout,
       pattern: recipe.pattern,
       border: 'frame',
-      ornament: recipe.border === 'frame' || recipe.border === 'single' || recipe.border === 'none' ? 'none' : recipe.border === 'corners' ? 'kbach' : recipe.border,
+      ornament: recipe.border === 'corners' ? 'kbach'
+        : (FRAME_IDS as readonly string[]).includes(recipe.border) ? 'none'
+          : recipe.border as PosterState['ornament'],
       displayFont: recipe.displayFont,
       bodyFont: recipe.bodyFont,
     };
@@ -827,11 +830,15 @@ export default function App() {
           border: kit.border,
           ornament: kit.ornament,
           borderInset: kit.borderInset,
+          borderInsetX: kit.borderInsetX,
+          borderInsetY: kit.borderInsetY,
           borderGap: kit.borderGap,
           borderWidth: kit.borderWidth,
           borderOpacity: kit.borderOpacity,
           ornamentSize: kit.ornamentSize,
           ornamentMargin: kit.ornamentMargin,
+          ornamentMarginX: kit.ornamentMarginX,
+          ornamentMarginY: kit.ornamentMarginY,
           ornamentOpacity: kit.ornamentOpacity,
           ornamentPlacement: kit.ornamentPlacement,
           contentPaddingX: kit.contentPaddingX,
@@ -875,10 +882,11 @@ export default function App() {
 
   const handleTemplate = (template: TemplateId) => {
     const preset = TEMPLATES[template];
-    const decoration: Partial<PosterState> = preset.border === 'frame' ? { border: 'frame', ornament: 'none' }
-      : preset.border === 'single' ? { border: 'single' }
-      : preset.border === 'corners' ? { border: 'frame', ornament: 'kbach' }
-      : { border: 'frame', ornament: preset.border };
+    const decoration: Partial<PosterState> = preset.border === 'corners'
+      ? { border: 'frame', ornament: 'kbach' }
+      : (FRAME_IDS as readonly string[]).includes(preset.border)
+        ? { border: preset.border as FrameBorderId, ornament: 'none' }
+        : { border: 'frame', ornament: preset.border as PosterState['ornament'] };
     update({ template, pattern: preset.pattern, ...decoration }, 'template', false);
   };
 
@@ -886,7 +894,7 @@ export default function App() {
     update({ pattern }, 'pattern', false);
   };
 
-  const handleBorder = (border: 'none' | 'single' | 'frame') => {
+  const handleBorder = (border: FrameBorderId) => {
     update({ border }, 'border', false);
   };
 
@@ -1926,7 +1934,7 @@ export default function App() {
                           <div className="info-library__head">
                             <span
                               className="info-library__title"
-                              title={t('Saved recipients are shared across all posters. Pick one to fill the address, name and title, or manage the list.')}
+                              title={t('Saved recipients are shared across all posters. Pick one to fill the portrait, name and title, or manage the list.')}
                             >
                               <strong>{t('Saved recipients')}</strong>
                               <Info size={13} aria-hidden="true" />
@@ -1957,7 +1965,7 @@ export default function App() {
                                       item.label.trim() ||
                                       firstLine ||
                                       t('Recipient {n}', { n: index + 1 }),
-                                    title: [item.salutation, item.name, item.role]
+                                    title: [item.name, item.role]
                                       .filter((part) => part.trim())
                                       .join('\n'),
                                   };
@@ -2323,9 +2331,11 @@ export default function App() {
                   </div>
                   <p className="seg-hint">{t(BORDERS[poster.border].hint)}</p>
                   {poster.border !== 'none' ? <>
-                    <RangeField label="Border inset" khmer="ចម្ងាយស៊ុម" min={0} max={160} value={poster.borderInset ?? decorationGeometry(poster.layout, 'kbach').inset}
-                      onChange={(borderInset) => update({ borderInset }, 'border-inset', true)} />
-                    {poster.border === 'frame' ? <RangeField label="Border gap" khmer="ចម្ងាយស៊ុមទ្វេ" min={2} max={60}
+                    <RangeField label="Horizontal inset" khmer="ចម្ងាយស៊ុមផ្តេក" min={0} max={160} value={resolvedBorderInset(poster).x}
+                      onChange={(borderInsetX) => update({ borderInsetX }, 'border-inset-x', true)} />
+                    <RangeField label="Vertical inset" khmer="ចម្ងាយស៊ុមបញ្ឈរ" min={0} max={160} value={resolvedBorderInset(poster).y}
+                      onChange={(borderInsetY) => update({ borderInsetY }, 'border-inset-y', true)} />
+                    {poster.border === 'frame' || poster.border === 'triple' ? <RangeField label="Border gap" khmer="ចម្ងាយស៊ុមទ្វេ" min={2} max={60}
                       value={poster.borderGap ?? decorationGeometry(poster.layout, 'kbach').gap}
                       onChange={(borderGap) => update({ borderGap }, 'border-gap', true)} /> : null}
                     <RangeField label="Border thickness" khmer="កម្រាស់ស៊ុម" min={0.25} max={4} step={0.25} value={poster.borderWidth}
@@ -2354,9 +2364,10 @@ export default function App() {
                   {poster.ornament !== 'none' ? <>
                     <RangeField label="Ornament size" khmer="ទំហំក្បាច់" min={40} max={180} value={Math.round(poster.ornamentSize * 100)} unit="%"
                       onChange={(v) => update({ ornamentSize: v / 100 }, 'ornament-size', true)} />
-                    <RangeField label="Ornament margin" khmer="ចន្លោះព្រំដែនក្បាច់" min={0} max={180}
-                      value={poster.ornamentMargin ?? decorationGeometry(poster.layout, poster.ornament).margin}
-                      onChange={(ornamentMargin) => update({ ornamentMargin }, 'ornament-margin', true)} />
+                    <RangeField label="Horizontal margin" khmer="ចន្លោះព្រំដែនផ្តេក" min={0} max={180} value={resolvedOrnamentMargin(poster).x}
+                      onChange={(ornamentMarginX) => update({ ornamentMarginX }, 'ornament-margin-x', true)} />
+                    <RangeField label="Vertical margin" khmer="ចន្លោះព្រំដែនបញ្ឈរ" min={0} max={180} value={resolvedOrnamentMargin(poster).y}
+                      onChange={(ornamentMarginY) => update({ ornamentMarginY }, 'ornament-margin-y', true)} />
                     <RangeField label="Ornament opacity" khmer="ភាពស្រអាប់ក្បាច់" min={0} max={100} step={5}
                       value={Math.round(poster.ornamentOpacity * 100)} unit="%"
                       onChange={(v) => update({ ornamentOpacity: v / 100 }, 'ornament-opacity', true)} />
@@ -2377,14 +2388,14 @@ export default function App() {
                 </Section>
 
                 <Section
-                  title="Content padding"
-                  khmer="ចន្លោះខ្លឹមសារ"
+                  title="Content margin"
+                  khmer="ចម្ងាយខ្លឹមសារ"
                   hint={t('Adds breathing room inside the frame. Auto-fit keeps the content complete.')}
                   hidden={styleGroup !== 'layout'}
                 >
-                  <RangeField label="Horizontal padding" khmer="ចន្លោះផ្តេក" min={0} max={120} value={poster.contentPaddingX}
+                  <RangeField label="Horizontal margin" khmer="ចន្លោះព្រំដែនផ្តេក" min={0} max={240} value={poster.contentPaddingX}
                     onChange={(contentPaddingX) => update({ contentPaddingX }, 'content-padding-x', true)} />
-                  <RangeField label="Vertical padding" khmer="ចន្លោះបញ្ឈរ" min={0} max={160} value={poster.contentPaddingY}
+                  <RangeField label="Vertical margin" khmer="ចន្លោះព្រំដែនបញ្ឈរ" min={0} max={240} value={poster.contentPaddingY}
                     onChange={(contentPaddingY) => update({ contentPaddingY }, 'content-padding-y', true)} />
                 </Section>
 

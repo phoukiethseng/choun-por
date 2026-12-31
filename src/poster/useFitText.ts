@@ -36,7 +36,8 @@ export function useFitText(deps: unknown[], min = 0.62, max = 1) {
         // motion was playing and collapsed the fit to its minimum.
         return inner.offsetHeight <= outer.clientHeight &&
           inner.offsetWidth <= outer.clientWidth &&
-          blocks.every((el) => el.offsetWidth <= outer.clientWidth) &&
+          // SVG decorations (divider, crest) do not expose offsetWidth.
+          blocks.every((el) => !(el instanceof HTMLElement) || el.offsetWidth <= outer.clientWidth) &&
           texts.every((el) => el.scrollWidth <= outer.clientWidth);
       };
 

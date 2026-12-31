@@ -110,7 +110,7 @@ type Action =
   | { type: 'deleteSignoff'; id: string }
   | { type: 'addSignoffs'; signoffs: SignOff[] }
   | { type: 'addRecipient'; recipient: Recipient }
-  | { type: 'updateRecipient'; id: string; patch: Partial<Pick<Recipient, 'label' | 'salutation' | 'name' | 'role'>> }
+  | { type: 'updateRecipient'; id: string; patch: Partial<Pick<Recipient, 'label' | 'photo' | 'name' | 'role'>> }
   | { type: 'deleteRecipient'; id: string }
   | { type: 'addRecipients'; recipients: Recipient[] };
 
@@ -214,7 +214,7 @@ function sanitizeRecipients(raw: unknown): Recipient[] {
     recipients.push({
       id,
       label: typeof item.label === 'string' ? item.label.slice(0, 60) : '',
-      salutation: typeof item.salutation === 'string' ? item.salutation : '',
+      photo: typeof item.photo === 'string' && item.photo ? item.photo : null,
       name: typeof item.name === 'string' ? item.name : '',
       role: typeof item.role === 'string' ? item.role : '',
     });
@@ -230,18 +230,18 @@ function deriveRecipientsFromRawInstances(rawInstances: unknown[]): Recipient[] 
     if (!entry || typeof entry !== 'object') continue;
     const poster = (entry as { poster?: unknown }).poster;
     if (!poster || typeof poster !== 'object') continue;
-    const value = poster as { salutation?: unknown; name?: unknown; role?: unknown };
-    const salutation = typeof value.salutation === 'string' ? value.salutation : '';
+    const value = poster as { photo?: unknown; name?: unknown; role?: unknown };
+    const photo = typeof value.photo === 'string' && value.photo ? value.photo : null;
     const name = typeof value.name === 'string' ? value.name : '';
     const role = typeof value.role === 'string' ? value.role : '';
-    if (!salutation.trim() && !name.trim() && !role.trim()) continue;
-    const key = `${salutation}\u0000${name}\u0000${role}`;
+    if (!name.trim() && !role.trim()) continue;
+    const key = `${photo ?? ''}\u0000${name}\u0000${role}`;
     if (seen.has(key)) continue;
     seen.add(key);
     recipients.push({
       id: `recipient-${recipients.length + 1}`,
       label: '',
-      salutation,
+      photo,
       name,
       role,
     });
@@ -295,7 +295,16 @@ function sanitizePoster(raw: unknown): PosterState {
     : TEMPLATES[template].pattern;
   const { border, ...decorationSettings } = normalizeDecoration(value);
   if ((raw as { border?: unknown }).border === undefined && (raw as { ornament?: unknown }).ornament === undefined) {
-    Object.assign(decorationSettings, { ornament: 'none', borderInset: null, borderGap: null, ornamentMargin: null });
+    Object.assign(decorationSettings, {
+      ornament: 'none',
+      borderInset: null,
+      borderInsetX: null,
+      borderInsetY: null,
+      borderGap: null,
+      ornamentMargin: null,
+      ornamentMarginX: null,
+      ornamentMarginY: null,
+    });
   }
   const format = typeof value.format === 'string' && Object.hasOwn(ARTBOARDS, value.format)
     ? (value.format as PosterState['format'])
@@ -521,11 +530,11 @@ function loadWorkspace(): WorkspaceState {
       const signoffs = poster.footer.trim()
         ? [{ id: 'signoff-1', label: '', text: poster.footer }]
         : DEFAULT_SIGNOFFS.map((item) => ({ ...item }));
-      const recipients = poster.salutation.trim() || poster.name.trim() || poster.role.trim()
+      const recipients = poster.name.trim() || poster.role.trim()
         ? [{
             id: 'recipient-1',
             label: '',
-            salutation: poster.salutation,
+            photo: poster.photo,
             name: poster.name,
             role: poster.role,
           }]
@@ -850,7 +859,7 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
           {
             id: action.recipient.id,
             label: action.recipient.label.slice(0, 60),
-            salutation: action.recipient.salutation,
+            photo: action.recipient.photo,
             name: action.recipient.name,
             role: action.recipient.role,
           },
@@ -863,14 +872,14 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
       const recipients = state.recipients.map((item) => {
         if (item.id !== action.id) return item;
         const label = action.patch.label !== undefined ? action.patch.label.slice(0, 60) : item.label;
-        const salutation = action.patch.salutation !== undefined ? action.patch.salutation : item.salutation;
+        const photo = action.patch.photo !== undefined ? action.patch.photo : item.photo;
         const name = action.patch.name !== undefined ? action.patch.name : item.name;
         const role = action.patch.role !== undefined ? action.patch.role : item.role;
-        if (label === item.label && salutation === item.salutation && name === item.name && role === item.role) {
+        if (label === item.label && photo === item.photo && name === item.name && role === item.role) {
           return item;
         }
         changed = true;
-        return { ...item, label, salutation, name, role };
+        return { ...item, label, photo, name, role };
       });
       return changed ? { ...state, recipients } : state;
     }
@@ -1151,14 +1160,14 @@ export function usePosterWorkspace() {
 
       const recipientRoom = MAX_RECIPIENTS - state.recipients.length;
       const recipientKeys = new Set(
-        state.recipients.map((item) => `${item.salutation}\u0000${item.name}\u0000${item.role}`),
+        state.recipients.map((item) => `${item.photo ?? ''}\u0000${item.name}\u0000${item.role}`),
       );
       const recipientIds = new Set(state.recipients.map((item) => item.id));
       const incomingRecipients: Recipient[] = [];
       if (recipientRoom > 0) {
         for (const recipient of parsed.recipients) {
           if (incomingRecipients.length >= recipientRoom) break;
-          const key = `${recipient.salutation}\u0000${recipient.name}\u0000${recipient.role}`;
+          const key = `${recipient.photo ?? ''}\u0000${recipient.name}\u0000${recipient.role}`;
           if (recipientKeys.has(key)) continue;
           let id = makeId();
           while (recipientIds.has(id)) id = makeId();
@@ -1199,11 +1208,15 @@ export function usePosterWorkspace() {
         border: source.border,
         ornament: source.ornament,
         borderInset: source.borderInset,
+        borderInsetX: source.borderInsetX,
+        borderInsetY: source.borderInsetY,
         borderGap: source.borderGap,
         borderWidth: source.borderWidth,
         borderOpacity: source.borderOpacity,
         ornamentSize: source.ornamentSize,
         ornamentMargin: source.ornamentMargin,
+        ornamentMarginX: source.ornamentMarginX,
+        ornamentMarginY: source.ornamentMarginY,
         ornamentOpacity: source.ornamentOpacity,
         ornamentPlacement: source.ornamentPlacement,
         contentPaddingX: source.contentPaddingX,
@@ -1241,9 +1254,9 @@ export function usePosterWorkspace() {
   const deleteSignoff = useCallback((id: string) => dispatch({ type: 'deleteSignoff', id }), []);
 
   const addRecipient = useCallback(
-    (label = '', salutation = '', name = '', role = ''): Recipient | null => {
+    (label = '', photo: string | null = null, name = '', role = ''): Recipient | null => {
       if (state.recipients.length >= MAX_RECIPIENTS) return null;
-      const recipient: Recipient = { id: makeId(), label: label.slice(0, 60), salutation, name, role };
+      const recipient: Recipient = { id: makeId(), label: label.slice(0, 60), photo, name, role };
       dispatch({ type: 'addRecipient', recipient });
       return recipient;
     },
@@ -1253,7 +1266,7 @@ export function usePosterWorkspace() {
   const updateRecipient = useCallback(
     (
       id: string,
-      patch: Partial<Pick<Recipient, 'label' | 'salutation' | 'name' | 'role'>>,
+      patch: Partial<Pick<Recipient, 'label' | 'photo' | 'name' | 'role'>>,
     ) => {
       dispatch({ type: 'updateRecipient', id, patch });
     },

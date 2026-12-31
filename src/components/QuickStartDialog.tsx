@@ -3,6 +3,7 @@ import { ArrowRight, Check, LayoutTemplate, Sparkles, X } from 'lucide-react';
 import {
   ARTBOARDS,
   DEFAULT_DECORATION,
+  FRAME_IDS,
   SAMPLE_CONTENT,
   SAMPLE_PHOTO,
   TEMPLATES,
@@ -37,7 +38,9 @@ function recipePoster(sample: SampleContent, recipe: Recipe, format: ArtboardFor
     patternStrength: 1,
     ...DEFAULT_DECORATION,
     border: 'frame',
-    ornament: recipe.border === 'frame' || recipe.border === 'single' || recipe.border === 'none' ? 'none' : recipe.border === 'corners' ? 'kbach' : recipe.border,
+    ornament: recipe.border === 'corners' ? 'kbach'
+      : (FRAME_IDS as readonly string[]).includes(recipe.border) ? 'none'
+        : recipe.border as PosterState['ornament'],
     displayFont: recipe.displayFont,
     bodyFont: recipe.bodyFont,
     ...sample.content,
