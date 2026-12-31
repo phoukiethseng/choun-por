@@ -2382,7 +2382,7 @@ export default function App() {
                 <Section
                   title="Decorative style"
                   khmer="រចនាបថ"
-                  hint={t('Choose a complete decorative style. Picking one sets palette, background pattern, frame, ornaments, portrait shape and typefaces together.')}
+                  hint={t('Choose a complete decorative style. Picking one sets palette, background pattern, frame, ornaments, portrait shape, typefaces and curated typography defaults together.')}
                   hidden={styleGroup !== 'decoration'}
                 >
                   <div className="template-grid" role="radiogroup" aria-label={t('Decorative style')}>

@@ -161,8 +161,8 @@ const KM: Record<string, string> = {
   // Hints and controls
   'Choose a traditional message, then make it your own.': 'ជ្រើសរើសសារប្រពៃណី បន្ទាប់មកកែសម្រួលតាមអ្នក។',
   'Edit each line below. Press Enter to add a line break.': 'កែសម្រួលជួរនីមួយៗខាងក្រោម។ ចុច Enter ដើម្បីបន្ថែមបន្ទាត់ថ្មី។',
-  'Choose a complete decorative style. Picking one sets palette, background pattern, frame, ornaments, portrait shape and typefaces together.':
-    'ជ្រើសរើសរចនាបថលម្អពេញលេញ។ ការជ្រើសរើសមួយនឹងកំណត់ពណ៌ លំនាំផ្ទៃ ស៊ុម ក្បាច់ រាងរូបថត និងពុម្ពអក្សរជាមួយគ្នា។',
+  'Choose a complete decorative style. Picking one sets palette, background pattern, frame, ornaments, portrait shape, typefaces and curated typography defaults together.':
+    'ជ្រើសរើសរចនាបថលម្អពេញលេញ។ ការជ្រើសរើសមួយនឹងកំណត់ពណ៌ លំនាំផ្ទៃ ស៊ុម ក្បាច់ រាងរូបថត ពុម្ពអក្សរ និងការកំណត់អក្សរតាមលំនាំដើមដែលបានរៀបចំ ជាមួយគ្នា។',
   'Move blocks within the stacks this layout supports. Auto-fit keeps everything inside the frame.':
     'ផ្លាស់ទីប្លុកអត្ថបទក្នុងជង់ដែលប្លង់នេះគាំទ្រ។ ការសមទំហំស្វ័យប្រវត្តិរក្សាអ្វីៗក្នុងស៊ុម។',
   'All message text shares one base size and one modular scale; each role sits on a scale step and the active layout and theme set the ratio. 100% means the default for that role.':

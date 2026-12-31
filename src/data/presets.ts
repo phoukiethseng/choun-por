@@ -835,6 +835,13 @@ export interface Recipe {
   bodyFont: BodyFontId;
   portraitShape: PortraitShapeId;
   portraitDecor: PortraitDecorId;
+  /** Curated typography and spacing defaults for this occasion/style pairing. */
+  textScale: number;
+  lineHeight: number;
+  blockGap: number;
+  recipientGap: number;
+  shadowStrength: number;
+  textShadow: boolean;
 }
 
 /** Relative so the same build works from `/` (web) and `views://mainview/` (desktop). */
@@ -1200,7 +1207,7 @@ export const TEMPLATES: Record<
     pattern: 'weave-sunburst',
     patternOpacity: 1,
     border: 'kbach',
-    // Festive emphasis: the widest ratio of the ten styles.
+    // Festive emphasis: the widest ratio of the twelve styles.
     typeRatioShift: 0.01,
   },
   midnight: {
@@ -1239,7 +1246,7 @@ export const TEMPLATES: Record<
     pattern: 'paper',
     patternOpacity: 1,
     border: 'kbach',
-    // Gallery-style restraint: the tightest ratio of the ten styles.
+    // Gallery-style restraint: the tightest ratio of the twelve styles.
     typeRatioShift: -0.02,
   },
   saffron: {
@@ -1321,55 +1328,74 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
     portraitShape: PortraitShapeId;
     portraitDecor: PortraitDecorId;
     patternStrength: number;
+    /** Curated typography and spacing defaults applied with the style. */
+    textScale: number;
+    lineHeight: number;
+    blockGap: number;
+    recipientGap: number;
+    shadowStrength: number;
+    textShadow: boolean;
   }
 > = {
   azure: {
     ornament: 'kbach', displayFont: 'moul', bodyFont: 'kantumruy',
     portraitShape: 'arch', portraitDecor: 'pedestal', patternStrength: 1,
+    textScale: 1, lineHeight: 1.75, blockGap: 14, recipientGap: 6, shadowStrength: 0.35, textShadow: false,
   },
   emerald: {
     ornament: 'kbach', displayFont: 'preahvihear', bodyFont: 'koh-santepheap',
     portraitShape: 'oval', portraitDecor: 'laurel', patternStrength: 1,
+    textScale: 0.99, lineHeight: 1.72, blockGap: 16, recipientGap: 8, shadowStrength: 0.32, textShadow: false,
   },
   'emerald-blessing': {
     ornament: 'kbach', displayFont: 'moul', bodyFont: 'kantumruy',
     portraitShape: 'circle', portraitDecor: 'wreath', patternStrength: 1,
+    textScale: 0.98, lineHeight: 1.7, blockGap: 15, recipientGap: 7, shadowStrength: 0.3, textShadow: false,
   },
   ruby: {
     ornament: 'kbach', displayFont: 'bayon', bodyFont: 'battambang',
     portraitShape: 'oval', portraitDecor: 'crown', patternStrength: 1,
+    textScale: 1.01, lineHeight: 1.74, blockGap: 14, recipientGap: 6, shadowStrength: 0.42, textShadow: true,
   },
   midnight: {
     ornament: 'kbach', displayFont: 'moul', bodyFont: 'kantumruy',
     portraitShape: 'arch', portraitDecor: 'pedestal', patternStrength: 1,
+    textScale: 1, lineHeight: 1.72, blockGap: 15, recipientGap: 7, shadowStrength: 0.45, textShadow: false,
   },
   plum: {
     ornament: 'kbach', displayFont: 'angkor', bodyFont: 'hanuman',
     portraitShape: 'oval', portraitDecor: 'crown', patternStrength: 1,
+    textScale: 0.99, lineHeight: 1.74, blockGap: 15, recipientGap: 7, shadowStrength: 0.34, textShadow: false,
   },
   ivory: {
     ornament: 'kbach', displayFont: 'noto-serif', bodyFont: 'noto-sans',
     portraitShape: 'oval', portraitDecor: 'laurel', patternStrength: 1,
+    textScale: 0.96, lineHeight: 1.68, blockGap: 18, recipientGap: 8, shadowStrength: 0.16, textShadow: false,
   },
   saffron: {
     ornament: 'kbach', displayFont: 'bayon', bodyFont: 'kantumruy',
     portraitShape: 'circle', portraitDecor: 'wreath', patternStrength: 1,
+    textScale: 1, lineHeight: 1.72, blockGap: 14, recipientGap: 6, shadowStrength: 0.34, textShadow: false,
   },
   peacock: {
     ornament: 'kbach', displayFont: 'kdam-thmor', bodyFont: 'koh-santepheap',
     portraitShape: 'oval', portraitDecor: 'sunburst', patternStrength: 1,
+    textScale: 0.99, lineHeight: 1.74, blockGap: 15, recipientGap: 7, shadowStrength: 0.34, textShadow: false,
   },
   rose: {
     ornament: 'kbach', displayFont: 'freehand', bodyFont: 'kantumruy',
     portraitShape: 'arch', portraitDecor: 'crown', patternStrength: 1,
+    textScale: 0.99, lineHeight: 1.76, blockGap: 15, recipientGap: 7, shadowStrength: 0.28, textShadow: false,
   },
   mekong: {
     ornament: 'river-scroll', displayFont: 'moul', bodyFont: 'kantumruy',
     portraitShape: 'circle', portraitDecor: 'sunburst', patternStrength: 1,
+    textScale: 0.97, lineHeight: 1.7, blockGap: 16, recipientGap: 8, shadowStrength: 0.24, textShadow: false,
   },
   coral: {
     ornament: 'botanical', displayFont: 'noto-serif', bodyFont: 'noto-sans',
     portraitShape: 'oval', portraitDecor: 'laurel', patternStrength: 1,
+    textScale: 0.97, lineHeight: 1.7, blockGap: 17, recipientGap: 8, shadowStrength: 0.2, textShadow: false,
   },
 };
 
@@ -1385,6 +1411,12 @@ export type DecorativeStylePatch = Pick<
   | 'bodyFont'
   | 'portraitShape'
   | 'portraitDecor'
+  | 'textScale'
+  | 'lineHeight'
+  | 'blockGap'
+  | 'recipientGap'
+  | 'shadowStrength'
+  | 'textShadow'
 >;
 
 export function decorativeStylePatch(template: TemplateId): DecorativeStylePatch {
@@ -1404,6 +1436,12 @@ export function decorativeStylePatch(template: TemplateId): DecorativeStylePatch
     bodyFont: extras.bodyFont,
     portraitShape: extras.portraitShape,
     portraitDecor,
+    textScale: extras.textScale,
+    lineHeight: extras.lineHeight,
+    blockGap: extras.blockGap,
+    recipientGap: extras.recipientGap,
+    shadowStrength: extras.shadowStrength,
+    textShadow: extras.textShadow,
   };
 }
 
@@ -1411,22 +1449,22 @@ export function decorativeStylePatch(template: TemplateId): DecorativeStylePatch
 /*  Curated occasion recipes                                           */
 /* ------------------------------------------------------------------ */
 
-/** Preferred decorative styles shown first for each occasion; every style remains available. */
+/** Curated style order for every occasion: preferred pairings first, then the remaining styles. */
 const OCCASION_STYLE_ORDER: Record<string, TemplateId[]> = {
-  'new-year': ['azure', 'ruby'],
-  'pchum-ben': ['emerald', 'ivory'],
-  'water-festival': ['peacock', 'azure', 'mekong'],
-  'visak-bochea': ['ivory', 'emerald'],
-  'womens-day': ['rose', 'saffron'],
-  birthday: ['saffron', 'ruby'],
-  graduation: ['midnight', 'ivory'],
-  retirement: ['ivory', 'emerald'],
-  housewarming: ['ruby', 'azure'],
-  appreciation: ['ivory', 'peacock', 'coral'],
-  appointment: ['emerald', 'midnight'],
-  wedding: ['rose', 'ivory'],
-  anniversary: ['rose', 'plum'],
-  condolence: ['ivory', 'midnight'],
+  'new-year': ['azure', 'ruby', 'saffron', 'peacock', 'rose', 'plum', 'emerald', 'ivory', 'midnight', 'coral', 'mekong', 'emerald-blessing'],
+  'pchum-ben': ['emerald', 'ivory', 'plum', 'midnight', 'mekong', 'coral', 'azure', 'peacock', 'emerald-blessing', 'rose', 'ruby', 'saffron'],
+  'water-festival': ['peacock', 'azure', 'mekong', 'emerald', 'ivory', 'coral', 'midnight', 'plum', 'saffron', 'rose', 'ruby', 'emerald-blessing'],
+  'visak-bochea': ['ivory', 'emerald', 'midnight', 'mekong', 'coral', 'plum', 'azure', 'peacock', 'emerald-blessing', 'rose', 'saffron', 'ruby'],
+  'womens-day': ['rose', 'saffron', 'coral', 'ivory', 'peacock', 'plum', 'azure', 'emerald', 'emerald-blessing', 'ruby', 'mekong', 'midnight'],
+  birthday: ['saffron', 'ruby', 'rose', 'azure', 'plum', 'peacock', 'emerald', 'coral', 'ivory', 'midnight', 'mekong', 'emerald-blessing'],
+  graduation: ['midnight', 'ivory', 'emerald', 'azure', 'peacock', 'plum', 'coral', 'emerald-blessing', 'mekong', 'ruby', 'rose', 'saffron'],
+  retirement: ['ivory', 'emerald', 'midnight', 'plum', 'coral', 'mekong', 'peacock', 'azure', 'emerald-blessing', 'rose', 'ruby', 'saffron'],
+  housewarming: ['ruby', 'azure', 'saffron', 'emerald', 'rose', 'peacock', 'plum', 'midnight', 'coral', 'ivory', 'mekong', 'emerald-blessing'],
+  appreciation: ['ivory', 'peacock', 'coral', 'emerald', 'mekong', 'azure', 'plum', 'midnight', 'emerald-blessing', 'rose', 'ruby', 'saffron'],
+  appointment: ['emerald', 'midnight', 'azure', 'plum', 'peacock', 'ivory', 'emerald-blessing', 'ruby', 'coral', 'rose', 'mekong', 'saffron'],
+  wedding: ['rose', 'ivory', 'plum', 'emerald', 'peacock', 'coral', 'azure', 'mekong', 'midnight', 'emerald-blessing', 'ruby', 'saffron'],
+  anniversary: ['rose', 'plum', 'ivory', 'peacock', 'emerald', 'azure', 'coral', 'midnight', 'mekong', 'emerald-blessing', 'ruby', 'saffron'],
+  condolence: ['ivory', 'midnight', 'mekong', 'emerald', 'coral', 'plum', 'peacock', 'azure', 'emerald-blessing', 'rose', 'ruby', 'saffron'],
 };
 
 const STYLE_IDS = Object.keys(TEMPLATES) as TemplateId[];
@@ -1456,6 +1494,12 @@ export const RECIPES: Recipe[] = SAMPLE_CONTENT.flatMap((sample) => {
       bodyFont: style.bodyFont,
       portraitShape: style.portraitShape,
       portraitDecor: style.portraitDecor,
+      textScale: style.textScale,
+      lineHeight: style.lineHeight,
+      blockGap: style.blockGap,
+      recipientGap: style.recipientGap,
+      shadowStrength: style.shadowStrength,
+      textShadow: style.textShadow,
     };
   });
 });
@@ -1472,6 +1516,12 @@ export function recipeStylePatch(recipe: Recipe): DecorativeStylePatch {
     bodyFont: recipe.bodyFont,
     portraitShape: recipe.portraitShape,
     portraitDecor: recipe.portraitDecor,
+    textScale: recipe.textScale,
+    lineHeight: recipe.lineHeight,
+    blockGap: recipe.blockGap,
+    recipientGap: recipe.recipientGap,
+    shadowStrength: recipe.shadowStrength,
+    textShadow: recipe.textShadow,
   };
 }
 

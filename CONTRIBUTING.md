@@ -79,6 +79,7 @@ electrobun.config.ts      app metadata, copied view assets, per-platform rendere
 hutch.config.ts           Hutch tasks for desktop dev / HMR / release builds
 .env.desktop              VITE_PLATFORM=desktop for the desktop Vite mode
 docs/user-guide.md        full feature guide (library, editor, exports, desktop shell, persistence)
+docs/preset-curation.md   style preset values, occasion recipe ordering and typography scale model
 docs/previews/            screenshots and sample exports used in docs
 docs/market-research.md   competitive landscape notes (round 1)
 docs/market-research-round2.md  2026 competitive landscape and prioritised competitiveness ideas

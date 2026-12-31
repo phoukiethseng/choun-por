@@ -47,14 +47,8 @@ function recipePoster(sample: SampleContent, recipe: Recipe, format: ArtboardFor
     logo: null,
     showLogo: true,
     hiddenTextRoles: [],
-    textScale: 1,
     textSizes: { opening: 1, headline: 1, address: 1, name: 1, role: 1, message: 1, footer: 1 },
     textOrder: ['opening', 'headline', 'address', 'name', 'role', 'message', 'footer'],
-    blockGap: 14,
-    recipientGap: 6,
-    lineHeight: 1.75,
-    shadowStrength: 0.35,
-    textShadow: false,
   };
 }
 

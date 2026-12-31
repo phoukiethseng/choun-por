@@ -7,7 +7,7 @@ Choun Por (ជូនពរ) means “to offer wishes and blessings”. It is a l
 ## What it does
 
 - **Poster library as its own page** — every poster is a separate instance with its own text, portrait, logo, layout, theme, pattern, border, typefaces, text size, artboard format and framing.
-- **Composable preset system** — a quick-start preset pairs occasion-ready Khmer copy with a complete decorative style (palette, background pattern, frame, ornaments, portrait framing and typefaces), while every axis stays independently editable.
+- **Composable preset system** — a quick-start preset pairs occasion-ready Khmer copy with a complete decorative style (palette, background pattern, frame, ornaments, portrait framing, typefaces and curated typography/spacing defaults), while every axis stays independently editable.
 - **Occasion Quick Start** — 14 occasion content packs with ready Khmer copy, each combinable with all 12 decorative styles (preferred styles shown first); browse by occasion, then apply the content + style preset, apply style only, or create a new poster.
 - **Four artboard formats** — 2:3 poster/print, 4:5 feed, 1:1 square and 9:16 story/reel, reflowed from the same content.
 - **Batch personalisation** — paste names or import CSV (title, name, role, headline, footer, photo), optionally match photos by file name, preview warnings, then export images in a ZIP and/or a multi-page print PDF. Up to 100 recipients, processed locally.
@@ -93,7 +93,7 @@ Style controls are split into four focused groups so only one set of controls is
 - **Typography** — Khmer typefaces and text sizing.
 
 - **Text & portrait layout** — Arched portrait, Oval court, Editorial or Circular blessing. Controls reading order, portrait shape and sign-off arrangement.
-- **Decorative style** — twelve complete decorative-style presets that can be applied to any poster, shown with miniature poster previews. Picking one sets palette, background pattern, frame, ornaments, portrait framing, layout and typefaces together.
+- **Decorative style** — twelve complete decorative-style presets that can be applied to any poster, shown with miniature poster previews. Picking one sets palette, background pattern, frame, ornaments, portrait framing, layout, typefaces and curated typography/spacing defaults together.
 - **Background pattern** — None, Diamond lattice, Silk weave, Sunburst, Silk + sunburst, Lattice + rays, Paper grain, Saffron bloom, Peacock stars or Rose arches, with a 0–100% strength slider. Pattern colours follow the active theme.
 - **Border & kbach** — Frame + kbach, Frame only, Kbach corners or None. Frame geometry follows the active layout.
 - **Text order** — move text blocks up/down within the stacks the active layout supports (heading order, honoree block order, and role/message order below the oval portrait). Auto-fit keeps the composition inside the frame.

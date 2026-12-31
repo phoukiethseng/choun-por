@@ -95,6 +95,7 @@ The [user guide](docs/user-guide.md) covers every panel, style preset, typeface,
 | Document | What it covers |
 | --- | --- |
 | [docs/user-guide.md](docs/user-guide.md) | Full feature guide: library, editor, styles, typefaces, exports, persistence and desktop shell |
+| [docs/preset-curation.md](docs/preset-curation.md) | Style presets, occasion recipe ordering and typography scale model |
 | [docs/release-procedure.md](docs/release-procedure.md) | CI/CD workflows, versioning, beta/stable release steps, checklist and rollback |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Local setup, project structure, conventions, extending templates and PR process |
 | [SECURITY.md](SECURITY.md) | Private vulnerability reporting and scope |
