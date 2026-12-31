@@ -199,23 +199,9 @@ jobs:
           VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          mkdir -p release-assets update-manifests
-          (cd artifacts/web-dist && zip -qr "../../release-assets/chounpor-web-${VERSION}.zip" .)
+          mkdir -p release-assets update-payloads update-manifests
           shopt -s nullglob
-          desktop_dirs=(artifacts/stable-* artifacts/canary-*)
           update_dirs=(artifacts/update-*)
-          if [ "${#desktop_dirs[@]}" -eq 0 ]; then
-            echo "No desktop artifacts were downloaded." >&2
-            ls -la artifacts >&2 || true
-            exit 1
-          fi
-          for dir in "${desktop_dirs[@]}"; do
-            [ -d "$dir" ] || continue
-            name="$(basename "$dir")"
-            case "$name" in update-*) continue ;; esac
-            platform="${name#*-}"
-            (cd "$dir" && zip -qr "../../release-assets/chounpor-desktop-${VERSION}-${platform}.zip" .)
-          done
           win_dirs=(artifacts/stable-win-* artifacts/canary-win-*)
           if [ "${#win_dirs[@]}" -ne 1 ]; then
             echo "Expected one Windows desktop build directory, found ${#win_dirs[@]}." >&2
@@ -235,13 +221,15 @@ jobs:
               base="$(basename "$file")"
               case "$base" in
                 *-update.json) cp "$file" "update-manifests/$base" ;;
-                *-checksum.json|*.tar.zst|*.patch) cp "$file" "release-assets/$base" ;;
+                *-checksum.json|*.tar.zst|*.patch) cp "$file" "update-payloads/$base" ;;
               esac
             done
           done
           (cd release-assets && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS.txt)
-          echo "Release payloads:"
+          echo "Release assets:"
           ls -lh release-assets
+          echo "Update payloads:"
+          ls -lh update-payloads
           echo "Update manifests:"
           ls -lh update-manifests
 
@@ -253,6 +241,7 @@ jobs:
           PRERELEASE: ${{ needs.meta.outputs.prerelease }}
         run: |
           set -euo pipefail
+          shopt -s nullglob
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             args=(--title "Choun Por $TAG" --generate-notes)
             if [ "$PRERELEASE" = "true" ]; then
@@ -260,31 +249,36 @@ jobs:
             fi
             gh release create "$TAG" "${args[@]}"
           fi
-          # Publish payloads first and the update manifests last, so clients
-          # never see a manifest before its archive and checksum are available.
-          gh release upload "$TAG" release-assets/* --clobber
-          gh release upload "$TAG" update-manifests/* --clobber
+          # Versioned releases only carry the user-facing installer and its checksum.
+          installers=(release-assets/*.exe)
+          if [ "${#installers[@]}" -eq 0 ]; then
+            echo "No installer assets were packaged." >&2
+            exit 1
+          fi
+          gh release upload "$TAG" "${installers[@]}" --clobber
+          gh release upload "$TAG" release-assets/SHA256SUMS.txt --clobber
 
-      - name: Update rolling canary update feed
-        if: needs.meta.outputs.channel == 'canary'
+      - name: Update rolling update feed
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
         run: |
           set -euo pipefail
-          if ! gh release view canary >/dev/null 2>&1; then
-            gh release create canary \
-              --title "Choun Por canary (rolling)" \
+          feed="$CHANNEL"
+          if ! gh release view "$feed" >/dev/null 2>&1; then
+            gh release create "$feed" \
+              --title "Choun Por $feed (rolling)" \
               --prerelease \
-              --notes "Rolling canary update feed. Versioned pre-releases contain the installers."
+              --notes "Rolling $feed update feed. Versioned releases contain the installer and checksum."
           fi
           shopt -s nullglob
-          payloads=(release-assets/*.tar.zst release-assets/*-checksum.json release-assets/*.patch)
+          payloads=(update-payloads/*.tar.zst update-payloads/*-checksum.json update-payloads/*.patch)
           manifests=(update-manifests/*-update.json)
           if [ "${#payloads[@]}" -eq 0 ] || [ "${#manifests[@]}" -eq 0 ]; then
-            echo "Missing canary update artifacts for the rolling feed." >&2
-            ls -la release-assets update-manifests >&2 || true
+            echo "Missing $CHANNEL update artifacts for the rolling feed." >&2
+            ls -la update-payloads update-manifests >&2 || true
             exit 1
           fi
-          gh release upload canary "${payloads[@]}" --clobber
-          gh release upload canary "${manifests[@]}" --clobber
+          gh release upload "$feed" "${payloads[@]}" --clobber
+          gh release upload "$feed" "${manifests[@]}" --clobber

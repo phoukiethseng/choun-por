@@ -3,7 +3,7 @@
 The project ships two products from one codebase:
 
 - **Web/PWA** — static landing page in `site/` plus the Vite app in `dist/`, assembled into `_site/` and deployed to GitHub Pages (landing page at the root, app at `/app/`).
-- **Desktop app (Electrobun)** — native installers built on each target OS with Hutch, published to GitHub Releases.
+- **Desktop app (Electrobun)** — native installers built on each target OS with Hutch; the standalone Windows installer is published to GitHub Releases.
 
 Both are automated in `.github/workflows/`:
 
@@ -11,7 +11,7 @@ Both are automated in `.github/workflows/`:
 | --- | --- | --- |
 | `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
 | `deploy-web.yml` | Pushes to `main`, manual | Runs `scripts/build-pages.mjs`: builds the PWA with `<base>/app/`, assembles the landing page from `site/` plus `dist/`, stamps a fresh service-worker cache version and deploys `_site/` to GitHub Pages. |
-| `release.yml` | Tags matching `v*.*.*`, manual | Validates the tag against the version, builds web + all desktop targets, packages ZIPs + update artifacts (`*-update.json`, checksum sidecars, `.tar.zst`, patches), publishes a GitHub Release and updates the rolling `canary` update feed for pre-releases. A manual run on a branch is a build-only dry run. |
+| `release.yml` | Tags matching `v*.*.*`, manual | Validates the tag against the version, builds web + all desktop targets, attaches only the standalone Windows installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the rolling `canary` / `stable` update feeds (`*-update.json`, checksum sidecars, `.tar.zst`, patches). A manual run on a branch is a build-only dry run. |
 
 All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml` updates them monthly.
 
@@ -68,7 +68,7 @@ The pipeline is ready for public beta testing without further workflow changes:
    git push origin v1.0.0-beta.1
    ```
 
-   `release.yml` builds the `canary` desktop channel and publishes a GitHub **pre-release**. Beta testers download the ZIP for their OS from the Releases page; the PWA on Pages is updated from `main` on every merge.
+   `release.yml` builds the `canary` desktop channel and publishes a GitHub **pre-release**. Beta testers download the standalone Windows installer from the Releases page; the PWA on Pages is updated from `main` on every merge.
 2. **Beta testers** report bugs and ideas through the issue templates (`bug_report.yml`, `feature_request.yml`) and any security concern privately via `SECURITY.md`. Remind testers not to attach personal photos, names or messages.
 3. **Promote to stable** — set the final version (for example `1.0.0`), merge, tag `v1.0.0`; the workflow publishes a normal release with the stable desktop channel.
 4. **Beta iterations** — increment the prerelease number (`-beta.2`, `-rc.1`) and tag again. Never move an existing tag.
@@ -98,17 +98,12 @@ The pipeline is ready for public beta testing without further workflow changes:
    ```
 
 5. **Watch the `Release` workflow** for the tag. It must pass `meta`, `web`, all three `desktop` jobs and `publish`.
-6. **Verify the GitHub Release** has:
-   - `chounpor-web-1.1.0.zip`
+6. **Verify the GitHub Release** has only:
    - `chounpor-desktop-1.1.0-win-x64-setup.exe` (single-file Windows installer)
-   - `chounpor-desktop-1.1.0-win-x64.zip`
-   - `chounpor-desktop-1.1.0-macos-<arch>.zip`
-   - `chounpor-desktop-1.1.0-linux-x64.zip`
-   - `SHA256SUMS.txt`
-   - flat updater artifacts: `stable-<os>-<arch>-update.json`, `stable-<os>-<arch>-checksum.json`, `stable-<os>-<arch>-ChounPor.tar.zst` (and patches when a previous release was reachable)
-   - for a pre-release tag, the rolling `canary` pre-release contains the matching `canary-*` update artifacts
+   - `SHA256SUMS.txt` (checksum for the installer)
+   - for the active channel, the rolling `canary` or `stable` pre-release contains the matching update artifacts (`*-update.json`, `*-checksum.json`, `.tar.zst`, and patches when a previous release was reachable)
 7. **Smoke-test the built artifacts** (see checklist below) and confirm the landing page loads at the Pages root and the PWA loads from `/app/`.
-8. **Announce** with the release link. Windows users download and run the standalone `.exe`; Linux and macOS users download the ZIP for their OS and run the installer inside.
+8. **Announce** with the release link. Windows users download and run the standalone `.exe`; the checksum is attached beside it.
 
 ### Dry run
 
@@ -134,7 +129,7 @@ There is no automated test suite yet, so the release sign-off is manual. Check a
 - **Web/PWA** — library loads, create/edit/duplicate/delete poster, PNG + PDF export, backup export/import, offline reload after first load (service worker), Khmer/English toggle.
 - **Desktop (each platform)** — installer launches the app, window controls and drag region work, export writes to the chosen folder, workspace persists across restart (SQLite), existing workspace migration path still works if the storage schema changed.
 - **Version display** — the tag, `package.json`, `electrobun.config.ts` and release title all show the same version.
-- **Artifact integrity** — `SHA256SUMS.txt` matches the attached ZIPs (`sha256sum -c SHA256SUMS.txt`).
+- **Artifact integrity** — `SHA256SUMS.txt` matches the attached Windows installer (`sha256sum -c SHA256SUMS.txt`).
 
 ## Hotfixes and rollbacks
 
@@ -147,9 +142,9 @@ There is no automated test suite yet, so the release sign-off is manual. Check a
 
 Automatic updates are enabled through Electrobun's built-in updater and GitHub Releases:
 
-- **Stable builds** embed `https://github.com/phoukiethseng/choun-por/releases/latest/download` as `release.baseUrl`. GitHub's `/releases/latest` redirect excludes pre-releases, so stable clients always see the newest stable release.
-- **Canary builds** (pre-release tags such as `v1.0.0-beta.1`) embed `https://github.com/phoukiethseng/choun-por/releases/download/canary`. The `release.yml` publish job creates/updates a rolling `canary` pre-release containing the flat update artifacts (`canary-<os>-<arch>-update.json`, checksum sidecar, `.tar.zst`, patches). Versioned pre-releases still carry the installers and release notes.
-- **Release artifacts** — each desktop build uploads its `artifacts/` folder. The publish job attaches the flat update artifacts to the versioned GitHub Release (payloads/checksums first, `*-update.json` manifests last) and, for pre-releases, to the rolling `canary` release. When the previous release is reachable, Hutch also generates a delta `.patch`; otherwise the updater falls back to the full archive.
+- **Stable builds** embed `https://github.com/phoukiethseng/choun-por/releases/download/stable` as `release.baseUrl`. The `release.yml` publish job creates/updates a rolling `stable` pre-release containing the flat update artifacts (`stable-<os>-<arch>-update.json`, checksum sidecar, `.tar.zst`, patches).
+- **Canary builds** (pre-release tags such as `v1.0.0-beta.1`) embed `https://github.com/phoukiethseng/choun-por/releases/download/canary`. The publish job creates/updates a rolling `canary` pre-release with the matching `canary-*` update artifacts.
+- **Release artifacts** — versioned GitHub Releases carry only the standalone Windows installer (`chounpor-desktop-<version>-win-x64-setup.exe`) and `SHA256SUMS.txt`; update plumbing stays on the rolling channel feeds. The publish job uploads payloads/checksums first and `*-update.json` manifests last, so updater clients never see a manifest before its archive and checksum are available. When the previous release is reachable, Hutch also generates a delta `.patch`; otherwise the updater falls back to the full archive.
 - **App behaviour** — `desktop/main.ts` checks for updates shortly after launch (and every 6 hours while the app stays open), downloads a newer release in the background, and exposes the state over RPC. When the update is prepared, the desktop top bar shows an **Update ready** pill; clicking it asks the updater to restart into the new version. Errors are silent and retried on the next check. Development builds (`dev` channel) skip automatic updates.
 - **Local testing** — set `CHOUNPOR_UPDATE_BASE_URL` before `bun run desktop:build` to point the embedded base URL at another HTTPS host (or a loopback HTTP host for packaged update tests).
 

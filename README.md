@@ -46,8 +46,7 @@ Visit the project page at **<https://phoukiethseng.github.io/choun-por/>** or op
 Download from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases):
 
 - **Windows x64** — download `chounpor-desktop-<version>-win-x64-setup.exe` and run it directly. No ZIP extraction is needed.
-- **Linux x64** — download the Linux ZIP, extract it and run the installer inside.
-- **macOS (runner architecture; see the release notes)** — download the macOS ZIP, extract it and run the installer inside.
+- **macOS / Linux** — desktop builds are produced by CI, but the GitHub Release currently carries only the Windows installer and checksum. Build from source for those platforms (see [Run from source](#run-from-source)).
 
 Pre-release builds (`-beta.N`, `-rc.N`) are published as GitHub pre-releases and may use a separate desktop data folder — use **Export project** before switching to a stable build. Desktop installers are currently unsigned, so Windows SmartScreen or macOS Gatekeeper may warn you. Installed desktop builds check GitHub Releases for updates automatically and show an **Update ready** button in the top bar when a new version is prepared.
 
@@ -125,7 +124,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#project-structure) for the file-by-file ma
 
 - **CI** (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: version sync check, web/PWA build and desktop builds on Windows, macOS and Linux.
 - **Web deploy** (`.github/workflows/deploy-web.yml`) publishes the project landing page at the Pages root and the PWA under `/app/` from `main`.
-- **Release** (`.github/workflows/release.yml`) triggers on `v*.*.*` tags, builds web + all desktop targets, packages ZIPs with `SHA256SUMS.txt` and publishes a GitHub Release. Tags containing `-` (for example `v1.0.0-beta.1`) build the canary channel and publish a pre-release.
+- **Release** (`.github/workflows/release.yml`) triggers on `v*.*.*` tags, builds web + all desktop targets, attaches only the standalone Windows installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the rolling `canary` / `stable` auto-update feeds. Tags containing `-` (for example `v1.0.0-beta.1`) build the canary channel and publish a pre-release.
 
 ```bash
 node scripts/version.mjs check        # package.json and electrobun.config.ts must agree
