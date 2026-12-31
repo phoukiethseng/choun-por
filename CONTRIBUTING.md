@@ -94,6 +94,7 @@ scripts/hutch.mjs         Hutch install/prepare helper used by postinstall and d
 scripts/build-pages.mjs   builds the landing page + PWA into _site/ for GitHub Pages
 scripts/version.mjs       version sync / tag check / bump helper
 scripts/stamp-sw.mjs      stamps the built service-worker cache version per deploy/release
+scripts/make-windows-sfx.mjs  builds a single-file Windows installer from a Windows desktop build
 ```
 
 ## Project conventions

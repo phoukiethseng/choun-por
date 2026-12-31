@@ -216,6 +216,13 @@ jobs:
             platform="${name#*-}"
             (cd "$dir" && zip -qr "../../release-assets/chounpor-desktop-${VERSION}-${platform}.zip" .)
           done
+          win_dirs=(artifacts/stable-win-* artifacts/canary-win-*)
+          if [ "${#win_dirs[@]}" -ne 1 ]; then
+            echo "Expected one Windows desktop build directory, found ${#win_dirs[@]}." >&2
+            ls -la artifacts >&2 || true
+            exit 1
+          fi
+          node scripts/make-windows-sfx.mjs "${win_dirs[0]}" "release-assets/chounpor-desktop-${VERSION}-win-x64-setup.exe"
           if [ "${#update_dirs[@]}" -eq 0 ]; then
             echo "No desktop update artifacts were downloaded." >&2
             ls -la artifacts >&2 || true

@@ -100,6 +100,7 @@ The pipeline is ready for public beta testing without further workflow changes:
 5. **Watch the `Release` workflow** for the tag. It must pass `meta`, `web`, all three `desktop` jobs and `publish`.
 6. **Verify the GitHub Release** has:
    - `chounpor-web-1.1.0.zip`
+   - `chounpor-desktop-1.1.0-win-x64-setup.exe` (single-file Windows installer)
    - `chounpor-desktop-1.1.0-win-x64.zip`
    - `chounpor-desktop-1.1.0-macos-<arch>.zip`
    - `chounpor-desktop-1.1.0-linux-x64.zip`
@@ -107,7 +108,7 @@ The pipeline is ready for public beta testing without further workflow changes:
    - flat updater artifacts: `stable-<os>-<arch>-update.json`, `stable-<os>-<arch>-checksum.json`, `stable-<os>-<arch>-ChounPor.tar.zst` (and patches when a previous release was reachable)
    - for a pre-release tag, the rolling `canary` pre-release contains the matching `canary-*` update artifacts
 7. **Smoke-test the built artifacts** (see checklist below) and confirm the landing page loads at the Pages root and the PWA loads from `/app/`.
-8. **Announce** with the release link. Desktop users download the ZIP for their OS and run the installer inside.
+8. **Announce** with the release link. Windows users download and run the standalone `.exe`; Linux and macOS users download the ZIP for their OS and run the installer inside.
 
 ### Dry run
 
@@ -174,6 +175,9 @@ node scripts/build-pages.mjs
 bun install --frozen-lockfile
 bun run desktop:build          # stable -> build/stable-<os>-<arch>/
 bun run desktop:build:canary   # canary -> build/canary-<os>-<arch>/
+
+# Single-file Windows installer from a Windows build directory
+node scripts/make-windows-sfx.mjs build/stable-win-x64 "build/Choun Por-Setup.exe"
 
 # Version checks
 node scripts/version.mjs check

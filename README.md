@@ -43,11 +43,11 @@ Visit the project page at **<https://phoukiethseng.github.io/choun-por/>** or op
 
 ### Desktop
 
-Download the ZIP for your platform from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases), extract it and run the installer inside:
+Download from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases):
 
-- Windows x64
-- Linux x64
-- macOS (runner architecture; see the release notes)
+- **Windows x64** — download `chounpor-desktop-<version>-win-x64-setup.exe` and run it directly. No ZIP extraction is needed.
+- **Linux x64** — download the Linux ZIP, extract it and run the installer inside.
+- **macOS (runner architecture; see the release notes)** — download the macOS ZIP, extract it and run the installer inside.
 
 Pre-release builds (`-beta.N`, `-rc.N`) are published as GitHub pre-releases and may use a separate desktop data folder — use **Export project** before switching to a stable build. Desktop installers are currently unsigned, so Windows SmartScreen or macOS Gatekeeper may warn you. Installed desktop builds check GitHub Releases for updates automatically and show an **Update ready** button in the top bar when a new version is prepared.
 
