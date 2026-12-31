@@ -1,10 +1,19 @@
 import Electrobun, { Electroview } from 'electrobun/view';
-import type { DesktopRPC, ExportTarget } from '../shared/desktop-rpc';
+import type {
+  DesktopRPC,
+  ExportTarget,
+  OkResult,
+  WindowState,
+} from '../shared/desktop-rpc';
 import type { SaveResult } from './index';
 
 interface DesktopRpcClient {
   request: {
     getExportTarget: (params: { filename: string }) => Promise<ExportTarget>;
+    getWindowState: (params: Record<string, never>) => Promise<WindowState>;
+    minimizeWindow: (params: Record<string, never>) => Promise<OkResult>;
+    toggleMaximizeWindow: (params: Record<string, never>) => Promise<WindowState>;
+    closeWindow: (params: Record<string, never>) => Promise<OkResult>;
   };
 }
 
@@ -20,6 +29,22 @@ function desktopRpc(): DesktopRpcClient {
     client = electrobun.rpc as unknown as DesktopRpcClient;
   }
   return client;
+}
+
+export function getWindowState(): Promise<WindowState> {
+  return desktopRpc().request.getWindowState({});
+}
+
+export function minimizeWindow(): Promise<OkResult> {
+  return desktopRpc().request.minimizeWindow({});
+}
+
+export function toggleMaximizeWindow(): Promise<WindowState> {
+  return desktopRpc().request.toggleMaximizeWindow({});
+}
+
+export function closeWindow(): Promise<OkResult> {
+  return desktopRpc().request.closeWindow({});
 }
 
 /**

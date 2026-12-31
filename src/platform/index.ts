@@ -38,3 +38,29 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveResult
   downloadInBrowser(blob, filename);
   return { filename };
 }
+
+/* ------------------------- desktop window chrome ------------------------- */
+
+export async function getDesktopWindowState() {
+  if (!isDesktop) return null;
+  const desktop = await import('./desktop');
+  return desktop.getWindowState();
+}
+
+export async function minimizeDesktopWindow() {
+  if (!isDesktop) return;
+  const desktop = await import('./desktop');
+  await desktop.minimizeWindow();
+}
+
+export async function toggleDesktopMaximize() {
+  if (!isDesktop) return null;
+  const desktop = await import('./desktop');
+  return desktop.toggleMaximizeWindow();
+}
+
+export async function closeDesktopWindow() {
+  if (!isDesktop) return;
+  const desktop = await import('./desktop');
+  await desktop.closeWindow();
+}

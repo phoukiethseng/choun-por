@@ -1,5 +1,5 @@
 /**
- * RPC contract shared by the Bun main process (`src/bun/index.ts`) and the
+ * RPC contract shared by the Bun main process (`desktop/main.ts`) and the
  * renderer's desktop bridge (`src/platform/desktop.ts`).
  */
 export interface ExportTarget {
@@ -13,10 +13,25 @@ export interface ExportTarget {
   folder?: string;
 }
 
+export type DesktopPlatform = 'win' | 'mac' | 'linux';
+
+export interface WindowState {
+  maximized: boolean;
+  platform: DesktopPlatform;
+}
+
+export interface OkResult {
+  ok: boolean;
+}
+
 export type DesktopRPC = {
   bun: {
     requests: {
       getExportTarget: { params: { filename: string }; response: ExportTarget };
+      getWindowState: { params: {}; response: WindowState };
+      minimizeWindow: { params: {}; response: OkResult };
+      toggleMaximizeWindow: { params: {}; response: WindowState };
+      closeWindow: { params: {}; response: OkResult };
     };
     messages: {};
   };

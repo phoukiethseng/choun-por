@@ -46,7 +46,9 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       host: '127.0.0.1',
-      port: 5173,
+      // Desktop HMR uses 5174 so it never collides with the web dev server.
+      port: desktop ? 5174 : 5173,
+      strictPort: desktop,
     },
   };
 });

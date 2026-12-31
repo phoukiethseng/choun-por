@@ -5,6 +5,8 @@ import { I18nProvider } from './lib/i18n';
 import { isDesktop } from './platform';
 import './styles.css';
 
+if (isDesktop) document.documentElement.classList.add('platform-desktop');
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <I18nProvider>

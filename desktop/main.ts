@@ -1,9 +1,13 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { BrowserView, BrowserWindow, Updater, Utils, type RPCSchema } from 'electrobun/main';
-import type { DesktopRPC, ExportTarget } from '../src/shared/desktop-rpc';
+import type { DesktopPlatform, DesktopRPC, ExportTarget, OkResult, WindowState } from '../src/shared/desktop-rpc';
 
-const DEV_SERVER_URL = 'http://127.0.0.1:5173';
+// Desktop HMR runs on its own port so a web dev server on 5173 is never
+// mistaken for the desktop view bundle (which needs VITE_PLATFORM=desktop).
+const DEV_SERVER_URL = 'http://127.0.0.1:5174';
+const PLATFORM: DesktopPlatform =
+  process.platform === 'win32' ? 'win' : process.platform === 'darwin' ? 'mac' : 'linux';
 
 /**
  * Exports never travel through the JSON RPC channel: the renderer uploads the
@@ -85,6 +89,12 @@ async function getExportTarget(): Promise<ExportTarget> {
   return { ok: true, url: uploadUrl, token: EXPORT_TOKEN, folder: exportFolder };
 }
 
+let mainWindow: BrowserWindow | null = null;
+
+function windowState(): WindowState {
+  return { maximized: mainWindow?.isMaximized() ?? false, platform: PLATFORM };
+}
+
 const rpc = BrowserView.defineRPC<{
   bun: RPCSchema<DesktopRPC['bun']>;
   webview: RPCSchema<DesktopRPC['webview']>;
@@ -93,6 +103,22 @@ const rpc = BrowserView.defineRPC<{
   handlers: {
     requests: {
       getExportTarget: () => getExportTarget(),
+      getWindowState: () => windowState(),
+      minimizeWindow: (): OkResult => {
+        mainWindow?.minimize();
+        return { ok: true };
+      },
+      toggleMaximizeWindow: (): WindowState => {
+        if (mainWindow) {
+          if (mainWindow.isMaximized()) mainWindow.unmaximize();
+          else mainWindow.maximize();
+        }
+        return windowState();
+      },
+      closeWindow: (): OkResult => {
+        mainWindow?.close();
+        return { ok: true };
+      },
     },
     messages: {},
   },
@@ -112,11 +138,16 @@ async function mainViewUrl(): Promise<string> {
   return 'views://mainview/index.html';
 }
 
-new BrowserWindow({
+mainWindow = new BrowserWindow({
   title: 'Choun Por',
   url: await mainViewUrl(),
   rpc,
   frame: { width: 1440, height: 920 },
+  // No system title bar on any platform. On Windows/Linux hiddenInset keeps
+  // edge resizing without native controls; on macOS it keeps the inset
+  // traffic lights, nudged down to sit centred in our 72px top bar.
+  titleBarStyle: 'hiddenInset',
+  ...(PLATFORM === 'mac' ? { trafficLightOffset: { x: 0, y: 20 } } : {}),
 });
 
 console.log(`Choun Por desktop started (exports endpoint ${uploadUrl}).`);

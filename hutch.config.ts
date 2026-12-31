@@ -10,7 +10,8 @@ export default {
 		// Rebuild the view bundle, then launch and relaunch on changes.
 		"desktop:dev": "hutch electrobun prepare && bun x vite build --mode desktop && hutch electrobun dev --watch",
 		// Vite HMR against the dev server; the native window is not relaunched.
-		"desktop:hmr-vite": "hutch electrobun prepare && bun x vite --mode desktop --port 5173",
+		// Port 5174 keeps desktop HMR separate from the web dev server on 5173.
+		"desktop:hmr-vite": "hutch electrobun prepare && bun x vite --mode desktop --port 5174 --strictPort",
 		"desktop:start": "hutch electrobun prepare && bun x vite build --mode desktop && hutch electrobun dev",
 		"desktop:dev:hmr": [
 			"bun",

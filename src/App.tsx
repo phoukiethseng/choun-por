@@ -99,7 +99,8 @@ import {
   canvasToBlob,
   renderPosterToCanvas,
 } from './lib/exportPoster';
-import { saveBlob } from './platform';
+import { saveBlob, isDesktop, toggleDesktopMaximize } from './platform';
+import { WindowControls } from './components/WindowControls';
 import { getGifExportSpec, renderPosterToGif } from './lib/exportGif';
 import {
   BLEED_OPTIONS,
@@ -1349,9 +1350,18 @@ export default function App() {
           ? 'Letter'
           : pdfSizeId.toUpperCase();
 
+  const handleTopbarDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (!isDesktop) return;
+    if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="menu"]')) return;
+    void toggleDesktopMaximize();
+  };
+
   return (
     <div className="app">
-      <header className="topbar">
+      <header
+        className={`topbar${isDesktop ? ' electrobun-webkit-app-region-drag' : ''}`}
+        onDoubleClick={handleTopbarDoubleClick}
+      >
         <button type="button" className="brand brand--button" onClick={goLibrary} title={t('Back to poster library')}>
           <BrandMark className="brand__mark" />
           <span className="brand__text">
@@ -1679,6 +1689,7 @@ export default function App() {
             </span>
           )}
         </div>
+        <WindowControls />
       </header>
 
       {view === 'library' ? (
