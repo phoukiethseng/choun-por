@@ -160,6 +160,79 @@ input[type='checkbox']:disabled {
   z-index: 40;
 }
 
+/* Custom desktop window chrome (Electrobun): the app top bar is the title bar.
+   Dragging comes from Electrobun's `electrobun-webkit-app-region-drag` class on
+   the header rather than CSS app-region:drag, which stalls WebView2 font loads
+   and export during the native hit-test pass. */
+.platform-desktop .topbar {
+  user-select: none;
+}
+
+.platform-desktop.desktop-os-win .topbar,
+.platform-desktop.desktop-os-linux .topbar {
+  padding-right: calc(28px + 138px);
+}
+
+.platform-desktop.desktop-os-mac .topbar {
+  padding-left: 88px;
+}
+
+.window-controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+  z-index: 3;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.window-controls__btn {
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #3b4a43;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.window-controls__btn:hover {
+  background: rgba(16, 43, 37, 0.08);
+  color: var(--ink);
+}
+
+.window-controls__btn:active {
+  background: rgba(16, 43, 37, 0.14);
+}
+
+.window-controls__btn:focus-visible {
+  outline: 2px solid #8b6322;
+  outline-offset: -3px;
+}
+
+.window-controls__btn--close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.window-controls__btn--close:active {
+  background: #b22418;
+  color: #fff;
+}
+
+.window-controls svg {
+  display: block;
+  pointer-events: none;
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -7236,6 +7309,15 @@ input[type='checkbox']:disabled {
     height: calc(62px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
     gap: 10px;
+  }
+
+  .platform-desktop.desktop-os-win .topbar,
+  .platform-desktop.desktop-os-linux .topbar {
+    padding-right: calc(max(14px, env(safe-area-inset-right)) + 138px);
+  }
+
+  .platform-desktop.desktop-os-mac .topbar {
+    padding-left: 88px;
   }
 
   .brand__mark {

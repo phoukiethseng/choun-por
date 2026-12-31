@@ -1,10 +1,54 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    host: '127.0.0.1',
-    port: 5173,
-  },
+const DEVKIT_ROOT = resolve(__dirname, '.hutch/devkit');
+const ELECTROBUN_VIEW_STUB = resolve(__dirname, 'src/platform/electrobun-view.stub.ts');
+
+/**
+ * Maps `electrobun/view` (and the rest of the SDK's export map) to the devkit
+ * that `hutch electrobun prepare` projects into `.hutch/devkit`. When the
+ * devkit is absent — e.g. a plain web checkout — fall back to a stub so
+ * `vite build` still succeeds; the desktop bridge is never called there.
+ */
+function electrobunAliases() {
+  const manifestPath = resolve(DEVKIT_ROOT, 'package.json');
+  const alias: { find: RegExp; replacement: string }[] = [];
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      exports?: Record<string, string>;
+    };
+    for (const [subpath, target] of Object.entries(manifest.exports ?? {})) {
+      if (typeof target !== 'string' || !target.startsWith('./api/')) continue;
+      const specifier = subpath === '.' ? 'electrobun' : `electrobun/${subpath.slice(2)}`;
+      const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      alias.push({ find: new RegExp(`^${escaped}$`), replacement: resolve(DEVKIT_ROOT, target) });
+    }
+  }
+  if (!alias.some((entry) => entry.find.test('electrobun/view'))) {
+    alias.push({ find: /^electrobun\/view$/, replacement: ELECTROBUN_VIEW_STUB });
+  }
+  return alias;
+}
+
+export default defineConfig(({ mode }) => {
+  const desktop = mode === 'desktop';
+  return {
+    plugins: [react()],
+    // Desktop loads the bundle from `views://mainview/index.html`, so every
+    // asset URL must stay relative. The web/PWA build keeps root-absolute URLs.
+    base: desktop ? './' : '/',
+    resolve: {
+      alias: desktop
+        ? electrobunAliases()
+        : [{ find: /^electrobun\/view$/, replacement: ELECTROBUN_VIEW_STUB }],
+    },
+    server: {
+      host: '127.0.0.1',
+      // Desktop HMR uses 5174 so it never collides with the web dev server.
+      port: desktop ? 5174 : 5173,
+      strictPort: desktop,
+    },
+  };
 });

@@ -1,0 +1,42 @@
+/**
+ * RPC contract shared by the Bun main process (`desktop/main.ts`) and the
+ * renderer's desktop bridge (`src/platform/desktop.ts`).
+ */
+export interface ExportTarget {
+  ok: boolean;
+  canceled?: boolean;
+  /** Local upload endpoint served by the Bun main process. */
+  url?: string;
+  /** Per-session bearer token required by the upload endpoint. */
+  token?: string;
+  /** Folder chosen for this session's exports. */
+  folder?: string;
+}
+
+export type DesktopPlatform = 'win' | 'mac' | 'linux';
+
+export interface WindowState {
+  maximized: boolean;
+  platform: DesktopPlatform;
+}
+
+export interface OkResult {
+  ok: boolean;
+}
+
+export type DesktopRPC = {
+  bun: {
+    requests: {
+      getExportTarget: { params: { filename: string }; response: ExportTarget };
+      getWindowState: { params: {}; response: WindowState };
+      minimizeWindow: { params: {}; response: OkResult };
+      toggleMaximizeWindow: { params: {}; response: WindowState };
+      closeWindow: { params: {}; response: OkResult };
+    };
+    messages: {};
+  };
+  webview: {
+    requests: {};
+    messages: {};
+  };
+};

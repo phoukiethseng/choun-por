@@ -214,25 +214,4 @@ export function scaleCanvas(source: HTMLCanvasElement, scale: number): HTMLCanva
   return canvas;
 }
 
-export function downloadBlob(blob: Blob, filename: string, revokeAfterMs = 15000) {
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = filename;
-  link.rel = 'noopener';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), revokeAfterMs);
-}
-
-export function downloadDataUrl(dataUrl: string, filename: string) {
-  const [header, payload] = dataUrl.split(',');
-  const mime = header.match(/data:([^;]+)/)?.[1] ?? 'image/png';
-  const binary = atob(payload);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  downloadBlob(new Blob([bytes], { type: mime }), filename);
-}
+export type { SaveResult } from '../platform';

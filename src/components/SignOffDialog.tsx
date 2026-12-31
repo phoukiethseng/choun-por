@@ -5,10 +5,10 @@ import { ARTBOARDS, type PosterState, type SignOff } from '../data/presets';
 import { slugify } from '../lib/batch';
 import {
   canvasToBlob,
-  downloadBlob,
   renderPosterToCanvas,
   scaleCanvas,
 } from '../lib/exportPoster';
+import { saveBlob } from '../platform';
 import {
   BLEED_OPTIONS,
   PRINT_SIZES,
@@ -38,6 +38,7 @@ interface SignOffResult {
   images: number;
   pdfPages: number;
   cancelled: boolean;
+  folder?: string;
 }
 
 const MIME: Record<ImageFormat, string> = {
@@ -150,6 +151,7 @@ export function SignOffDialog({
     let cancelled = false;
     let failed = false;
     let pdfPages = 0;
+    let savedFolder: string | undefined;
 
     try {
       if (pdfEnabled) {
@@ -215,19 +217,25 @@ export function SignOffDialog({
         const date = new Date().toISOString().slice(0, 10);
         const stem = `chounpor-${slugify(baseName, 'poster')}-signoffs-${date}`;
         const pdfBlob = pdfBuilder && pdfPages > 0 ? pdfBuilder.finish() : null;
+        let output: { blob: Blob; name: string } | null = null;
         if (imageEnabled && zipFiles.length > 0 && pdfBlob) {
           const pdfBytes = new Uint8Array(await pdfBlob.arrayBuffer());
-          downloadBlob(
-            createZipBlob([
+          output = {
+            blob: createZipBlob([
               ...zipFiles,
               { name: `signoff-versions-${pdfPages}p.pdf`, data: pdfBytes },
             ]),
-            `${stem}-${zipFiles.length}-images-${pdfPages}p.zip`,
-          );
+            name: `${stem}-${zipFiles.length}-images-${pdfPages}p.zip`,
+          };
         } else if (imageEnabled && zipFiles.length > 0) {
-          downloadBlob(createZipBlob(zipFiles), `${stem}-${zipFiles.length}.zip`);
+          output = { blob: createZipBlob(zipFiles), name: `${stem}-${zipFiles.length}.zip` };
         } else if (pdfBlob) {
-          downloadBlob(pdfBlob, `${stem}-${pdfPages}p.pdf`);
+          output = { blob: pdfBlob, name: `${stem}-${pdfPages}p.pdf` };
+        }
+        if (output) {
+          const saved = await saveBlob(output.blob, output.name);
+          if (saved.canceled) cancelled = true;
+          else savedFolder = saved.folder;
         }
       }
     } catch (runError) {
@@ -246,6 +254,7 @@ export function SignOffDialog({
           images: cancelled ? 0 : zipFiles.length,
           pdfPages: cancelled ? 0 : pdfPages,
           cancelled,
+          folder: savedFolder,
         });
       }
     }
@@ -466,10 +475,16 @@ export function SignOffDialog({
           <p className={`batch-result ${result.cancelled ? 'is-warn' : ''}`}>
             {result.cancelled
               ? t('Export cancelled. Nothing was downloaded.')
-              : t('Done: {images} image(s) and {pages} PDF page(s). Check your downloads.', {
-                  images: result.images,
-                  pages: result.pdfPages,
-                })}
+              : result.folder
+                ? t('Done: {images} image(s) and {pages} PDF page(s). Saved to {folder}.', {
+                    images: result.images,
+                    pages: result.pdfPages,
+                    folder: result.folder,
+                  })
+                : t('Done: {images} image(s) and {pages} PDF page(s). Check your downloads.', {
+                    images: result.images,
+                    pages: result.pdfPages,
+                  })}
           </p>
         ) : null}
 

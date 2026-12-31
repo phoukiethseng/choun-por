@@ -2,7 +2,7 @@
 
 A browser-based builder for Khmer wishing, congratulation and ceremonial posters. *Choun Por* (ជូនពរ) means “to offer wishes and blessings”. Create a library of posters, write each one in Khmer (or any language), add a portrait and logo, choose a decorative style and Khmer typefaces, then export a print-ready PNG.
 
-Everything runs in the browser. There is no backend, account or upload step. The app can be installed as a PWA and keeps working offline after the first load.
+Everything runs locally. There is no backend, account or upload step. The app ships three ways from one codebase: a web build that installs as an offline PWA (also the mobile version), and a native desktop app packaged with [Electrobun](https://electrobun.dev) whose main process runs on Bun.
 
 ![Poster library](docs/previews/library.jpg)
 
@@ -351,6 +351,36 @@ No stock photographs are used. The default portrait is an original SVG illustrat
 - Undo/redo history is per poster, in memory for the current session (up to 50 steps per poster). Poster content and library changes are autosaved; undo history is not persisted across a reload.
 - Built and tested in current Chromium/Edge. Khmer shaping relies on browser OpenType support and bundled webfonts.
 
+## Desktop app (Electrobun)
+
+The desktop shell lives in `desktop/main.ts` and runs on Bun as the Electrobun main process. The React app in `src/` is shared unchanged with the web/PWA build; the only platform-aware code sits in `src/platform/`.
+
+- **View bundle** — `vite build --mode desktop` (configured by `.env.desktop`, which sets `VITE_PLATFORM=desktop`) builds with `base: './'` so every asset URL works from `views://mainview/index.html`, disables the service worker and PWA install prompt, and aliases `electrobun/view` to the devkit projected by `hutch electrobun prepare`. Web builds alias a stub instead, so `bun run build` works without the devkit.
+- **Saving exports** — the renderer never uses browser downloads in the desktop build. `saveBlob()` in `src/platform/` asks the main process for a destination (`getExportTarget` RPC), which opens the native folder picker once per session, then uploads the finished PNG/PDF/ZIP/JSON blob to a loopback-only endpoint (`127.0.0.1`, random port, per-session token) and Bun writes it into that folder. Duplicate names get ` (2)`, ` (3)` suffixes. Set `CHOUNPOR_EXPORT_FOLDER` before launch to preset the folder and skip the picker (useful for automated tests). Export success toasts and batch results name the folder the files were saved to; the web build keeps “Check your downloads.”.
+- **Renderer choice** — Windows uses the system WebView2 (Chromium, the engine exports are tested in). macOS and Linux bundle Electrobun's pinned Chromium (`bundleCEF: true`, `defaultRenderer: "cef"`) because WKWebView and WebKitGTK have not been verified for `html-to-image`, canvas and animated GIF export. After testing the export matrix on those engines, switch `mac`/`linux` back to `bundleCEF: false` to drop the CEF download.
+- **Custom window chrome** — the window uses `titleBarStyle: "hiddenInset"`: no system title bar or native caption buttons on Windows/Linux (edge resizing still works), while macOS keeps its native traffic lights nudged into the 72 px top bar. The app's own top bar is the drag region: the header carries Electrobun's `electrobun-webkit-app-region-drag` class, and the brand, nav, actions and window controls carry `electrobun-webkit-app-region-no-drag` so clicks inside them still work. Dragging is driven by those compatibility classes rather than CSS `app-region` / `-webkit-app-region` declarations — the CSS route stalled WebView2 font loading and export on Windows. `WindowControls` renders minimise / maximise-restore / close buttons at the top-right on Windows/Linux, double-clicking empty top-bar space toggles maximise, and the maximise icon stays in sync through the `resize` event. The window state and controls are exposed over RPC (`getWindowState`, `minimizeWindow`, `toggleMaximizeWindow`, `closeWindow`).
+- **Fonts and sample images** — `public/fonts/fonts.css` uses relative `url('./…')` references and `SAMPLE_PHOTO` is relative so the same files load from `/` (web) and `views://mainview/` (desktop). `electrobun.config.ts` copies `dist/index.html`, `assets`, `fonts`, `images`, `icons` and `favicon.svg` into the bundle.
+- **App icon** — `desktop/assets/` holds the native icons derived from `public/icons/icon-512.png`: `icon.ico` (Windows, 16–256 px PNG entries), `icon.iconset/` (macOS, 16–1024 px) and `icon.png` (Linux, 1024 px), wired through `build.win.icon`, `build.mac.icons` and `build.linux.icon`. Replace the PNGs there (or regenerate from a new 1024 px source) to rebrand the installer, taskbar and dock icon.
+- **Mobile** — Electrobun does not officially support mobile targets yet. The mobile version remains the installable PWA above; if App Store / Play Store builds are needed later, wrap the same `dist/` output with Capacitor.
+
+```bash
+# One-time: install Hutch (see the Electrobun quick start) and prepare the devkit
+hutch electrobun prepare
+
+bun run desktop:dev        # rebuild the view bundle, launch, relaunch on changes
+bun run desktop:dev:hmr    # Vite HMR against the running desktop window
+bun run desktop:build      # stable installer, update bundle and metadata in build/
+bun run desktop:build:canary
+```
+
+Release artifacts land in `build/<channel>-<os>-<arch>/` (on Windows: `Choun Por-Setup.exe`, update archive and metadata). Releases are built on each target OS; Hutch packages its pinned Bun runtime (1.4.4) and downloads it on first use.
+
+Troubleshooting:
+
+- If `hutch electrobun prepare` fails with `AccessDenied` on Windows, stop any running Vite dev server and retry — its `esbuild` process locks `node_modules` while Hutch projects `.hutch/devkit`.
+- `hutch.config.ts` sets `packageManager: "bun"`, so desktop tasks call `bun x vite …` directly; `hutch pm exec` is avoided because Bun 1.4.4's `bun exec` does not resolve project-local binaries.
+- `hutch` tasks need `hutch` on `PATH` (`~/.hutch/bin` on Windows).
+
 ## PWA, offline and mobile
 
 - `public/manifest.webmanifest` and the icons in `public/icons/` make the studio installable. Chromium browsers offer an install button in the top bar of the library when available; iOS uses the standard **Add to Home Screen** action and the supplied Apple touch icon.
@@ -364,16 +394,16 @@ The top bar has a language toggle (`ខ្មែរ` / `EN`). It translates the 
 
 ## Run locally
 
-Requires Node.js 20+.
+Requires Bun 1.4.4+ for the scripts (Hutch also expects an exact Bun 1.4.4 runtime; it downloads one if missing) and Node.js 20+ if you prefer npm for the web-only workflow.
 
 ```bash
-npm install
-npm run dev      # http://127.0.0.1:5173
-npm run build    # production bundle in dist/
-npm run preview  # serve the production build
+bun install
+bun run dev      # http://127.0.0.1:5173
+bun run build    # production web/PWA bundle in dist/
+bun run preview  # serve the production build
 ```
 
-The app is a Vite + React + TypeScript project. Fonts are self-hosted under `public/fonts/` so the studio and exports work offline after the first load.
+The app is a Vite + React + TypeScript project. Fonts are self-hosted under `public/fonts/` so the studio and exports work offline after the first load. The desktop shell adds Electrobun and Hutch; see [Desktop app (Electrobun)](#desktop-app-electrobun).
 
 ## Project structure
 
@@ -411,6 +441,18 @@ src/
     useFitText.ts         width/height fitting with font and frame remeasurement
   styles.css              app chrome, library, responsive layout, theme tokens and poster styles
   vite-env.d.ts           Vite client types
+  platform/
+    index.ts              saveBlob() boundary: browser download vs desktop bridge
+    desktop.ts            Electrobun RPC client + loopback upload for exports
+    electrobun-view.*     type stand-in and web-build stub for `electrobun/view`
+  shared/desktop-rpc.ts   RPC contract shared by the Bun main process and renderer
+desktop/
+  main.ts                 Electrobun Bun main process: window, export folder picker, local save endpoint
+  assets/                 app icons: icon.ico (Windows), icon.iconset/ (macOS), icon.png (Linux)
+  tsconfig.json           TypeScript config for the main process (extends .hutch/devkit)
+electrobun.config.ts      app metadata, copied view assets, per-platform renderer/CEF choice
+hutch.config.ts           Hutch tasks for desktop dev / HMR / release builds
+.env.desktop              VITE_PLATFORM=desktop for the desktop Vite mode
 docs/previews/            screenshots and sample exports used in this README
 docs/market-research.md   competitive landscape notes (round 1)
 docs/market-research-round2.md  2026 competitive landscape and prioritised competitiveness ideas

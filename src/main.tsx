@@ -2,7 +2,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { I18nProvider } from './lib/i18n';
+import { isDesktop } from './platform';
 import './styles.css';
+
+if (isDesktop) document.documentElement.classList.add('platform-desktop');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -12,8 +15,9 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// Register the offline app shell for production builds (and preview servers).
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Register the offline app shell for production web builds (and preview servers).
+// The desktop shell loads packaged views:// assets and has no service worker.
+if (!isDesktop && import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((error) => {
       console.warn('Offline support could not be enabled.', error);
