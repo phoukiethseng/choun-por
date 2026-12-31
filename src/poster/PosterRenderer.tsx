@@ -9,6 +9,7 @@ import {
   TYPE_BASE_EM,
   modularTypeScale,
   orderBlocks,
+  decorationGeometry,
   type PosterState,
   type TextOrderId as TextRoleId,
 } from '../data/presets';
@@ -25,6 +26,10 @@ import {
   PaperGrain,
   PeacockStars,
   RoseArches,
+  RiverRipples,
+  PetalMargins,
+  OrnamentCorner,
+  isOrnamentFamily,
   RubySunburst,
   SaffronBloom,
 } from './Ornaments';
@@ -50,6 +55,8 @@ export const FRAME_ACCENTS: Record<PosterState['template'], string> = {
   saffron: '#fff0b0',
   peacock: '#f2c3a0',
   rose: '#f6d9b0',
+  mekong: '#d5b779',
+  coral: '#b7493d',
 };
 
 const PATTERN_COLORS: Record<PosterState['template'], { a: string; b: string }> = {
@@ -63,6 +70,8 @@ const PATTERN_COLORS: Record<PosterState['template'], { a: string; b: string }> 
   saffron: { a: '#FFE3A0', b: '#FFF1BE' },
   peacock: { a: '#9BE0D4', b: '#D6F2E8' },
   rose: { a: '#F4C6C1', b: '#FFE1D6' },
+  mekong: { a: '#79B9BA', b: '#D5B779' },
+  coral: { a: '#B7493D', b: '#9C8055' },
 };
 
 interface TemplateProps {
@@ -94,6 +103,11 @@ function layoutStyle(poster: PosterState): CSSProperties {
     '--block-gap': `${poster.blockGap ?? 14}px`,
     '--recipient-gap': `${poster.recipientGap ?? 6}px`,
     '--copy-line-height': poster.lineHeight ?? 1.75,
+    '--content-pad-x': `${poster.contentPaddingX ?? 0}px`,
+    '--outer-width-default': `${poster.border === 'single' ? 2.6 : 0}px`,
+    '--content-pad-y': `${poster.contentPaddingY ?? 0}px`,
+    '--border-width-scale': poster.borderWidth,
+    '--border-inset': `${poster.borderInset ?? decorationGeometry(poster.layout, 'kbach').inset}px`,
     '--type-base': TYPE_BASE_EM,
     '--type-ratio': ratio,
     ...Object.fromEntries(
@@ -169,6 +183,12 @@ function PatternLayer({ poster }: { poster: PosterState }) {
     case 'rose-arches':
       add('arches', <RoseArches colorA={palette.a} colorB={palette.b} />, 0.34);
       break;
+    case 'river-ripples':
+      add('ripples', <RiverRipples colorA={palette.a} colorB={palette.b} />, 1);
+      break;
+    case 'petal-margins':
+      add('petals', <PetalMargins colorA={palette.a} colorB={palette.b} />, 1);
+      break;
     default:
       break;
   }
@@ -207,16 +227,40 @@ export function circleFramePath(width: number, height: number) {
   ].join(' ');
 }
 
+export function borderFrameGeometry(poster: Pick<PosterState, 'layout' | 'border' | 'borderInset' | 'borderGap' | 'borderWidth'>) {
+  const original = decorationGeometry(poster.layout, 'kbach');
+  const outer = poster.borderInset ?? original.inset;
+  const gap = poster.borderGap ?? original.gap;
+  const outerWidth = (poster.layout === 'arch' ? 3.5 : poster.layout === 'editorial' ? 2.4 : 2.6) * poster.borderWidth;
+  const innerWidth = (poster.layout === 'editorial' ? 1 : 1.3) * poster.borderWidth;
+  const single = poster.border === 'single';
+  return { outer, inner: single ? outer : outer + gap, outerWidth, innerWidth: single ? 0 : innerWidth };
+}
+
+export function circleFrameGeometry(width: number, height: number, inset: number, gap: number) {
+  const r = Math.min(52, width * 0.05, height * 0.04);
+  const left = Math.max(r, inset + 52);
+  const right = Math.min(width - r, width - inset - 52);
+  const top = inset;
+  const bottom = height - inset;
+  return {
+    outer: `M${left} ${top} H${right - r} Q${right} ${top} ${right} ${top + r} V${bottom - r} Q${right} ${bottom} ${right - r} ${bottom} H${left + r} Q${left} ${bottom} ${left} ${bottom - r} V${top + r} Q${left} ${top} ${left + r} ${top} Z`,
+    inner: `M${inset + gap + 16} ${inset + gap + 18} H${width - inset - gap - 16} V${height - inset - gap - 18} H${inset + gap + 16} Z`,
+  };
+}
+
 function PosterFrame({ poster }: { poster: PosterState }) {
   const { layout, template } = poster;
   const accent = FRAME_ACCENTS[template];
   const { width, height } = artboardFor(poster);
   if (layout === 'circle') {
+    const geometry = borderFrameGeometry(poster);
+    const path = circleFrameGeometry(width, height, geometry.outer, poster.border === 'single' ? 0 : poster.borderGap ?? 18);
     return (
-      <svg className="bl-frame" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-        <g fill="none" stroke={accent} strokeWidth="3">
-          <path d={circleFramePath(width, height)} />
-          <path d={`M64 66 H${width - 64} V${height - 66} H64 Z`} strokeOpacity=".75" />
+      <svg className="bl-frame" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" opacity={poster.borderOpacity}>
+        <g fill="none" stroke={accent} strokeWidth={poster.border === 'single' ? geometry.outerWidth : 3 * poster.borderWidth}>
+          <path d={path.outer} />
+          {poster.border !== 'single' ? <path d={path.inner} strokeOpacity=".75" /> : null}
         </g>
       </svg>
     );
@@ -224,13 +268,9 @@ function PosterFrame({ poster }: { poster: PosterState }) {
 
   // Paint the border as SVG rather than relying on cloned CSS borders. This
   // keeps both rules intact when html-to-image serializes the export poster.
-  const [outer, inner, outerWidth, innerWidth] = layout === 'arch'
-    ? [30, 45, 3.5, 1.3]
-    : layout === 'editorial'
-      ? [28, 41, 2.4, 1]
-      : [24, 37, 2.6, 1];
+  const { outer, inner, outerWidth, innerWidth } = borderFrameGeometry(poster);
   return (
-    <svg className="poster-frame" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+    <svg className="poster-frame" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" opacity={poster.borderOpacity}>
       <rect
         x={outer + outerWidth / 2}
         y={outer + outerWidth / 2}
@@ -257,8 +297,19 @@ function PosterFrame({ poster }: { poster: PosterState }) {
 function Background({ poster }: { poster: PosterState }) {
   const { layout, template } = poster;
   const family = layout === 'arch' ? 'az' : layout === 'editorial' ? 'iv' : layout === 'circle' ? 'bl' : 'court';
-  const tone = template === 'ivory' ? 'bronze' : 'gold';
-  const border = BORDERS[poster.border];
+  const tone = template === 'ivory' || template === 'coral' ? 'bronze' : 'gold';
+  const geometry = decorationGeometry(layout, poster.ornament);
+  const size = (poster.ornamentSize ?? 1) * geometry.size;
+  const margin = poster.ornamentMargin ?? geometry.margin;
+  const corners = [
+    { key: 'tl', x: margin, y: margin, flipX: false, flipY: false },
+    { key: 'tr', x: -margin, y: margin, flipX: true, flipY: false },
+    { key: 'bl', x: margin, y: -margin, flipX: false, flipY: true },
+    { key: 'br', x: -margin, y: -margin, flipX: true, flipY: true },
+  ].filter(({ key }) => poster.ornamentPlacement === 'all'
+    || (poster.ornamentPlacement === 'top' && key.endsWith('t'))
+    || (poster.ornamentPlacement === 'bottom' && key.endsWith('b'))
+    || (poster.ornamentPlacement === 'diagonal' && (key === 'tl' || key === 'br')));
   return (
     <>
       <div className="composition-background" />
@@ -266,14 +317,17 @@ function Background({ poster }: { poster: PosterState }) {
       <div className="poster-motion-sheen" aria-hidden="true" />
       {layout === 'editorial' ? <KbachHalo tone={tone} className="iv-halo" /> : null}
       <div className={`${family}-glow`} />
-      {border.features.frame ? <PosterFrame poster={poster} /> : null}
-      {border.features.corners ? (
-        <>
-          <KbachCorner className={`${family}-corner ${family}-corner--tl`} tone={tone} />
-          <KbachCorner className={`${family}-corner ${family}-corner--tr`} tone={tone} flipX />
-          <KbachCorner className={`${family}-corner ${family}-corner--bl`} tone={tone} flipY />
-          <KbachCorner className={`${family}-corner ${family}-corner--br`} tone={tone} flipX flipY />
-        </>
+      {BORDERS[poster.border]?.features.frame ? <PosterFrame poster={poster} /> : null}
+      {poster.ornament !== 'none' ? (
+        <div className={`poster-ornaments ornament-${poster.ornament}`} aria-hidden="true" style={{ opacity: poster.ornamentOpacity }}>
+          {corners.map(({ key, x, y, flipX, flipY }) => {
+            const props = { className: `poster-ornament poster-ornament--${key}`, flipX, flipY };
+            const style = { width: `${size}px`, height: `${size}px`, ...(x < 0 ? { right: `${margin}px` } : { left: `${margin}px` }), ...(y < 0 ? { bottom: `${margin}px` } : { top: `${margin}px` }) };
+            return isOrnamentFamily(poster.ornament)
+              ? <OrnamentCorner key={key} family={poster.ornament} color={FRAME_ACCENTS[template]} {...props} style={style} />
+              : <KbachCorner key={key} tone={tone} {...props} style={style} />;
+          })}
+        </div>
       ) : null}
     </>
   );
@@ -293,7 +347,7 @@ function Portrait({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
   );
   const pointer = interactive ? onPhotoPointerDown : undefined;
   const active = interactive ? 'is-interactive' : '';
-  const tone = poster.template === 'ivory' ? 'bronze' : 'gold';
+  const tone = poster.template === 'ivory' || poster.template === 'coral' ? 'bronze' : 'gold';
   return (
     <div className="composition-portrait">
       {poster.layout === 'arch' ? (
@@ -326,9 +380,9 @@ function Text({ role, children }: { role: TextRoleId; children: string }) {
 
 function Signature({ poster, logoUrl }: TemplateProps) {
   if (!poster.footer.trim() && !poster.showLogo) return null;
-  const variant = poster.template === 'ivory' || poster.template === 'emerald-blessing'
+  const variant = poster.template === 'ivory' || poster.template === 'emerald-blessing' || poster.template === 'coral'
     ? 'emerald'
-    : poster.template;
+    : poster.template === 'mekong' ? 'midnight' : poster.template;
   return (
     <div className="composition-signature">
       <Text role="footer">{poster.footer}</Text>
@@ -352,6 +406,7 @@ export function PosterRenderer(props: TemplateProps) {
     poster.message, poster.footer, poster.textScale, poster.displayFont,
     poster.bodyFont, poster.portraitSize, poster.showLogo, layout, template, format,
     poster.textSizes, poster.textOrder, poster.blockGap, poster.recipientGap, poster.lineHeight,
+    poster.contentPaddingX, poster.contentPaddingY,
   ], 0.45, format === 'story' ? 1.1 : format === 'print' ? 1 : format === 'feed' ? 0.98 : 0.92);
   const family = layout === 'arch' ? (template === 'midnight' ? 'midnight' : 'azure')
     : layout === 'editorial' ? 'ivory'
@@ -392,6 +447,7 @@ export function PosterRenderer(props: TemplateProps) {
       data-height={artboard.height}
       data-pattern={poster.pattern}
       data-border={poster.border}
+      data-ornament={poster.ornament}
       data-display={poster.displayFont}
       data-body={poster.bodyFont}
       data-type-fit={typography.fit}
@@ -406,7 +462,7 @@ export function PosterRenderer(props: TemplateProps) {
           {layout === 'arch' || layout === 'oval'
             ? orderBlocks(poster.textOrder, headerOrder).map(text)
             : text('opening')}
-          {layout === 'editorial' ? <KbachCrest tone={template === 'ivory' ? 'bronze' : 'gold'} className="composition-crest" /> : null}
+          {layout === 'editorial' ? <KbachCrest tone={template === 'ivory' || template === 'coral' ? 'bronze' : 'gold'} className="composition-crest" /> : null}
           {layout === 'editorial' ? text('headline') : null}
           {layout === 'arch' ? portrait : null}
           {honoree}

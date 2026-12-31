@@ -1,49 +1,43 @@
 import { toCanvas } from 'html-to-image';
-import { BORDERS, type BorderId } from '../data/presets';
+import { BORDERS, KHMER_FONT_REQUESTS, type BorderId } from '../data/presets';
 import {
   FRAME_ACCENTS,
   POSTER_HEIGHT,
   POSTER_WIDTH,
-  circleFramePath,
+  borderFrameGeometry,
+  circleFrameGeometry,
 } from '../poster/PosterRenderer';
 
 type FrameTheme = keyof typeof FRAME_ACCENTS;
 type FrameLayout = 'arch' | 'oval' | 'editorial' | 'circle';
 
-const FONT_REQUESTS: Array<[string, string]> = [
-  ['400 48px "Moul"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Bayon"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Koulen"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Angkor"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 32px "Battambang"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['700 32px "Battambang"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['400 32px "Hanuman"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['700 32px "Hanuman"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['500 32px "Noto Sans Khmer"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['600 32px "Noto Sans Khmer"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['700 32px "Noto Sans Khmer"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['500 32px "Noto Serif Khmer"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['600 32px "Noto Serif Khmer"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['700 32px "Noto Serif Khmer"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['800 32px "Noto Serif Khmer"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['600 20px "Kantumruy Pro"', 'គណៈកម្មាធិការរៀបចំពិធី រាជធានីភ្នំពេញ'],
-  ['700 20px "Kantumruy Pro"', 'គណៈកម្មាធិការរៀបចំពិធី រាជធានីភ្នំពេញ'],
-  ['400 48px "Preahvihear"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Kdam Thmor Pro"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Odor Mean Chey"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Moulpali"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Dangrek"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Taprom"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 48px "Freehand"', 'អបអរសាទរ សុខ ចន្ទរស្មី ABC ២០២៦'],
-  ['400 32px "Koh Santepheap"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['700 32px "Koh Santepheap"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['400 32px "Suwannaphum"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-  ['700 32px "Suwannaphum"', 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ABC ២០២៦'],
-];
+const FONT_SAMPLE = 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ចន្ទរស្មី ABC ២០២៦';
+const FONT_REQUESTS = KHMER_FONT_REQUESTS.map(
+  ({ family, weight }) => `${weight} 32px "${family}"`,
+);
 
 export async function ensureFontsAndImages(node: HTMLElement) {
-  await Promise.allSettled(FONT_REQUESTS.map(([font, sample]) => document.fonts.load(font, sample)));
+  const results = await Promise.allSettled(
+    FONT_REQUESTS.map((font) => document.fonts.load(font, FONT_SAMPLE)),
+  );
   await document.fonts.ready;
+
+  // Never silently export a fallback face. The picker registry is the source of
+  // truth, so every selectable family/weight is warmed and verified here before
+  // html-to-image embeds the webfonts into the exported canvas.
+  const loadedFamilies = new Set(
+    Array.from(document.fonts)
+      .filter((face) => face.status === 'loaded')
+      .map((face) => face.family.replace(/["']/g, '')),
+  );
+  const missing = KHMER_FONT_REQUESTS.filter(
+    ({ family, weight }) =>
+      !loadedFamilies.has(family) || !document.fonts.check(`${weight} 32px "${family}"`, FONT_SAMPLE),
+  );
+  if (missing.length > 0 || results.some((result) => result.status === 'rejected')) {
+    const names = [...new Set(missing.map(({ family }) => family))];
+    throw new Error(`Required fonts could not be loaded${names.length ? `: ${names.join(', ')}` : '.'}`);
+  }
 
   const images = Array.from(node.querySelectorAll('img'));
   await Promise.all(
@@ -80,7 +74,7 @@ export async function settleComposition(node: HTMLElement) {
   }
 }
 
-function posterSize(node: HTMLElement): { width: number; height: number } {
+export function posterSize(node: HTMLElement): { width: number; height: number } {
   const poster = node.querySelector<HTMLElement>('.poster') ?? node.closest<HTMLElement>('.poster');
   const width = Number(poster?.dataset.width);
   const height = Number(poster?.dataset.height);
@@ -100,6 +94,10 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
   if (!accent) return;
   if (!BORDERS[border]?.features.frame) return;
   const { width, height } = posterSize(node);
+  const borderWidth = Number(poster.style.getPropertyValue('--border-width-scale')) || 1;
+  const borderInset = Number.parseFloat(poster.style.getPropertyValue('--border-inset'));
+  const geometry = borderFrameGeometry({ layout, border, borderWidth,
+    borderInset: Number.isFinite(borderInset) ? borderInset : null, borderGap: null });
 
   const context = canvas.getContext('2d');
   if (!context) return;
@@ -109,30 +107,29 @@ function drawExportFrame(canvas: HTMLCanvasElement, node: HTMLElement, scale: nu
   context.lineJoin = 'miter';
 
   if (layout === 'circle') {
-    context.lineWidth = 3;
-    context.stroke(new Path2D(circleFramePath(width, height)));
-    context.globalAlpha = 0.75;
-    context.stroke(new Path2D(`M64 66 H${width - 64} V${height - 66} H64 Z`));
+    const path = circleFrameGeometry(width, height, geometry.outer, border === 'single' ? 0 : geometry.inner - geometry.outer);
+    context.lineWidth = border === 'single' ? geometry.outerWidth : 3 * borderWidth;
+    context.stroke(new Path2D(path.outer));
+    if (border !== 'single') {
+      context.globalAlpha = 0.75;
+      context.stroke(new Path2D(path.inner));
+    }
   } else {
-    const [outer, inner, outerWidth, innerWidth] = layout === 'arch'
-      ? [30, 45, 3.5, 1.3]
-      : layout === 'editorial'
-        ? [28, 41, 2.4, 1]
-        : [24, 37, 2.6, 1];
+    const { outer, inner, outerWidth, innerWidth } = geometry;
     context.lineWidth = outerWidth;
     context.strokeRect(outer + outerWidth / 2, outer + outerWidth / 2,
       width - (outer * 2 + outerWidth), height - (outer * 2 + outerWidth));
-    context.globalAlpha = 0.76;
-    context.lineWidth = innerWidth;
-    context.strokeRect(inner + innerWidth / 2, inner + innerWidth / 2,
-      width - (inner * 2 + innerWidth), height - (inner * 2 + innerWidth));
+    if (innerWidth > 0) {
+      context.globalAlpha = 0.76;
+      context.lineWidth = innerWidth;
+      context.strokeRect(inner + innerWidth / 2, inner + innerWidth / 2,
+        width - (inner * 2 + innerWidth), height - (inner * 2 + innerWidth));
+    }
   }
   context.restore();
 }
 
-export async function renderPosterToCanvas(node: HTMLElement, scale: 1 | 2 | 3): Promise<HTMLCanvasElement> {
-  await ensureFontsAndImages(node);
-  await settleComposition(node);
+export async function renderPosterFrameToCanvas(node: HTMLElement, scale: number): Promise<HTMLCanvasElement> {
   const { width, height } = posterSize(node);
   const options = {
     width,
@@ -166,6 +163,12 @@ export async function renderPosterToCanvas(node: HTMLElement, scale: 1 | 2 | 3):
   }
 }
 
+export async function renderPosterToCanvas(node: HTMLElement, scale: 1 | 2 | 3): Promise<HTMLCanvasElement> {
+  await ensureFontsAndImages(node);
+  await settleComposition(node);
+  return renderPosterFrameToCanvas(node, scale);
+}
+
 export async function renderPosterToPng(node: HTMLElement, scale: 1 | 2 | 3): Promise<string> {
   const canvas = await renderPosterToCanvas(node, scale);
   return canvas.toDataURL('image/png');
@@ -197,7 +200,7 @@ export function scaleCanvas(source: HTMLCanvasElement, scale: number): HTMLCanva
   return canvas;
 }
 
-export function downloadBlob(blob: Blob, filename: string) {
+export function downloadBlob(blob: Blob, filename: string, revokeAfterMs = 15000) {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
@@ -206,7 +209,7 @@ export function downloadBlob(blob: Blob, filename: string) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), revokeAfterMs);
 }
 
 export function downloadDataUrl(dataUrl: string, filename: string) {

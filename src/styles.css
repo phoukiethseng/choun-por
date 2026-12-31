@@ -2298,6 +2298,13 @@ label:focus-within,
   --display-optical: 1;
 }
 
+.poster[data-display='noto-sans'],
+.font-preview[data-display='noto-sans'] {
+  --font-display: 'Noto Sans Khmer';
+  --font-display-weight: 700;
+  --display-optical: 1.01;
+}
+
 .poster[data-display='preahvihear'],
 .font-preview[data-display='preahvihear'] {
   --font-display: 'Preahvihear';
@@ -2347,6 +2354,27 @@ label:focus-within,
   --display-optical: 1.07;
 }
 
+.poster[data-display='nokora'],
+.font-preview[data-display='nokora'] {
+  --font-display: 'Nokora';
+  --font-display-weight: 700;
+  --display-optical: 1.02;
+}
+
+.poster[data-display='siemreap'],
+.font-preview[data-display='siemreap'] {
+  --font-display: 'Siemreap';
+  --font-display-weight: 400;
+  --display-optical: 1.04;
+}
+
+.poster[data-display='khmer'],
+.font-preview[data-display='khmer'] {
+  --font-display: 'Khmer';
+  --font-display-weight: 400;
+  --display-optical: 1;
+}
+
 .poster[data-body='noto-serif'],
 .font-preview[data-body='noto-serif'] {
   --font-body: 'Noto Serif Khmer';
@@ -2387,6 +2415,18 @@ label:focus-within,
 .font-preview[data-body='suwannaphum'] {
   --font-body: 'Suwannaphum';
   --body-optical: 0.99;
+}
+
+.poster[data-body='nokora'],
+.font-preview[data-body='nokora'] {
+  --font-body: 'Nokora';
+  --body-optical: 1.01;
+}
+
+.poster[data-body='siemreap'],
+.font-preview[data-body='siemreap'] {
+  --font-body: 'Siemreap';
+  --body-optical: 1.02;
 }
 
 .poster-photo-motion {
@@ -3604,6 +3644,63 @@ label:focus-within,
   --theme-shadow: 0 1px 2px rgba(66, 22, 39, 0.4);
 }
 
+.poster[data-theme='mekong'] {
+  --theme-light: #165963;
+  --theme-dark: #102c46;
+  --theme-accent: #d5b779;
+  --theme-text: #f4f0df;
+  --theme-bg: radial-gradient(ellipse at 50% 24%, #165963, #102c46 78%);
+  --theme-ring: linear-gradient(135deg, #968159, #f4e5bf 32%, #d5b779 68%, #968159);
+  --theme-shadow: none;
+}
+.poster[data-theme='coral'] {
+  --theme-light: #fffcf6;
+  --theme-dark: #f4e6d4;
+  --theme-accent: #b7493d;
+  --theme-text: #293c39;
+  --theme-bg: radial-gradient(ellipse at 50% 35%, #fffcf6 25%, #fff7eb 65%, #f4e6d4);
+  --theme-ring: linear-gradient(135deg, #b7493d, #eedac0 35%, #d9be91 70%, #a56d53);
+  --theme-shadow: none;
+}
+.poster[data-theme='coral'] .iv-halo { opacity: 0.12; }
+
+.thumb--mekong { background: radial-gradient(ellipse at top, #165963, #102c46); }
+.thumb--mekong .thumb__frame { border-color: #d5b779; }
+.thumb--mekong .thumb__line { background: #f4f0df; }
+.thumb--mekong .thumb__circle { border-color: #d5b779; }
+.thumb--mekong::before {
+  content: '';
+  position: absolute;
+  inset: 78% 0 0;
+  background: repeating-radial-gradient(ellipse at 30% 100%, transparent 0 5px, #79b9ba50 6px 7px, transparent 8px 12px);
+}
+.thumb--coral { background: linear-gradient(135deg, #fffcf6, #f4e6d4); }
+.thumb--coral .thumb__frame { border-color: #b7493d80; }
+.thumb--coral .thumb__line { background: #293c39; }
+.thumb--coral .thumb__oval { border-color: #b7493d; }
+.thumb--coral .thumb__crest { filter: sepia(1) saturate(.6); }
+
+.choice-grid.ornament-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ornament-picker .choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  height: 110px;
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+.ornament-picker__preview { display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 48px; }
+.ornament-picker__preview > svg { width: 48px; height: 48px; }
+.ornament-picker__plain { width: 36px; height: 36px; border: 1px dashed #b6bcb4; border-radius: 3px; }
+.ornament-picker__plain.border-preview--single { border: 2px solid #9c7535; }
+.ornament-picker__plain.border-preview--frame { border: 3px double #9c7535; }
+.poster-ornaments { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.poster-ornament { position: absolute; z-index: 6; pointer-events: none; }
+
 .theme-pattern {
   position: absolute;
   inset: 0;
@@ -3767,7 +3864,7 @@ label:focus-within,
   --portrait-boost: 1.04;
 }
 .poster--flow .poster-composition {
-  inset: var(--comp-top) var(--comp-right) var(--comp-bottom) var(--comp-left);
+  inset: calc(var(--comp-top) + var(--content-pad-y, 0px)) calc(var(--comp-right) + var(--content-pad-x, 0px)) calc(var(--comp-bottom) + var(--content-pad-y, 0px)) calc(var(--comp-left) + var(--content-pad-x, 0px));
   z-index: 8;
   overflow: visible;
 }
@@ -4044,10 +4141,11 @@ label:focus-within,
 }
 
 @keyframes posterTextReveal {
-  0% { opacity: 0; transform: translateY(16px); }
-  7% { opacity: 1; transform: translateY(0); }
-  86% { opacity: 1; transform: translateY(0); }
-  94%, 100% { opacity: 0; transform: translateY(-5px); }
+  /* Keep text on an opacity-only animation. Transforming scaled Khmer text can
+     make Chromium composite clipped glyph bands in the live preview. */
+  0% { opacity: 0; }
+  7%, 86% { opacity: 1; }
+  94%, 100% { opacity: 0; }
 }
 
 .poster.is-animated:not(.is-motion-paused) .poster-motion-sheen {
@@ -4094,8 +4192,8 @@ label:focus-within,
   will-change: transform;
 }
 
-/* Ceremonial and Festive use the same staggered pop-up reveal as the text:
-   pattern first, then portrait, then the text lines. No drifting here. */
+/* Ceremonial and Festive reveal the pattern, portrait, then text lines in a
+   stagger. Text fades without a transform so Khmer glyphs stay intact. */
 .poster.is-animated:not(.is-motion-paused):is([data-motion='ceremonial'], [data-motion='festive']) .poster-pattern-motion {
   animation: posterPatternReveal calc(var(--motion-unit, 1s) * 7) cubic-bezier(0.22, 0.7, 0.25, 1) both infinite;
 }
@@ -4788,6 +4886,43 @@ label:focus-within,
   overflow-y: auto;
 }
 
+.export-group-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0 6px 10px;
+  padding: 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: #eef2ed;
+}
+
+.export-group-tab {
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #6e7c74;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.export-group-tab:hover:not(.is-active) {
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--ink);
+}
+
+.export-group-tab.is-active {
+  background: var(--ink);
+  color: #fff7e7;
+  box-shadow: 0 1px 4px rgba(27, 55, 47, 0.16);
+}
+
 .export__menu-divider {
   height: 1px;
   margin: 8px 4px;
@@ -4849,6 +4984,114 @@ label:focus-within,
   height: 36px;
   margin-top: 2px;
   font-size: 0.875rem;
+}
+
+.export-gif {
+  margin: 0 6px 6px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: #f8f4eb;
+}
+
+.export-gif__spec {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.export-gif__icon {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #f1d394;
+}
+
+.export-gif__spec > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.export-gif__spec strong {
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.export-gif__spec small {
+  color: #7d8175;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.export-gif .export__menu-hint {
+  margin: 9px 0 10px;
+}
+
+.export-gif__button {
+  width: 100%;
+  height: 36px;
+  font-size: 0.875rem;
+}
+
+.gif-progress {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 90;
+  width: min(360px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid rgba(241, 211, 148, 0.28);
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff7e7;
+  box-shadow: 0 20px 44px -16px rgba(10, 24, 20, 0.58);
+}
+
+.gif-progress__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+
+.gif-progress__head svg {
+  color: #f1d394;
+}
+
+.gif-progress__head span {
+  margin-left: auto;
+  color: #f1d394;
+  font-variant-numeric: tabular-nums;
+}
+
+.gif-progress__track {
+  height: 5px;
+  margin: 11px 0 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.gif-progress__track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #e7c471;
+  transition: width 0.16s ease;
+}
+
+.gif-progress p {
+  margin: 0 0 11px;
+  color: #c7d2cc;
+  font-size: 0.75rem;
+  line-height: 1.45;
 }
 
 .field__label-en {
@@ -5058,7 +5301,7 @@ label:focus-within,
 
 .export-format-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   margin: 0 6px 8px;
   padding: 3px;
@@ -6330,9 +6573,11 @@ label:focus-within,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  /* GIF export temporarily opts into the real timeline even when the live
+     preview is paused for reduced motion. */
+  *:not(.is-gif-export):not(.is-gif-export *),
+  *:not(.is-gif-export):not(.is-gif-export *)::before,
+  *:not(.is-gif-export):not(.is-gif-export *)::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }

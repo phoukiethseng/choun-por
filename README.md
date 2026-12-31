@@ -22,7 +22,7 @@ Everything runs in the browser. There is no backend, account or upload step. The
 - **Clarity tools** — automatic text fitting, 1:1 preview with scrolling/panning, crisp webfonts and high-resolution export.
 - **Image export** at 1×, 2× or 3× as PNG, JPG or WebP, in the active artboard format.
 - **Print PDF export** at 300 DPI with A4/A5/A3/Letter and exact 2:3 photo/poster sizes, optional 3 mm or 5 mm bleed, crop marks and trim/bleed boxes.
-- **Preview motion** — Still, Gentle, Ceremonial and Festive motion presets with a speed slider and pause/play control. Animates the live editor preview only; exports stay static for now.
+- **Preview motion** — Still, Gentle, Ceremonial and Festive motion presets with a speed slider and pause/play control. Animated presets can also be exported as a looping GIF.
 - **Khmer / English UI toggle** for the whole interface, remembered on the device.
 - **Project backup** — export every poster and brand kit (text, styles, fonts, portraits, logos) as a JSON file and import it on another device.
 - **IndexedDB storage** for large portraits, with localStorage fallback and automatic migration of older saves.
@@ -83,7 +83,7 @@ Each field belongs only to the current poster. The composition has a designed se
 - **Background pattern** — None, Diamond lattice, Silk weave, Sunburst, Silk + sunburst, Lattice + rays, Paper grain, Saffron bloom, Peacock stars or Rose arches, with a 0–100% strength slider. Pattern colours follow the active theme.
 - **Border & kbach** — Frame + kbach, Frame only, Kbach corners or None. Frame geometry follows the active layout.
 - **Text order** — move text blocks up/down within the stacks the active layout supports (heading order, honoree block order, and role/message order below the oval portrait). Auto-fit keeps the composition inside the frame.
-- **Khmer typeface** — separate Display face and Reading face selectors (12 × 7 faces) with a live sample.
+- **Khmer typeface** — separate Display face and Reading face selectors (16 × 9 faces) with a live sample.
 - **Text size** — 88%–114% overall scale, plus independent 60–160% relative-size steppers for opening, headline, address, name, role, message and sign-off. 100% preserves the active layout/theme hierarchy; the shared base size, modular scale (layout ratio + theme shift), and per-face optical correction keep every role on one formula, and the shared fit protects the composition from overflow.
 - **Spacing & rhythm** — adjust block gaps (0–48 px), recipient line gaps (0–32 px), and line height (1.50–2.20), independently of type size. Each role derives its own leading from this value so display lines stay tight while body copy remains airy.
 - **Line breaks** — every text field supports explicit new lines; they are preserved in the preview and PNG/PDF export.
@@ -97,6 +97,20 @@ Each field belongs only to the current poster. The composition has a designed se
 - **Photo zoom & position** — zoom the image inside its frame from 100% to 240% and drag it directly on the poster to reposition it.
 - **Seal or logo** — keep the default lotus committee seal or upload a custom logo (PNG transparency and SVG are preserved). Toggle it on or off.
 - Photos, logos and text never leave the browser.
+
+## Original design additions
+
+**Moonlit Mekong** adds a midnight-blue/teal palette with pearl text, champagne accents and original edge-weighted **River ripples**. **Coral Paper** adds warm paper, dark green ink, coral accents and original **Petal margins**. Both are available in Style, independently mixable with every layout and pattern; Water Festival and Thank-you Quick Start include their curated recipes.
+
+The library now includes 12 themes, 12 patterns and 30 occasion looks. See the [visual research report](docs/poster-design-research.md) and [artwork provenance](docs/poster-artwork-provenance.md) for the reference-to-original-design process.
+
+**Border** and **Ornaments** are independent controls:
+
+- Border: None, Single line or Double frame, with inset, inner-line gap, thickness and opacity.
+- Ornaments: None, Kbach, Lotus fans, Botanical sprigs, River scrolls or Stepped diamonds, with size, margin, opacity and corner placement (all, top, bottom or diagonal).
+- Content padding: independent horizontal and vertical breathing room, with auto-fit protecting the message.
+
+[View the ornament comparison](docs/previews/ornament-families.png) and [custom settings preview](docs/previews/decoration-settings.png). Moonlit Mekong defaults to River scrolls; Coral Paper defaults to Botanical sprigs.
 
 ## Decorative styles
 
@@ -140,6 +154,7 @@ See [docs/ui-design-rules.md](docs/ui-design-rules.md). In short: **a button, ta
 - **Koulen** — condensed and very clear on screen
 - **Angkor** — ornate and decorative
 - **Noto Serif Khmer** (800) — editorial serif
+- **Noto Sans Khmer** (700) — clean display sans
 - **Preahvihear** — temple-inspired classic
 - **Kdam Thmor Pro** — modern and bold
 - **Odor Mean Chey** — rounded traditional
@@ -147,6 +162,9 @@ See [docs/ui-design-rules.md](docs/ui-design-rules.md). In short: **a button, ta
 - **Dangrek** — strong and condensed
 - **Taprom** — ornate flourish
 - **Freehand** — handwritten and warm
+- **Nokora** — modern and versatile
+- **Siemreap** — soft and traditional
+- **Khmer** — classic system face
 
 **Reading faces** (headline, title, message, sign-off):
 
@@ -157,6 +175,10 @@ See [docs/ui-design-rules.md](docs/ui-design-rules.md). In short: **a button, ta
 - **Noto Sans Khmer** — clean sans-serif
 - **Koh Santepheap** — contemporary and open
 - **Suwannaphum** — traditional serif
+- **Nokora** — modern and readable
+- **Siemreap** — soft and readable
+
+All selectable Khmer faces are self-hosted WOFF2 files. Before PNG, GIF or PDF export, the app loads and verifies every registered family/weight from the same registry that populates the pickers, then lets the canvas renderer embed the webfonts. Export stops with a clear error instead of silently substituting a fallback font.
 
 Suggested pairings:
 
@@ -172,6 +194,9 @@ Suggested pairings:
 | Warm and traditional | Odor Mean Chey | Suwannaphum |
 | Heavy ceremonial | Moulpali | Suwannaphum |
 | Handwritten greeting | Freehand | Kantumruy Pro |
+| Modern ceremonial | Nokora | Siemreap |
+| Soft traditional | Siemreap | Nokora |
+| Clean contemporary | Noto Sans Khmer | Noto Serif Khmer |
 
 Font previews: [Koulen + Kantumruy Pro](docs/previews/type-koulen.jpg) · [Bayon + Battambang](docs/previews/type-bayon.jpg) · [Angkor + Hanuman](docs/previews/type-angkor.jpg) · [Noto Serif + Noto Sans](docs/previews/type-notoserif.jpg)
 
@@ -195,6 +220,12 @@ The **Export** button exports using the last chosen format (PNG by default); the
 | Standard · 1× | 1080 × 1620 px | Messaging, quick sharing |
 | High · 2× | 2160 × 3240 px | Facebook, A4 print |
 | Ultra · 3× | 3240 × 4860 px | Large-format printing |
+
+### Animated GIF
+
+Choose **GIF** in the export menu to render the poster's current motion preset as a local, looping animation. GIFs are 540 px wide at 12 fps; Ceremonial runs for 7 seconds at 1× speed, while Gentle and Festive use a 6-second base loop. The selected motion speed adjusts the duration. A shared 256-color palette keeps colors stable, and the export panel shows progress with a cancel button. Keep the tab open while rendering.
+
+GIF export uses the Web Animations API to seek the same CSS motion as the live preview, so Khmer text shaping and layout stay unchanged. PNG, JPG, WebP and PDF exports remain still.
 
 ### PDF
 
@@ -335,6 +366,7 @@ src/
     batch.ts              CSV/list parsing, row validation, file naming
     zip.ts                dependency-free ZIP writer for batch image exports
     exportPoster.ts       PNG/JPG/WebP canvas rendering, frame redraw and download helpers
+    exportGif.ts          deterministic CSS-motion capture and lazy-loaded GIF encoding
     exportPdf.ts          300 DPI print PDF, page sizes, bleed, crop marks, trim/bleed boxes, incremental batch PDF
     images.ts             image validation, downscaling and data-URL handling
     i18n.tsx              Khmer/English UI dictionary and provider
@@ -348,14 +380,16 @@ src/
 docs/previews/            screenshots and sample exports used in this README
 docs/market-research.md   competitive landscape notes (round 1)
 docs/market-research-round2.md  2026 competitive landscape and prioritised competitiveness ideas
-docs/poster-motion.md     preview animation analysis, presets and future export notes
+docs/poster-motion.md     preview animation analysis, presets and GIF export implementation
 docs/ui-design-rules.md   stable-controls rule: no resize on state, label, badge or language change
 ```
 
 ## Credits
 
-- **Fonts** (via Google Fonts, SIL Open Font License): Moul, Bayon, Koulen, Angkor, Noto Serif Khmer, Noto Sans Khmer, Battambang, Kantumruy Pro, Hanuman, Preahvihear, Kdam Thmor Pro, Odor Mean Chey, Moulpali, Dangrek, Taprom, Freehand, Koh Santepheap, Suwannaphum, Cormorant Garamond, DM Sans.
+- **Fonts** (via Google Fonts, SIL Open Font License): Moul, Bayon, Koulen, Angkor, Noto Serif Khmer, Noto Sans Khmer, Battambang, Kantumruy Pro, Hanuman, Preahvihear, Kdam Thmor Pro, Odor Mean Chey, Moulpali, Dangrek, Taprom, Freehand, Koh Santepheap, Suwannaphum, Nokora, Siemreap, Khmer, Cormorant Garamond, DM Sans.
 - **Icons**: [Lucide](https://lucide.dev) (ISC License).
 - **PNG export**: [html-to-image](https://github.com/bubkoo/html-to-image) (MIT).
+- **GIF export**: [gifenc](https://github.com/mattdesl/gifenc) (MIT), lazy-loaded only when a GIF is requested.
 - **PDF export**: [jsPDF](https://github.com/parallax/jsPDF) (MIT), lazy-loaded only when a PDF is requested.
 - **Ornaments, seals and sample portrait**: original SVG work created for this project, inspired by traditional Khmer kbach and lotus motifs.
+- **License notices**: bundled font OFL texts are in `public/fonts/OFL-*.txt`; third-party software notices are in `public/THIRD_PARTY_NOTICES.txt`.

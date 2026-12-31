@@ -1,6 +1,6 @@
 # Poster motion — animation analysis and preview implementation
 
-**Status:** Preview animation implemented. Animated export (GIF) is intentionally deferred.
+**Status:** Preview animation and animated GIF export implemented.
 
 ---
 
@@ -18,7 +18,7 @@ The poster is a layered composition. The safest animations use **transform** and
 | Crest and halo (`.composition-crest`, `.iv-halo`) | Soft float / glow | CSS transform/opacity | Safe |
 | Portrait frame and pedestal/wreath (`.composition-portrait`, `.composition-frame`) | **Ceremonial/Festive:** fade + pop-in (scale/rise) timed with the text; **Gentle:** slow float + breathing scale | CSS transform/opacity | Safe; transforms do not affect layout height or auto-fit |
 | Portrait photo (`.poster-photo-motion`) | **Gentle:** slow Ken Burns zoom/float; Ceremonial/Festive keep the photo still inside the popping frame | CSS transform on a wrapper around `.poster-photo` | Safe; wrapper multiplies with the user's inline zoom/pan transform without overriding it |
-| Text blocks (`.composition-text--*`) | Staggered reveal: fade + rise | CSS opacity + translateY, per-role delay | Safe; do not animate font-size, line-height or letter-spacing |
+| Text blocks (`.composition-text--*`) | Staggered fade reveal | CSS opacity only, per-role delay | Safe; avoid transforms on scaled Khmer text because Chromium can composite clipped glyph bands |
 | Divider (`.composition-divider`) | Opacity pulse | CSS opacity | Safe |
 | Seal / logo (`.composition-seal`) | Gentle scale pulse | CSS transform | Safe; do not rotate official seals |
 | Layout / type metrics | — | **Do not animate** | Would trigger fit recalculation, reflow and possible Khmer shaping jitter |
@@ -34,7 +34,7 @@ The poster is a layered composition. The safest animations use **transform** and
 | --- | --- |
 | **Still** | No motion. Static poster. |
 | **Gentle** | Ambient only: pattern drift, portrait Ken Burns + float, frame breathing, glow pulse and slow sheen. No text reveal. |
-| **Ceremonial** | Staggered pop-up reveal: background pattern → portrait → text lines in hierarchy order, with soft glow/sheen and ornament twinkle. No drifting. |
+| **Ceremonial** | Staggered reveal: background pattern → portrait → fading text lines in hierarchy order, with soft glow/sheen and ornament twinkle. No drifting. |
 | **Festive** | Faster pop-up reveal with stronger sheen and twinkling kbach corners. No drifting. |
 
 ### Controls
@@ -49,7 +49,7 @@ The poster is a layered composition. The safest animations use **transform** and
 
 - Animations are applied only when the editor preview passes `animated` to `PosterRenderer`.
 - Corner kbach mirroring uses inline `scaleX`/`scaleY` transforms; their twinkle animates the individual `scale` property and opacity instead of `transform`, so each corner keeps its correct orientation.
-- **Library thumbnails, recipe previews, batch render nodes and export nodes never receive the `is-animated` class**, so PNG/JPG/WebP/PDF exports stay perfectly still.
+- **Library thumbnails, recipe previews and batch render nodes never receive the `is-animated` class**. The hidden still-export node also stays static except during a GIF capture, so PNG/JPG/WebP/PDF exports remain perfectly still.
 - Pause removes the animations entirely rather than freezing mid-reveal, so text is always visible while paused.
 - No animation changes layout, text content, font size or fit measurement.
 - All motion is CSS keyframes; no JavaScript frame loop is running in preview.
@@ -62,17 +62,21 @@ The poster is a layered composition. The safest animations use **transform** and
 - `src/App.tsx` — Motion section, speed slider, stage pause/play button, passes preview-only props.
 - `src/styles.css` — preview-only keyframes and motion control styles.
 - `src/lib/i18n.tsx` — Khmer/English motion labels and hints.
+- `src/lib/exportGif.ts` — deterministic timeline seeking, shared-palette GIF encoding, progress and cancellation.
 
 ---
 
-## 3. What animated export will need later
+## 3. Animated GIF export
 
-Nothing in the preview implementation blocks export, but export needs a deterministic timeline rather than live CSS time:
+The export menu includes a **GIF** tab alongside PNG, JPG and WebP. It uses the poster's saved motion preset and speed; choosing **Still** disables GIF export until a motion style is selected.
 
-1. Add a timeline/seek layer: use Web Animations API (`element.getAnimations()`) to pause every animation and set `currentTime = frameTime` for each sampled frame.
-2. Render frames at 12–15 fps for 5–7 seconds in a Web Worker or chunked main-thread loop, using the existing `renderPosterToCanvas` pipeline at a reduced GIF resolution (e.g. 540–720 px wide).
-3. Encode GIF locally with palette optimization/dithering so gold gradients and Khmer edges survive; keep still PNG/WebP export as fallback.
-4. Add progress/cancel and warn that the tab must stay open.
-5. Keep MP4/WebM as a possible later addition for Reels/TikTok uploads.
+### Capture and encoding
 
-For now, exports remain still images and PDFs as requested.
+1. The hidden export poster temporarily receives `is-animated` and `is-gif-export`. The latter also opts out of the global reduced-motion override for the duration of capture.
+2. After fonts, images and text fitting settle, `element.getAnimations({ subtree: true })` collects the CSS animations. Each is paused and sought with `currentTime = frameTime`, producing a deterministic timeline instead of capturing live wall-clock time.
+3. Frames are rendered through the existing `html-to-image` canvas pipeline at **540 px wide and 12 fps**. Ceremonial uses a 7-second base loop; Gentle and Festive use 6 seconds. Motion speed scales the duration.
+4. A fully revealed middle frame supplies one shared 256-color palette for the whole animation, preventing palette pulsing. `gifenc` is lazy-loaded only when GIF export starts.
+5. Encoding is chunked between animation frames so the progress UI can paint. The export panel shows percentage progress and a cancel button, and reminds the user to keep the tab open.
+6. Cleanup always cancels the temporary animations and restores the export node's original classes, including after cancellation or failure.
+
+PNG, JPG, WebP and PDF exports continue to use the static render path. MP4/WebM remains a possible later addition for Reels/TikTok uploads.

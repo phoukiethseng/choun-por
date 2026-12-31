@@ -11,6 +11,8 @@ import {
   MOTIONS,
   PATTERNS,
   TEMPLATES,
+  DEFAULT_DECORATION,
+  normalizeDecoration,
   TEXT_ROLE_OPTIONS,
   type BrandKit,
   type BorderId,
@@ -136,7 +138,7 @@ function sanitizeTextOrder(raw: unknown): TextOrderId[] {
 
 function sanitizePoster(raw: unknown): PosterState {
   if (!raw || typeof raw !== 'object') return DEFAULT_STATE;
-  const value = raw as Partial<PosterState> & {
+  const value = { ...(raw as Partial<PosterState>) } as Partial<PosterState> & {
     /** v2 saved the palette id as `template`; an earlier refactor draft used `theme`. */
     theme?: unknown;
     /** Earlier refactor draft used `blockScale` before the semantic `textSizes` model. */
@@ -177,11 +179,10 @@ function sanitizePoster(raw: unknown): PosterState {
   const pattern = typeof value.pattern === 'string' && Object.hasOwn(PATTERNS, value.pattern)
     ? (value.pattern as PatternId)
     : TEMPLATES[template].pattern;
-  const rawBorderInput: unknown = value.border;
-  const rawBorder = rawBorderInput === 'kbach-dots' ? 'kbach' : rawBorderInput;
-  const border = typeof rawBorder === 'string' && Object.hasOwn(BORDERS, rawBorder)
-    ? (rawBorder as BorderId)
-    : 'kbach';
+  const { border, ...decorationSettings } = normalizeDecoration(value);
+  if ((raw as { border?: unknown }).border === undefined && (raw as { ornament?: unknown }).ornament === undefined) {
+    Object.assign(decorationSettings, { ornament: 'none', borderInset: null, borderGap: null, ornamentMargin: null });
+  }
   const format = typeof value.format === 'string' && Object.hasOwn(ARTBOARDS, value.format)
     ? (value.format as PosterState['format'])
     : 'print';
@@ -197,6 +198,7 @@ function sanitizePoster(raw: unknown): PosterState {
     pattern,
     patternStrength: clampNumber(value.patternStrength, 0, 1, 1),
     border,
+    ...decorationSettings,
     displayFont,
     bodyFont,
     kicker: typeof value.kicker === 'string' ? value.kicker : DEFAULT_STATE.kicker,
@@ -239,9 +241,7 @@ function sanitizeBrandKit(raw: unknown, index = 0): BrandKit | null {
   const pattern = typeof value.pattern === 'string' && Object.hasOwn(PATTERNS, value.pattern)
     ? (value.pattern as BrandKit['pattern'])
     : TEMPLATES[templateId].pattern;
-  const border = typeof value.border === 'string' && Object.hasOwn(BORDERS, value.border)
-    ? (value.border as BrandKit['border'])
-    : 'kbach';
+  const decoration = normalizeDecoration(value);
   return {
     id: typeof value.id === 'string' && value.id ? value.id : makeId(),
     name: sanitizeName(value.name, `Brand kit ${index + 1}`),
@@ -250,7 +250,7 @@ function sanitizeBrandKit(raw: unknown, index = 0): BrandKit | null {
     template: templateId,
     pattern,
     patternStrength: clampNumber(value.patternStrength, 0, 1, 1),
-    border,
+    ...decoration,
     displayFont,
     bodyFont,
     footer: typeof value.footer === 'string' ? value.footer : '',
@@ -821,6 +821,17 @@ export function usePosterWorkspace() {
         pattern: source.pattern,
         patternStrength: source.patternStrength,
         border: source.border,
+        ornament: source.ornament,
+        borderInset: source.borderInset,
+        borderGap: source.borderGap,
+        borderWidth: source.borderWidth,
+        borderOpacity: source.borderOpacity,
+        ornamentSize: source.ornamentSize,
+        ornamentMargin: source.ornamentMargin,
+        ornamentOpacity: source.ornamentOpacity,
+        ornamentPlacement: source.ornamentPlacement,
+        contentPaddingX: source.contentPaddingX,
+        contentPaddingY: source.contentPaddingY,
         displayFont: source.displayFont,
         bodyFont: source.bodyFont,
         footer: source.footer,

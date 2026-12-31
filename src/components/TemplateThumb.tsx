@@ -6,7 +6,7 @@ function bar(top: number, width: number, height: number, extra?: CSSProperties):
 }
 
 export function TemplateThumb({ id }: { id: TemplateId }) {
-  if (id === 'emerald-blessing' || id === 'saffron') {
+  if (id === 'emerald-blessing' || id === 'saffron' || id === 'mekong') {
     return (
       <div className={`template-thumb thumb--${id}`} aria-hidden="true">
         <div className="thumb__frame" />
@@ -39,9 +39,9 @@ export function TemplateThumb({ id }: { id: TemplateId }) {
     );
   }
 
-  if (id === 'ivory') {
+  if (id === 'ivory' || id === 'coral') {
     return (
-      <div className="template-thumb thumb--ivory" aria-hidden="true">
+      <div className={`template-thumb thumb--ivory thumb--${id}`} aria-hidden="true">
         <div className="thumb__frame" />
         <div className="thumb__line thumb__line--sm" style={bar(12, 38, 2)} />
         <div className="thumb__crest" />

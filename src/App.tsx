@@ -18,6 +18,7 @@ import {
   CircleCheck,
   Download,
   FileText,
+  Film,
   Image as ImageIcon,
   Info,
   Languages,
@@ -45,7 +46,9 @@ import {
   ARTBOARD_IDS,
   BODY_FONTS,
   BORDERS,
-  BORDER_IDS,
+  ORNAMENT_IDS,
+  FRAME_IDS,
+  decorationGeometry,
   DEFAULT_STATE,
   DEFAULT_TEXT_SIZES,
   DISPLAY_FONTS,
@@ -86,6 +89,7 @@ import {
   downloadBlob,
   renderPosterToCanvas,
 } from './lib/exportPoster';
+import { getGifExportSpec, renderPosterToGif } from './lib/exportGif';
 import {
   BLEED_OPTIONS,
   PRINT_SIZES,
@@ -95,7 +99,7 @@ import {
 } from './lib/exportPdf';
 import { useI18n } from './lib/i18n';
 import { prepareLogo, preparePortrait } from './lib/images';
-import { BrandMark, DefaultSeal } from './poster/Ornaments';
+import { BrandMark, DefaultSeal, KbachCorner, OrnamentCorner, isOrnamentFamily } from './poster/Ornaments';
 import { PosterRenderer } from './poster/PosterRenderer';
 import { TemplateThumb } from './components/TemplateThumb';
 import { PosterLibrary } from './components/PosterLibrary';
@@ -106,7 +110,7 @@ type TabId = 'content' | 'style' | 'photo';
 type ViewId = 'library' | 'editor';
 type ToastKind = 'success' | 'error' | 'info';
 type ExportScale = 1 | 2 | 3;
-type ImageFormat = 'png' | 'jpeg' | 'webp';
+type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif';
 type ExportFormat = ImageFormat | 'pdf';
 type MobilePane = 'preview' | 'edit';
 
@@ -136,6 +140,7 @@ const IMAGE_FORMATS: Array<{ id: ImageFormat; label: string }> = [
   { id: 'png', label: 'PNG' },
   { id: 'jpeg', label: 'JPG' },
   { id: 'webp', label: 'WebP' },
+  { id: 'gif', label: 'GIF' },
 ];
 
 const ZOOM_MIN = 0.5;
@@ -201,6 +206,25 @@ function Field({
       {children}
       {meta ? <span className="field__meta">{meta}</span> : null}
     </label>
+  );
+}
+
+function RangeField({ label, khmer, value, min, max, step = 1, unit = '', onChange }: {
+  label: string; khmer: string; value: number; min: number; max: number; step?: number; unit?: string;
+  onChange: (value: number) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={`decoration-${label.replaceAll(' ', '-')}`}>
+        <span>{t(label)}</span><span className="kh" lang="km">{khmer}</span>
+      </label>
+      <div className="slider-row">
+        <input id={`decoration-${label.replaceAll(' ', '-')}`} type="range" min={min} max={max} step={step}
+          value={value} aria-label={t(label)} onChange={(event) => onChange(Number(event.target.value))} />
+        <output className="slider-row__value">{Number.isInteger(value) ? value : value.toFixed(2)}{unit}</output>
+      </div>
+    </div>
   );
 }
 
@@ -276,11 +300,13 @@ export default function App() {
   const [zoom, setZoom] = useState(1);
   const [exportScale, setExportScale] = useState<ExportScale>(2);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
+  const [lastImageFormat, setLastImageFormat] = useState<ImageFormat>('png');
   const [pdfSizeId, setPdfSizeId] = useState<PrintSizeId>('a4');
   const [pdfBleed, setPdfBleed] = useState<BleedMm>(3);
   const [pdfCropMarks, setPdfCropMarks] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [gifProgress, setGifProgress] = useState<{ current: number; total: number } | null>(null);
   const [quickStartOpen, setQuickStartOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
   const [motionPlaying, setMotionPlaying] = useState(
@@ -297,6 +323,7 @@ export default function App() {
   const { ref: canvasRef, size: canvasSize } = useElementSize<HTMLDivElement>(view);
   const compactStage = useMediaQuery('(max-width: 980px)');
   const exportNodeRef = useRef<HTMLDivElement | null>(null);
+  const gifCancelRef = useRef<AbortController | null>(null);
   const zoomAnchorRef = useRef<{ rx: number; ry: number } | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
@@ -404,6 +431,11 @@ export default function App() {
   }, [undo, redo]);
 
   const artboard = ARTBOARDS[poster.format] ?? ARTBOARDS.print;
+  const gifSpec = useMemo(
+    () => getGifExportSpec(poster),
+    [poster.format, poster.motion, poster.motionSpeed],
+  );
+  const gifDurationLabel = `${(gifSpec.durationMs / 1000).toFixed(1).replace(/\.0$/, '')}s`;
 
   useEffect(() => {
     if (brandKits.length === 0) {
@@ -499,11 +531,12 @@ export default function App() {
     target: 'new' | 'current',
     styleOnly: boolean,
   ) => {
-    const style = {
+    const style: Partial<PosterState> = {
       template: recipe.template,
       layout: recipe.layout,
       pattern: recipe.pattern,
-      border: recipe.border,
+      border: 'frame',
+      ornament: recipe.border === 'frame' || recipe.border === 'single' || recipe.border === 'none' ? 'none' : recipe.border === 'corners' ? 'kbach' : recipe.border,
       displayFont: recipe.displayFont,
       bodyFont: recipe.bodyFont,
     };
@@ -553,6 +586,17 @@ export default function App() {
           pattern: kit.pattern,
           patternStrength: kit.patternStrength,
           border: kit.border,
+          ornament: kit.ornament,
+          borderInset: kit.borderInset,
+          borderGap: kit.borderGap,
+          borderWidth: kit.borderWidth,
+          borderOpacity: kit.borderOpacity,
+          ornamentSize: kit.ornamentSize,
+          ornamentMargin: kit.ornamentMargin,
+          ornamentOpacity: kit.ornamentOpacity,
+          ornamentPlacement: kit.ornamentPlacement,
+          contentPaddingX: kit.contentPaddingX,
+          contentPaddingY: kit.contentPaddingY,
         }
       : identity;
     update(patch, 'brand-kit', false);
@@ -592,14 +636,18 @@ export default function App() {
 
   const handleTemplate = (template: TemplateId) => {
     const preset = TEMPLATES[template];
-    update({ template, pattern: preset.pattern, border: preset.border }, 'template', false);
+    const decoration: Partial<PosterState> = preset.border === 'frame' ? { border: 'frame', ornament: 'none' }
+      : preset.border === 'single' ? { border: 'single' }
+      : preset.border === 'corners' ? { border: 'frame', ornament: 'kbach' }
+      : { border: 'frame', ornament: preset.border };
+    update({ template, pattern: preset.pattern, ...decoration }, 'template', false);
   };
 
   const handlePattern = (pattern: PatternId) => {
     update({ pattern }, 'pattern', false);
   };
 
-  const handleBorder = (border: BorderId) => {
+  const handleBorder = (border: 'none' | 'single' | 'frame') => {
     update({ border }, 'border', false);
   };
 
@@ -819,6 +867,7 @@ export default function App() {
     if (exporting) return;
     setExportOpen(false);
     setExportFormat(format);
+    setLastImageFormat(format);
     setExporting(true);
     try {
       const node = exportNodeRef.current;
@@ -843,6 +892,54 @@ export default function App() {
       console.error('Export failed', error);
       showToast(t('Export failed. Please try a lower resolution or a smaller photo.'), 'error');
     } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportGif = async () => {
+    if (exporting) return;
+    if (poster.motion === 'none') {
+      showToast(t('Choose a motion style before exporting a GIF.'), 'info');
+      return;
+    }
+    setExportOpen(false);
+    setExportFormat('gif');
+    setLastImageFormat('gif');
+    setExporting(true);
+    setGifProgress({ current: 0, total: gifSpec.frameCount });
+    const controller = new AbortController();
+    gifCancelRef.current = controller;
+    try {
+      const node = exportNodeRef.current;
+      if (!node) throw new Error('Poster is not ready yet.');
+      const blob = await renderPosterToGif(node, gifSpec, {
+        signal: controller.signal,
+        onProgress: (current, total) => setGifProgress({ current, total }),
+      });
+      const { date, slug } = posterFilenameParts();
+      downloadBlob(
+        blob,
+        `chounpor-${poster.template}${slug ? `-${slug}` : ''}-${artboard.ratio.replace(':', 'x')}-${date}-${gifDurationLabel}.gif`,
+        120000,
+      );
+      showToast(
+        t('Animated GIF exported ({w} × {h}, {duration}). Check your downloads.', {
+          w: gifSpec.width,
+          h: gifSpec.height,
+          duration: gifDurationLabel,
+        }),
+        'success',
+      );
+    } catch (error) {
+      if (controller.signal.aborted) {
+        showToast(t('GIF export cancelled. Nothing was downloaded.'), 'info');
+      } else {
+        console.error('GIF export failed', error);
+        showToast(t('GIF export failed. Please try again in a current browser.'), 'error');
+      }
+    } finally {
+      gifCancelRef.current = null;
+      setGifProgress(null);
       setExporting(false);
     }
   };
@@ -882,6 +979,7 @@ export default function App() {
 
   const handleMainExport = () => {
     if (exportFormat === 'pdf') void handleExportPdf();
+    else if (exportFormat === 'gif') void handleExportGif();
     else void handleExportImage(exportScale, exportFormat);
   };
 
@@ -889,6 +987,7 @@ export default function App() {
     if (format === 'pdf') return 'PDF';
     if (format === 'jpeg') return 'JPG';
     if (format === 'webp') return 'WebP';
+    if (format === 'gif') return 'GIF';
     return 'PNG';
   };
 
@@ -1035,12 +1134,20 @@ export default function App() {
               className="btn btn--primary export__main"
               onClick={handleMainExport}
               disabled={exporting}
-              aria-label={exportFormat === 'pdf' ? t('Export PDF') : t('Export image')}
+              aria-label={
+                exportFormat === 'pdf'
+                  ? t('Export PDF')
+                  : exportFormat === 'gif'
+                    ? t('Export GIF')
+                    : t('Export image')
+              }
             >
               {exporting ? (
                 <Loader2 size={16} className="spin" />
               ) : exportFormat === 'pdf' ? (
                 <FileText size={16} />
+              ) : exportFormat === 'gif' ? (
+                <Film size={16} />
               ) : (
                 <Download size={16} />
               )}
@@ -1052,7 +1159,9 @@ export default function App() {
                     : t('Export {format}', { format: imageFormatLabel(exportFormat) })}
               </span>
               {!exporting ? (
-                <span className="export__badge">{exportFormat === 'pdf' ? pdfSizeShort : `${exportScale}×`}</span>
+                <span className="export__badge">
+                  {exportFormat === 'pdf' ? pdfSizeShort : exportFormat === 'gif' ? gifDurationLabel : `${exportScale}×`}
+                </span>
               ) : null}
             </button>
             <button
@@ -1068,7 +1177,31 @@ export default function App() {
             </button>
 
             {exportOpen ? (
-              <div className="export__menu" role="menu" aria-label={t('Export resolution')}>
+              <div className="export__menu" role="menu" aria-label={t('Export')}>
+                <div className="export-group-tabs" role="radiogroup" aria-label={t('Export type')}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={exportFormat !== 'pdf'}
+                    className={`export-group-tab ${exportFormat !== 'pdf' ? 'is-active' : ''}`}
+                    onClick={() => setExportFormat(lastImageFormat)}
+                  >
+                    <ImageIcon size={15} />
+                    {t('Image')}
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={exportFormat === 'pdf'}
+                    className={`export-group-tab ${exportFormat === 'pdf' ? 'is-active' : ''}`}
+                    onClick={() => setExportFormat('pdf')}
+                  >
+                    <FileText size={15} />
+                    {t('Print · PDF')}
+                  </button>
+                </div>
+                {exportFormat !== 'pdf' ? (
+                  <>
                 <div className="export__menu-title">{t('Image')}</div>
                 <div className="export-format-tabs" role="radiogroup" aria-label={t('Image format')}>
                   {IMAGE_FORMATS.map((item) => {
@@ -1080,15 +1213,46 @@ export default function App() {
                         role="radio"
                         aria-checked={active}
                         className={`export-format-tab ${active ? 'is-active' : ''}`}
-                        onClick={() => setExportFormat(item.id)}
+                        onClick={() => {
+                          setExportFormat(item.id);
+                          setLastImageFormat(item.id);
+                        }}
                       >
                         {item.label}
                       </button>
                     );
                   })}
                 </div>
-                {RESOLUTIONS.map((option) => {
-                  const imageActive = exportFormat !== 'pdf' && exportScale === option.scale;
+                {exportFormat === 'gif' ? (
+                  <div className="export-gif">
+                    <div className="export-gif__spec">
+                      <span className="export-gif__icon"><Film size={18} /></span>
+                      <span>
+                        <strong>{t('Animated GIF')}</strong>
+                        <small>
+                          {gifSpec.width} × {gifSpec.height} px · {gifSpec.fps} fps · {gifDurationLabel}
+                        </small>
+                      </span>
+                    </div>
+                    <p className="export__menu-hint">
+                      {poster.motion === 'none'
+                        ? t('Choose a motion style in Style → Motion before exporting a GIF.')
+                        : t('Uses the {motion} motion and speed from this poster. Keep this tab open while it renders.', {
+                            motion: isKm ? MOTIONS[poster.motion].khmerLabel : MOTIONS[poster.motion].label,
+                          })}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn--primary export-gif__button"
+                      onClick={() => void handleExportGif()}
+                      disabled={exporting || poster.motion === 'none'}
+                    >
+                      {exporting ? <Loader2 size={15} className="spin" /> : <Film size={15} />}
+                      {exporting ? t('Rendering…') : t('Export GIF')}
+                    </button>
+                  </div>
+                ) : RESOLUTIONS.map((option) => {
+                  const imageActive = exportScale === option.scale;
                   return (
                     <button
                       key={option.scale}
@@ -1098,7 +1262,7 @@ export default function App() {
                       className={`export-option ${imageActive ? 'is-active' : ''}`}
                       onClick={() => {
                         setExportScale(option.scale);
-                        const format: ImageFormat = exportFormat === 'pdf' ? 'png' : exportFormat;
+                        const format: ImageFormat = exportFormat;
                         void handleExportImage(option.scale, format);
                       }}
                     >
@@ -1117,9 +1281,9 @@ export default function App() {
                     </button>
                   );
                 })}
-
-                <div className="export__menu-divider" />
-                <div className="export__menu-title">{t('Print · PDF')}</div>
+                  </>
+                ) : (
+                  <>
                 <p className="export__menu-hint">{t('Renders at 300 DPI with bleed and optional crop marks.')}</p>
                 <div className="export-pdf">
                   <label className="export-pdf__row">
@@ -1177,6 +1341,8 @@ export default function App() {
                     {exporting ? t('Rendering…') : t('Export PDF')}
                   </button>
                 </div>
+                  </>
+                )}
                 <div className="export__menu-divider" />
                 <button
                   type="button"
@@ -1553,7 +1719,7 @@ export default function App() {
 
                 <Section title="Motion" khmer="ចលនា">
                   <p className="section__hint">
-                    {t('Bring the preview to life with a gentle loop. Motion is preview-only for now — exports stay still until animated export is added.')}
+                    {t('Bring the preview to life with a gentle loop. Export the motion as an animated GIF from the export menu.')}
                   </p>
                   <div className="motion-grid" role="radiogroup" aria-label={t('Motion style')}>
                     {MOTION_IDS.map((id) => {
@@ -1704,22 +1870,73 @@ export default function App() {
                   ) : null}
                 </Section>
 
-                <Section title="Border & kbach" khmer="ស៊ុម និងក្បាច់">
-                  <div className="choice-grid choice-grid--four" role="radiogroup" aria-label={t('Border & kbach')}>
-                    {BORDER_IDS.map((id) => (
-                      <button
-                        key={id}
-                        type="button"
-                        role="radio"
-                        aria-checked={poster.border === id}
-                        className={`choice-btn ${poster.border === id ? 'is-active' : ''}`}
-                        onClick={() => handleBorder(id)}
-                      >
+                <Section title="Border" khmer="ស៊ុម">
+                  <div className="choice-grid choice-grid--three" role="radiogroup" aria-label={t('Border')}>
+                    {FRAME_IDS.map((id) => (
+                      <button key={id} type="button" role="radio" aria-checked={poster.border === id}
+                        className={`choice-btn ${poster.border === id ? 'is-active' : ''}`} onClick={() => handleBorder(id)}>
+                        <span className="ornament-picker__preview" aria-hidden="true">
+                          <span className={`ornament-picker__plain border-preview--${id}`} />
+                        </span>
                         {t(BORDERS[id].name)}
                       </button>
                     ))}
                   </div>
                   <p className="seg-hint">{t(BORDERS[poster.border].hint)}</p>
+                  {poster.border !== 'none' ? <>
+                    <RangeField label="Border inset" khmer="ចម្ងាយស៊ុម" min={0} max={160} value={poster.borderInset ?? decorationGeometry(poster.layout, 'kbach').inset}
+                      onChange={(borderInset) => update({ borderInset }, 'border-inset', true)} />
+                    {poster.border === 'frame' ? <RangeField label="Border gap" khmer="ចម្ងាយស៊ុមទ្វេ" min={2} max={60}
+                      value={poster.borderGap ?? decorationGeometry(poster.layout, 'kbach').gap}
+                      onChange={(borderGap) => update({ borderGap }, 'border-gap', true)} /> : null}
+                    <RangeField label="Border thickness" khmer="កម្រាស់ស៊ុម" min={0.25} max={4} step={0.25} value={poster.borderWidth}
+                      onChange={(borderWidth) => update({ borderWidth }, 'border-width', true)} />
+                    <RangeField label="Border opacity" khmer="ភាពស្រអាប់ស៊ុម" min={0} max={100} step={5} value={Math.round(poster.borderOpacity * 100)} unit="%"
+                      onChange={(v) => update({ borderOpacity: v / 100 }, 'border-opacity', true)} />
+                  </> : null}
+                </Section>
+
+                <Section title="Ornaments" khmer="ក្បាច់តុល្យភាព">
+                  <div className="choice-grid choice-grid--three ornament-picker" role="radiogroup" aria-label={t('Ornaments')}>
+                    {ORNAMENT_IDS.map((id) => (
+                      <button key={id} type="button" role="radio" aria-checked={poster.ornament === id}
+                        className={`choice-btn ${poster.ornament === id ? 'is-active' : ''}`}
+                        onClick={() => update({ ornament: id }, 'ornament', false)}>
+                        <span className="ornament-picker__preview" aria-hidden="true">
+                          {id === 'none' ? <span className="ornament-picker__plain" />
+                            : isOrnamentFamily(id) ? <OrnamentCorner family={id} color="#9c7535" />
+                            : <KbachCorner />}
+                        </span>
+                        {t(id === 'kbach' ? 'Kbach' : id === 'none' ? 'None' : BORDERS[id].name)}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="seg-hint">{t(poster.ornament === 'none' ? 'Clean corners without ornaments.' : BORDERS[poster.ornament].hint)}</p>
+                  {poster.ornament !== 'none' ? <>
+                    <RangeField label="Ornament size" khmer="ទំហំក្បាច់" min={40} max={180} value={Math.round(poster.ornamentSize * 100)} unit="%"
+                      onChange={(v) => update({ ornamentSize: v / 100 }, 'ornament-size', true)} />
+                    <RangeField label="Ornament margin" khmer="ចន្លោះព្រំដែនក្បាច់" min={0} max={180}
+                      value={poster.ornamentMargin ?? decorationGeometry(poster.layout, poster.ornament).margin}
+                      onChange={(ornamentMargin) => update({ ornamentMargin }, 'ornament-margin', true)} />
+                    <RangeField label="Ornament opacity" khmer="ភាពស្រអាប់ក្បាច់" min={0} max={100} step={5}
+                      value={Math.round(poster.ornamentOpacity * 100)} unit="%"
+                      onChange={(v) => update({ ornamentOpacity: v / 100 }, 'ornament-opacity', true)} />
+                    <div className="field">
+                      <label className="field__label" htmlFor="ornament-placement"><span>{t('Corner placement')}</span><span className="kh" lang="km">ទីតាំងមូល</span></label>
+                      <select id="ornament-placement" className="select" value={poster.ornamentPlacement}
+                        onChange={(event) => update({ ornamentPlacement: event.target.value as PosterState['ornamentPlacement'] }, 'ornament-placement', false)}>
+                        {(['all', 'top', 'bottom', 'diagonal'] as const).map((placement) => <option key={placement} value={placement}>{t(placement)}</option>)}
+                      </select>
+                    </div>
+                  </> : null}
+                </Section>
+
+                <Section title="Content padding" khmer="ចន្លោះខ្លឹមសារ">
+                  <p className="section__hint">{t('Adds breathing room inside the frame. Auto-fit keeps the content complete.')}</p>
+                  <RangeField label="Horizontal padding" khmer="ចន្លោះផ្តេក" min={0} max={120} value={poster.contentPaddingX}
+                    onChange={(contentPaddingX) => update({ contentPaddingX }, 'content-padding-x', true)} />
+                  <RangeField label="Vertical padding" khmer="ចន្លោះបញ្ឈរ" min={0} max={160} value={poster.contentPaddingY}
+                    onChange={(contentPaddingY) => update({ contentPaddingY }, 'content-padding-y', true)} />
                 </Section>
 
                 <Section title="Text order" khmer="លំដាប់អត្ថបទ">
@@ -2334,6 +2551,30 @@ export default function App() {
         baseName={activeInstance.name}
         pdfDefaults={{ sizeId: pdfSizeId, bleedMm: pdfBleed, cropMarks: pdfCropMarks }}
       />
+
+      {gifProgress ? (
+        <div className="gif-progress" role="status" aria-live="polite">
+          <div className="gif-progress__head">
+            <Loader2 size={16} className="spin" />
+            <strong>{t('Rendering GIF…')}</strong>
+            <span>{Math.round((gifProgress.current / gifProgress.total) * 100)}%</span>
+          </div>
+          <div
+            className="gif-progress__track"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={gifProgress.total}
+            aria-valuenow={gifProgress.current}
+            aria-label={t('Rendering GIF…')}
+          >
+            <span style={{ width: `${(gifProgress.current / gifProgress.total) * 100}%` }} />
+          </div>
+          <p>{t('Keep this tab open. GIF rendering happens on your device.')}</p>
+          <button type="button" className="btn btn--sm btn--soft" onClick={() => gifCancelRef.current?.abort()}>
+            {t('Cancel')}
+          </button>
+        </div>
+      ) : null}
 
       {toast ? (
         <div className={`toast ${toast.kind === 'error' ? 'is-error' : ''}`} role="status" aria-live="polite">

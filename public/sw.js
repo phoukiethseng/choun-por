@@ -1,5 +1,5 @@
 /* Choun Por — offline app-shell service worker (production builds only). */
-const CACHE_VERSION = 'chounpor-shell-v2';
+const CACHE_VERSION = 'chounpor-shell-v4';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -10,6 +10,7 @@ const CORE_ASSETS = [
   '/icons/apple-touch-icon.png',
   '/images/sample-portrait.svg',
   '/fonts/fonts.css',
+  '/THIRD_PARTY_NOTICES.txt',
 ];
 
 self.addEventListener('install', (event) => {

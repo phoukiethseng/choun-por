@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Check, LayoutTemplate, Sparkles, X } from 'lucide-react';
 import {
   ARTBOARDS,
+  DEFAULT_DECORATION,
   SAMPLE_CONTENT,
   SAMPLE_PHOTO,
   TEMPLATES,
@@ -34,7 +35,9 @@ function recipePoster(sample: SampleContent, recipe: Recipe, format: ArtboardFor
     motionSpeed: 1,
     pattern: recipe.pattern,
     patternStrength: 1,
-    border: recipe.border,
+    ...DEFAULT_DECORATION,
+    border: 'frame',
+    ornament: recipe.border === 'frame' || recipe.border === 'single' || recipe.border === 'none' ? 'none' : recipe.border === 'corners' ? 'kbach' : recipe.border,
     displayFont: recipe.displayFont,
     bodyFont: recipe.bodyFont,
     ...sample.content,

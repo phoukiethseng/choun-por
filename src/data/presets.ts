@@ -8,7 +8,9 @@ export type TemplateId =
   | 'emerald-blessing'
   | 'saffron'
   | 'peacock'
-  | 'rose';
+  | 'rose'
+  | 'mekong'
+  | 'coral';
 export type LayoutId = 'arch' | 'oval' | 'editorial' | 'circle';
 
 export type PatternId =
@@ -21,9 +23,72 @@ export type PatternId =
   | 'paper'
   | 'saffron-bloom'
   | 'peacock-stars'
-  | 'rose-arches';
+  | 'rose-arches'
+  | 'river-ripples'
+  | 'petal-margins';
 
-export type BorderId = 'kbach' | 'frame' | 'corners' | 'none';
+/** Legacy combined IDs remain readable; new controls write frame/single/none. */
+export type BorderId = 'kbach' | 'frame' | 'single' | 'corners' | 'none' | 'lotus-fan' | 'botanical' | 'river-scroll' | 'stepped-diamond';
+export type OrnamentId = 'none' | 'kbach' | 'lotus-fan' | 'botanical' | 'river-scroll' | 'stepped-diamond';
+export const ORNAMENT_IDS: OrnamentId[] = ['none', 'kbach', 'lotus-fan', 'botanical', 'river-scroll', 'stepped-diamond'];
+export const FRAME_IDS = ['none', 'single', 'frame'] as const;
+export interface DecorationSettings {
+  ornament: OrnamentId;
+  /** Null follows the layout's original geometry. Dimensions use 1080px artboard units. */
+  borderInset: number | null;
+  borderGap: number | null;
+  borderWidth: number;
+  borderOpacity: number;
+  ornamentSize: number;
+  ornamentMargin: number | null;
+  ornamentOpacity: number;
+  ornamentPlacement: 'all' | 'top' | 'bottom' | 'diagonal';
+  contentPaddingX: number;
+  contentPaddingY: number;
+}
+export const DEFAULT_DECORATION: DecorationSettings = {
+  ornament: 'kbach', borderInset: null, borderGap: null, borderWidth: 1, borderOpacity: 1,
+  ornamentSize: 1, ornamentMargin: null, ornamentOpacity: 1, ornamentPlacement: 'all',
+  contentPaddingX: 0, contentPaddingY: 0,
+};
+
+/** Shared by hydration, import, brand kits and curated recipe application. */
+export function normalizeDecoration(value: Partial<DecorationSettings> & { border?: unknown }): DecorationSettings & { border: 'none' | 'single' | 'frame'; ornament: OrnamentId } {
+  const legacy = value.border === 'kbach-dots' ? 'kbach' : value.border;
+  const known = typeof legacy === 'string' && ['frame', 'single', 'none', 'corners', ...ORNAMENT_IDS].includes(legacy);
+  const border = known ? legacy : 'frame';
+  const legacyId = border === 'corners' ? 'kbach' : border;
+  const inferred: OrnamentId = legacyId === 'frame' || legacyId === 'none' || legacyId === 'single' ? 'none'
+    : ORNAMENT_IDS.includes(legacyId as OrnamentId) ? legacyId as OrnamentId : 'kbach';
+  const bounded = (v: unknown, min: number, max: number, fallback: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+  const nullable = (v: unknown, max: number) => typeof v === 'number' && Number.isFinite(v)
+    ? Math.max(0, Math.min(max, v)) : null;
+  return {
+    border: border === 'none' || border === 'corners' ? 'none' : border === 'single' ? 'single' : 'frame',
+    ornament: ORNAMENT_IDS.includes(value.ornament as OrnamentId) ? value.ornament! : inferred,
+    borderInset: nullable(value.borderInset, 160),
+    borderGap: nullable(value.borderGap, 60),
+    borderWidth: bounded(value.borderWidth, 0.25, 4, 1),
+    borderOpacity: bounded(value.borderOpacity, 0, 1, 1),
+    ornamentSize: bounded(value.ornamentSize, 0.4, 1.8, 1),
+    ornamentMargin: nullable(value.ornamentMargin, 180),
+    ornamentOpacity: bounded(value.ornamentOpacity, 0, 1, 1),
+    ornamentPlacement: ['all', 'top', 'bottom', 'diagonal'].includes(value.ornamentPlacement ?? '')
+      ? value.ornamentPlacement! : 'all',
+    contentPaddingX: bounded(value.contentPaddingX, 0, 120, 0),
+    contentPaddingY: bounded(value.contentPaddingY, 0, 160, 0),
+  };
+}
+
+export function decorationGeometry(layout: LayoutId, ornament: OrnamentId) {
+  return {
+    inset: layout === 'circle' ? 48 : layout === 'arch' ? 30 : layout === 'editorial' ? 28 : 24,
+    gap: layout === 'circle' ? 18 : layout === 'arch' ? 15 : 13,
+    margin: layout === 'circle' ? 80 : layout === 'arch' ? 24 : 22,
+    size: ornament !== 'kbach' ? 176 : layout === 'circle' ? 240 : layout === 'arch' ? 214 : layout === 'editorial' ? 160 : 188,
+  };
+}
 
 export type ArtboardFormat = 'print' | 'feed' | 'square' | 'story';
 
@@ -236,13 +301,17 @@ export type DisplayFontId =
   | 'koulen'
   | 'angkor'
   | 'noto-serif'
+  | 'noto-sans'
   | 'preahvihear'
   | 'kdam-thmor'
   | 'odor-mean-chey'
   | 'moulpali'
   | 'dangrek'
   | 'taprom'
-  | 'freehand';
+  | 'freehand'
+  | 'nokora'
+  | 'siemreap'
+  | 'khmer';
 export type BodyFontId =
   | 'noto-serif'
   | 'battambang'
@@ -250,38 +319,59 @@ export type BodyFontId =
   | 'hanuman'
   | 'noto-sans'
   | 'koh-santepheap'
-  | 'suwannaphum';
+  | 'suwannaphum'
+  | 'nokora'
+  | 'siemreap';
 
 export interface KhmerFontOption<T extends string> {
   id: T;
   name: string;
   note: string;
+  /** Actual CSS family name used by the renderer and export embedder. */
+  family: string;
+  /** Every weight the preview or export pipeline may request. */
+  weights: number[];
 }
 
 export const DISPLAY_FONTS: Array<KhmerFontOption<DisplayFontId>> = [
-  { id: 'moul', name: 'Moul', note: 'Classic ceremonial' },
-  { id: 'bayon', name: 'Bayon', note: 'Bold & stately' },
-  { id: 'koulen', name: 'Koulen', note: 'Condensed & clear' },
-  { id: 'angkor', name: 'Angkor', note: 'Ornate & decorative' },
-  { id: 'noto-serif', name: 'Noto Serif Khmer', note: 'Editorial serif' },
-  { id: 'preahvihear', name: 'Preahvihear', note: 'Temple-inspired classic' },
-  { id: 'kdam-thmor', name: 'Kdam Thmor Pro', note: 'Modern & bold' },
-  { id: 'odor-mean-chey', name: 'Odor Mean Chey', note: 'Rounded traditional' },
-  { id: 'moulpali', name: 'Moulpali', note: 'Heavy ceremonial' },
-  { id: 'dangrek', name: 'Dangrek', note: 'Strong & condensed' },
-  { id: 'taprom', name: 'Taprom', note: 'Ornate flourish' },
-  { id: 'freehand', name: 'Freehand', note: 'Handwritten & warm' },
+  { id: 'moul', name: 'Moul', note: 'Classic ceremonial', family: 'Moul', weights: [400] },
+  { id: 'bayon', name: 'Bayon', note: 'Bold & stately', family: 'Bayon', weights: [400] },
+  { id: 'koulen', name: 'Koulen', note: 'Condensed & clear', family: 'Koulen', weights: [400] },
+  { id: 'angkor', name: 'Angkor', note: 'Ornate & decorative', family: 'Angkor', weights: [400] },
+  { id: 'noto-serif', name: 'Noto Serif Khmer', note: 'Editorial serif', family: 'Noto Serif Khmer', weights: [400, 500, 600, 700, 800] },
+  { id: 'noto-sans', name: 'Noto Sans Khmer', note: 'Clean display sans', family: 'Noto Sans Khmer', weights: [400, 500, 600, 700] },
+  { id: 'preahvihear', name: 'Preahvihear', note: 'Temple-inspired classic', family: 'Preahvihear', weights: [400] },
+  { id: 'kdam-thmor', name: 'Kdam Thmor Pro', note: 'Modern & bold', family: 'Kdam Thmor Pro', weights: [400] },
+  { id: 'odor-mean-chey', name: 'Odor Mean Chey', note: 'Rounded traditional', family: 'Odor Mean Chey', weights: [400] },
+  { id: 'moulpali', name: 'Moulpali', note: 'Heavy ceremonial', family: 'Moulpali', weights: [400] },
+  { id: 'dangrek', name: 'Dangrek', note: 'Strong & condensed', family: 'Dangrek', weights: [400] },
+  { id: 'taprom', name: 'Taprom', note: 'Ornate flourish', family: 'Taprom', weights: [400] },
+  { id: 'freehand', name: 'Freehand', note: 'Handwritten & warm', family: 'Freehand', weights: [400] },
+  { id: 'nokora', name: 'Nokora', note: 'Modern & versatile', family: 'Nokora', weights: [400, 700] },
+  { id: 'siemreap', name: 'Siemreap', note: 'Soft & traditional', family: 'Siemreap', weights: [400] },
+  { id: 'khmer', name: 'Khmer', note: 'Classic system face', family: 'Khmer', weights: [400] },
 ];
 
 export const BODY_FONTS: Array<KhmerFontOption<BodyFontId>> = [
-  { id: 'noto-serif', name: 'Noto Serif Khmer', note: 'Literary serif' },
-  { id: 'battambang', name: 'Battambang', note: 'Traditional & sturdy' },
-  { id: 'kantumruy', name: 'Kantumruy Pro', note: 'Clear & modern' },
-  { id: 'hanuman', name: 'Hanuman', note: 'Classic bookish' },
-  { id: 'noto-sans', name: 'Noto Sans Khmer', note: 'Clean sans-serif' },
-  { id: 'koh-santepheap', name: 'Koh Santepheap', note: 'Contemporary & open' },
-  { id: 'suwannaphum', name: 'Suwannaphum', note: 'Traditional serif' },
+  { id: 'noto-serif', name: 'Noto Serif Khmer', note: 'Literary serif', family: 'Noto Serif Khmer', weights: [400, 500, 600, 700, 800] },
+  { id: 'battambang', name: 'Battambang', note: 'Traditional & sturdy', family: 'Battambang', weights: [400, 700] },
+  { id: 'kantumruy', name: 'Kantumruy Pro', note: 'Clear & modern', family: 'Kantumruy Pro', weights: [400, 500, 600, 700] },
+  { id: 'hanuman', name: 'Hanuman', note: 'Classic bookish', family: 'Hanuman', weights: [400, 700] },
+  { id: 'noto-sans', name: 'Noto Sans Khmer', note: 'Clean sans-serif', family: 'Noto Sans Khmer', weights: [400, 500, 600, 700] },
+  { id: 'koh-santepheap', name: 'Koh Santepheap', note: 'Contemporary & open', family: 'Koh Santepheap', weights: [400, 700] },
+  { id: 'suwannaphum', name: 'Suwannaphum', note: 'Traditional serif', family: 'Suwannaphum', weights: [400, 700] },
+  { id: 'nokora', name: 'Nokora', note: 'Modern & readable', family: 'Nokora', weights: [400, 700] },
+  { id: 'siemreap', name: 'Siemreap', note: 'Soft & readable', family: 'Siemreap', weights: [400] },
 ];
+
+/** Unique family/weight requests shared by preview warming and export checks. */
+export const KHMER_FONT_REQUESTS = Array.from(
+  new Map(
+    [...DISPLAY_FONTS, ...BODY_FONTS].flatMap((font) =>
+      font.weights.map((weight) => [`${font.family}|${weight}`, { family: font.family, weight }] as const),
+    ),
+  ).values(),
+);
 
 export const DEFAULT_TEXT_ORDER: TextOrderId[] = [
   'opening',
@@ -331,6 +421,8 @@ export const PATTERNS: Record<PatternId, PatternDefinition> = {
   'saffron-bloom': { id: 'saffron-bloom', name: 'Saffron bloom', hint: 'Marigold-like petal lattice.' },
   'peacock-stars': { id: 'peacock-stars', name: 'Peacock stars', hint: 'Star-and-diamond celestial motif.' },
   'rose-arches': { id: 'rose-arches', name: 'Rose arches', hint: 'Delicate arched filigree.' },
+  'river-ripples': { id: 'river-ripples', name: 'River ripples', hint: 'Fine flowing curves gathered at the edges, with a quiet reading centre.' },
+  'petal-margins': { id: 'petal-margins', name: 'Petal margins', hint: 'Airy botanical linework along the margins, leaving the text clear.' },
 };
 
 export const PATTERN_IDS: PatternId[] = [
@@ -344,6 +436,8 @@ export const PATTERN_IDS: PatternId[] = [
   'saffron-bloom',
   'peacock-stars',
   'rose-arches',
+  'river-ripples',
+  'petal-margins',
 ];
 
 export interface BorderDefinition {
@@ -357,6 +451,34 @@ export interface BorderDefinition {
 }
 
 export const BORDERS: Record<BorderId, BorderDefinition> = {
+  single: {
+    id: 'single', name: 'Single line', hint: 'One fine frame, independent of ornaments.',
+    features: { frame: true, corners: false },
+  },
+  'lotus-fan': {
+    id: 'lotus-fan',
+    name: 'Lotus fans',
+    hint: 'Layered petal fans and pearl buds with a fine frame.',
+    features: { frame: true, corners: true },
+  },
+  botanical: {
+    id: 'botanical',
+    name: 'Botanical sprigs',
+    hint: 'Open leafy branches and seed clusters with a fine frame.',
+    features: { frame: true, corners: true },
+  },
+  'river-scroll': {
+    id: 'river-scroll',
+    name: 'River scrolls',
+    hint: 'Flowing nested scrolls and droplets with a fine frame.',
+    features: { frame: true, corners: true },
+  },
+  'stepped-diamond': {
+    id: 'stepped-diamond',
+    name: 'Stepped diamonds',
+    hint: 'Architectural stepped lines and diamond inlays with a fine frame.',
+    features: { frame: true, corners: true },
+  },
   kbach: {
     id: 'kbach',
     name: 'Frame + kbach',
@@ -383,7 +505,9 @@ export const BORDERS: Record<BorderId, BorderDefinition> = {
   },
 };
 
-export const BORDER_IDS: BorderId[] = ['kbach', 'frame', 'corners', 'none'];
+export const BORDER_IDS: BorderId[] = [
+  'kbach', 'lotus-fan', 'botanical', 'river-scroll', 'stepped-diamond', 'frame', 'corners', 'none',
+];
 
 export const DEFAULT_TEXT_SIZES: TextSizes = {
   opening: 1,
@@ -405,7 +529,7 @@ export const TEXT_ROLE_OPTIONS: Array<{ id: TextRole; label: string; khmer: stri
   { id: 'footer', label: 'Sign-off', khmer: 'ហត្ថលេខា', hint: 'Closing line' },
 ];
 
-export interface PosterState {
+export interface PosterState extends DecorationSettings {
   /** Color theme; retained as `template` for compatibility with saved workspaces. */
   template: TemplateId;
   layout: LayoutId;
@@ -455,7 +579,7 @@ export interface SampleContent {
 }
 
 /** A reusable organisation identity. Applied as one undoable change. */
-export interface BrandKit {
+export interface BrandKit extends DecorationSettings {
   id: string;
   name: string;
   logo: string | null;
@@ -480,7 +604,9 @@ export type RecipeLookId =
   | 'saffron'
   | 'midnight'
   | 'plum'
-  | 'solemn';
+  | 'solemn'
+  | 'mekong'
+  | 'coral';
 
 export interface Recipe {
   id: string;
@@ -726,6 +852,7 @@ export const SAMPLE_CONTENT: SampleContent[] = [
 ];
 
 export const DEFAULT_STATE: PosterState = {
+  ...DEFAULT_DECORATION,
   template: 'azure',
   layout: 'arch',
   format: 'print',
@@ -902,6 +1029,30 @@ export const TEMPLATES: Record<
     // Romantic and refined: keep the reference ratio unchanged.
     typeRatioShift: 0,
   },
+  mekong: {
+    name: 'Moonlit Mekong',
+    khmerName: 'ចន្ទរាត្រីមេគង្គ',
+    tagline: 'Flowing · Composed',
+    description: 'Midnight blue and deep teal, pearl lettering and fine champagne river lines.',
+    swatches: ['#102C46', '#165963', '#D5B779', '#F4F0DF'],
+    layout: 'circle',
+    pattern: 'river-ripples',
+    patternOpacity: 0.8,
+    border: 'river-scroll',
+    typeRatioShift: -0.005,
+  },
+  coral: {
+    name: 'Coral Paper',
+    khmerName: 'ក្រដាសផ្កាថ្ម',
+    tagline: 'Botanical · Airy',
+    description: 'Warm paper, dark botanical ink and restrained coral with delicate petal margins.',
+    swatches: ['#FFF7EB', '#293C39', '#B7493D', '#D9BE91'],
+    layout: 'editorial',
+    pattern: 'petal-margins',
+    patternOpacity: 0.65,
+    border: 'botanical',
+    typeRatioShift: -0.015,
+  },
 };
 
 /* ------------------------------------------------------------------ */
@@ -914,6 +1065,26 @@ interface RecipeLook extends Omit<Recipe, 'id' | 'occasionId' | 'label' | 'khmer
 }
 
 const RECIPE_LOOKS: Record<RecipeLookId, RecipeLook> = {
+  mekong: {
+    lookLabel: 'Moonlit Mekong',
+    lookKhmer: 'ចន្ទរាត្រីមេគង្គ',
+    template: 'mekong',
+    layout: 'circle',
+    pattern: 'river-ripples',
+    border: 'river-scroll',
+    displayFont: 'moul',
+    bodyFont: 'noto-serif',
+  },
+  coral: {
+    lookLabel: 'Coral Paper',
+    lookKhmer: 'ក្រដាសផ្កាថ្ម',
+    template: 'coral',
+    layout: 'editorial',
+    pattern: 'petal-margins',
+    border: 'botanical',
+    displayFont: 'noto-serif',
+    bodyFont: 'noto-sans',
+  },
   royal: {
     lookLabel: 'Royal Classic',
     lookKhmer: 'រាជបុរាណ',
@@ -1026,17 +1197,17 @@ const RECIPE_LOOKS: Record<RecipeLookId, RecipeLook> = {
   },
 };
 
-const OCCASION_LOOKS: Record<string, [RecipeLookId, RecipeLookId]> = {
+const OCCASION_LOOKS: Record<string, RecipeLookId[]> = {
   'new-year': ['royal', 'festive'],
   'pchum-ben': ['emerald', 'ivory'],
-  'water-festival': ['peacock', 'royal'],
+  'water-festival': ['peacock', 'royal', 'mekong'],
   'visak-bochea': ['ivory', 'emerald'],
   'womens-day': ['rose', 'saffron'],
   birthday: ['saffron', 'ruby'],
   graduation: ['midnight', 'ivory'],
   retirement: ['ivory', 'emerald'],
   housewarming: ['festive', 'royal'],
-  appreciation: ['ivory', 'peacock'],
+  appreciation: ['ivory', 'peacock', 'coral'],
   appointment: ['emerald', 'midnight'],
   wedding: ['rose', 'ivory'],
   anniversary: ['rose', 'plum'],

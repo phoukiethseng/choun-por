@@ -6,6 +6,84 @@ function useUid(prefix: string) {
 
 type OrnamentTone = 'gold' | 'bronze';
 
+export type OrnamentFamily = 'lotus-fan' | 'botanical' | 'river-scroll' | 'stepped-diamond';
+
+export function isOrnamentFamily(value: string): value is OrnamentFamily {
+  return ['lotus-fan', 'botanical', 'river-scroll', 'stepped-diamond'].includes(value);
+}
+
+/** Independently drawn corner families. No traced or externally sourced artwork. */
+export function OrnamentCorner({
+  family, color, className = '', flipX = false, flipY = false, style,
+}: {
+  family: OrnamentFamily;
+  color: string;
+  className?: string;
+  flipX?: boolean;
+  flipY?: boolean;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <svg viewBox="0 0 280 280" className={className} aria-hidden="true"
+      style={{ ...style, transform: `scale(${flipX ? -1 : 1}, ${flipY ? -1 : 1})` }}>
+      <g fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        {family === 'lotus-fan' ? (
+          <>
+            <path d="M28 220 V28 H220 M39 183 V39 H183" strokeOpacity=".45" />
+            <g transform="translate(66 66) rotate(-45)">
+              {[-62, -31, 0, 31, 62].map((angle) => (
+                <path key={angle} transform={`rotate(${angle})`}
+                  d="M0 0 C-24 29 -22 78 0 116 C22 78 24 29 0 0 Z"
+                  fill={color} fillOpacity=".08" />
+              ))}
+              <path d="M0 18 V96" strokeOpacity=".5" />
+            </g>
+            <circle cx="66" cy="66" r="9" fill={color} fillOpacity=".3" />
+            <circle cx="225" cy="28" r="4" fill={color} />
+            <circle cx="28" cy="225" r="4" fill={color} />
+          </>
+        ) : family === 'botanical' ? (
+          <>
+            <path d="M31 239 C76 173 14 95 63 63 C95 14 173 76 239 31" />
+            {[0, 1].map((axis) => (
+              <g key={axis} transform={axis ? 'translate(0 0) matrix(0 1 1 0 0 0)' : undefined}>
+                {[85, 135, 185].map((x, i) => (
+                  <g key={x} transform={`translate(${x} ${i === 1 ? 45 : 39}) rotate(${i * 9})`}>
+                    <path d="M0 0 C-8 -21 4 -33 24 -32 C22 -14 12 -2 0 0 Z" fill={color} fillOpacity=".12" />
+                    <path d="M0 0 C9 20 28 23 40 12 C27 -2 13 -6 0 0 Z" />
+                  </g>
+                ))}
+              </g>
+            ))}
+            <circle cx="47" cy="47" r="5" fill={color} fillOpacity=".45" />
+            <circle cx="30" cy="58" r="3" /><circle cx="58" cy="30" r="3" />
+          </>
+        ) : family === 'river-scroll' ? (
+          <>
+            {[0, 1, 2, 3].map((i) => (
+              <path key={i} d={`M${28 + i * 10} 238 V${85 + i * 6} Q${28 + i * 10} ${28 + i * 10} ${85 + i * 6} ${28 + i * 10} H238`}
+                strokeOpacity={1 - i * .18} />
+            ))}
+            <path d="M95 73 C154 62 166 101 146 120 C130 134 108 119 117 105 C123 96 134 100 133 108" />
+            <path d="M73 95 C62 154 101 166 120 146 C134 130 119 108 105 117 C96 123 100 134 108 133" />
+            <path d="M177 71 Q197 50 213 71 Q195 86 177 71 Z M71 177 Q50 197 71 213 Q86 195 71 177 Z"
+              fill={color} fillOpacity=".15" />
+          </>
+        ) : (
+          <>
+            <path d="M24 236 V24 H236 M38 199 V77 H77 V38 H199 M52 175 V91 H91 V52 H175" />
+            <path d="M64 64 L100 28 L136 64 L100 100 Z M28 100 L64 64 L100 100 L64 136 Z"
+              fill={color} fillOpacity=".08" />
+            <path d="M86 64 L100 50 L114 64 L100 78 Z M50 100 L64 86 L78 100 L64 114 Z"
+              fill={color} fillOpacity=".4" />
+            <path d="M174 24 L184 14 L194 24 L184 34 Z M24 174 L14 184 L24 194 L34 184 Z" />
+          </>
+        )}
+      </g>
+    </svg>
+  );
+}
+
 const TONES = {
   gold: {
     stopsA: ['#FFF7D9', '#F9DA84', '#E4A939', '#B9761D', '#F2C45E', '#955B15'],
@@ -91,11 +169,13 @@ export function KbachCorner({
   flipX = false,
   flipY = false,
   tone = 'gold',
+  style,
 }: {
   className?: string;
   flipX?: boolean;
   flipY?: boolean;
   tone?: OrnamentTone;
+  style?: React.CSSProperties;
 }) {
   const raw = useUid('corner');
   const gold = `${raw}-gold`;
@@ -110,7 +190,7 @@ export function KbachCorner({
       viewBox="0 0 280 280"
       className={className}
       aria-hidden="true"
-      style={transform ? { transform } : undefined}
+      style={{ ...style, ...(transform ? { transform } : {}) }}
     >
       <defs>
         <GoldStops id={gold} stops={palette.stopsA} />
@@ -889,6 +969,51 @@ export function BrandMark({ className = '' }: { className?: string }) {
         <circle r="3.4" fill="#FFF6D9" />
         <circle r="1.5" fill="#0F2C26" />
       </g>
+    </svg>
+  );
+}
+
+/** Original procedural curves; no reference artwork or traced paths. */
+export function RiverRipples({ colorA, colorB }: { colorA: string; colorB: string }) {
+  return (
+    <svg width="100%" height="100%" viewBox="0 0 1080 1620" preserveAspectRatio="none" aria-hidden="true">
+      <g fill="none" strokeLinecap="round">
+        {Array.from({ length: 13 }, (_, i) => (
+          <path key={i}
+            d={`M-80 ${1370 + i * 22} C180 ${1250 + i * 25} 330 ${1560 + i * 9} 590 ${1440 + i * 19} S920 ${1370 + i * 22} 1160 ${1480 + i * 17}`}
+            stroke={i % 4 === 0 ? colorB : colorA}
+            strokeWidth={i % 4 === 0 ? 2.2 : 1.2}
+            opacity={0.18 + i * 0.035} />
+        ))}
+        {Array.from({ length: 7 }, (_, i) => (
+          <path key={i}
+            d={`M-50 ${110 + i * 22} C90 ${30 + i * 18} 160 ${260 + i * 12} 260 ${150 + i * 17} M820 ${150 + i * 17} C920 ${260 + i * 12} 990 ${30 + i * 18} 1130 ${110 + i * 22}`}
+            stroke={colorA} strokeWidth="1.3" opacity={0.22 - i * 0.02} />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** Original open seed-petal sprigs, confined to the side margins. */
+export function PetalMargins({ colorA, colorB }: { colorA: string; colorB: string }) {
+  return (
+    <svg width="100%" height="100%" viewBox="0 0 1080 1620" preserveAspectRatio="none" aria-hidden="true">
+      {[false, true].map((right) => (
+        <g key={String(right)} transform={right ? 'translate(1080 1620) rotate(180)' : undefined}>
+          <path d="M32 1430 C142 1210 12 1050 64 830 S126 450 40 200"
+            fill="none" stroke={colorB} strokeWidth="1.6" opacity=".5" />
+          {[290, 490, 720, 960, 1190, 1370].map((y, i) => (
+            <g key={y} transform={`translate(${i % 2 ? 68 : 46} ${y}) rotate(${i % 2 ? -18 : 16})`}
+              fill="none" stroke={colorA} strokeWidth="1.5" opacity={i % 2 ? 0.48 : 0.3}>
+              <path d="M0 32 C-40 7 -42 -34 -14 -64 C10 -32 15 4 0 32 Z" />
+              <path d="M0 32 C12 -4 45 -24 64 -18 C61 14 33 37 0 32 Z" />
+              <path d="M0 32 Q-5 -2 -14 -40 M0 32 Q23 10 45 -8" strokeWidth=".8" />
+              <circle cx="18" cy="-49" r="3" fill={colorB} stroke="none" />
+            </g>
+          ))}
+        </g>
+      ))}
     </svg>
   );
 }
