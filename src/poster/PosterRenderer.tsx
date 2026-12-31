@@ -317,7 +317,7 @@ function Background({ poster }: { poster: PosterState }) {
       <div className="poster-motion-sheen" aria-hidden="true" />
       {layout === 'editorial' ? <KbachHalo tone={tone} className="iv-halo" /> : null}
       <div className={`${family}-glow`} />
-      {BORDERS[poster.border]?.features.frame ? <PosterFrame poster={poster} /> : null}
+      {BORDERS[poster.border]?.features.frame ? <div className="poster-frame-motion"><PosterFrame poster={poster} /></div> : null}
       {poster.ornament !== 'none' ? (
         <div className={`poster-ornaments ornament-${poster.ornament}`} aria-hidden="true" style={{ opacity: poster.ornamentOpacity }}>
           {corners.map(({ key, x, y, flipX, flipY }) => {

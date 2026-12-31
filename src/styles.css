@@ -3698,6 +3698,8 @@ label:focus-within,
 .ornament-picker__plain { width: 36px; height: 36px; border: 1px dashed #b6bcb4; border-radius: 3px; }
 .ornament-picker__plain.border-preview--single { border: 2px solid #9c7535; }
 .ornament-picker__plain.border-preview--frame { border: 3px double #9c7535; }
+.poster-frame-motion { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.poster-frame-motion > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .poster-ornaments { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 .poster-ornament { position: absolute; z-index: 6; pointer-events: none; }
 
@@ -4105,6 +4107,24 @@ label:focus-within,
   to { transform: translateY(-3px) scale(1.018); }
 }
 
+/* Layout/theme-specific decorations: corners, crests, halos, pedestals,
+   wreaths, dividers, seals and both SVG frame treatments. */
+@keyframes posterDecorationTwinkle {
+  from { opacity: 0.68; scale: 0.99; }
+  to { opacity: 1; scale: 1.025; }
+}
+
+@keyframes posterHaloGlow {
+  from { opacity: 0.12; }
+  to { opacity: 0.24; }
+}
+
+@keyframes posterDecorationReveal {
+  0% { opacity: 0; scale: 0.96; }
+  8%, 86% { opacity: 1; scale: 1; }
+  94%, 100% { opacity: 0; scale: 1.015; }
+}
+
 @keyframes posterDivider {
   from { opacity: 0.68; }
   to { opacity: 1; }
@@ -4156,10 +4176,14 @@ label:focus-within,
   animation: posterGlow calc(var(--motion-unit, 1s) * 5.4) ease-in-out infinite alternate;
 }
 
-.poster.is-animated:not(.is-motion-paused) :is(.az-corner, .court-corner, .iv-corner, .bl-corner) {
-  animation: posterOrnament calc(var(--motion-unit, 1s) * 4.6) ease-in-out infinite alternate;
+.poster.is-animated:not(.is-motion-paused) :is(.poster-frame-motion, .poster-ornament, .az-pedestal, .oval-wreath, .iv-halo) {
+  animation: posterDecorationTwinkle calc(var(--motion-unit, 1s) * 4.6) ease-in-out infinite alternate;
   transform-origin: center;
 }
+/* Preserve each ornament's configured opacity on the parent wrapper; only the
+   mirrored SVG children twinkle. The halo keeps its own theme opacity. */
+.poster.is-animated:not(.is-motion-paused) .poster-ornament { opacity: 1; }
+.poster.is-animated:not(.is-motion-paused) .iv-halo { animation-name: posterHaloGlow; }
 
 .poster.is-animated:not(.is-motion-paused) .composition-crest {
   animation: posterCrest calc(var(--motion-unit, 1s) * 4.4) ease-in-out infinite alternate;
@@ -4192,8 +4216,18 @@ label:focus-within,
   will-change: transform;
 }
 
-/* Ceremonial and Festive reveal the pattern, portrait, then text lines in a
-   stagger. Text fades without a transform so Khmer glyphs stay intact. */
+/* Ceremonial and Festive reveal the pattern, frame and decorations before the
+   portrait. Text fades without a transform so Khmer glyphs stay intact. */
+.poster.is-animated:not(.is-motion-paused):is([data-motion='ceremonial'], [data-motion='festive']) :is(.poster-frame-motion, .poster-ornament, .az-pedestal, .oval-wreath, .composition-crest, .composition-divider, .composition-seal) {
+  animation: posterDecorationReveal calc(var(--motion-unit, 1s) * 7) cubic-bezier(0.22, 0.7, 0.25, 1) both infinite;
+}
+.poster.is-animated:not(.is-motion-paused):is([data-motion='ceremonial'], [data-motion='festive']) .composition-seal {
+  animation-delay: calc(var(--motion-unit, 1s) * 1.15);
+}
+.poster.is-animated:not(.is-motion-paused):is([data-motion='ceremonial'], [data-motion='festive']) .iv-halo {
+  animation-name: posterHaloGlow;
+  animation-duration: calc(var(--motion-unit, 1s) * 3.5);
+}
 .poster.is-animated:not(.is-motion-paused):is([data-motion='ceremonial'], [data-motion='festive']) .poster-pattern-motion {
   animation: posterPatternReveal calc(var(--motion-unit, 1s) * 7) cubic-bezier(0.22, 0.7, 0.25, 1) both infinite;
 }
@@ -4241,10 +4275,6 @@ label:focus-within,
 
 .poster.is-animated:not(.is-motion-paused)[data-motion='festive'] .poster-motion-sheen {
   animation-duration: calc(var(--motion-unit, 1s) * 4.6);
-}
-
-.poster.is-animated:not(.is-motion-paused)[data-motion='festive'] :is(.az-corner, .court-corner, .iv-corner, .bl-corner) {
-  animation-duration: calc(var(--motion-unit, 1s) * 2.9);
 }
 
 .poster.is-animated:not(.is-motion-paused)[data-motion='festive'] .composition-text,

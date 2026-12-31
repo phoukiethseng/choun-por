@@ -14,9 +14,11 @@ The poster is a layered composition. The safest animations use **transform** and
 | Background pattern (`.poster-pattern-motion` wrapper) | **Ceremonial/Festive:** fade + scale pop-in, then hold; **Gentle:** slow drift + scale + slight rotation | CSS transform/opacity on the wrapper, preserving configured pattern strength on `.poster-pattern-layer` | Safe; SVG patterns can be rasterized later for GIF frames |
 | Light sheen (`.poster-motion-sheen`) | Diagonal light sweep across the poster | Translating gradient overlay, `screen` blend | Safe; kept below the text layer and at low opacity |
 | Outer frame (`.poster-frame`, `.bl-frame`) | Light/sheen, glow pulse; future draw-on | Sheen overlay now; SVG stroke-dash animation later | Safe; frame geometry must not animate |
-| Kbach corners (`.az-corner`, `.court-corner`, `.iv-corner`, `.bl-corner`) | Gentle twinkle: opacity + tiny scale | CSS transform/opacity | Safe; scale origin center; preserve ivory sepia filter |
-| Crest and halo (`.composition-crest`, `.iv-halo`) | Soft float / glow | CSS transform/opacity | Safe |
-| Portrait frame and pedestal/wreath (`.composition-portrait`, `.composition-frame`) | **Ceremonial/Festive:** fade + pop-in (scale/rise) timed with the text; **Gentle:** slow float + breathing scale | CSS transform/opacity | Safe; transforms do not affect layout height or auto-fit |
+| SVG borders (`.poster-frame-motion`) | Gentle pulse/scale; Ceremonial/Festive reveal | CSS transform/opacity on a wrapper | Safe; user border opacity stays on the SVG; geometry does not move |
+| Configurable ornaments (`.poster-ornament`) | Gentle twinkle; Ceremonial/Festive reveal | CSS individual `scale`/opacity | Safe; parent preserves configured ornament opacity; inline mirroring is untouched |
+| Legacy corners (`.az-corner`, `.court-corner`, `.iv-corner`, `.bl-corner`) | Gentle twinkle | CSS individual `scale`/opacity | Safe; scale origin center; preserve ivory sepia filter |
+| Crest and halo (`.composition-crest`, `.iv-halo`) | Crest float/reveal; halo glow | CSS transform/opacity/filter | Safe |
+| Portrait frame and pedestal/wreath (`.composition-portrait`, `.composition-frame`, `.az-pedestal`, `.oval-wreath`) | Pedestal/wreath twinkle and reveal; portrait pop-in/float | CSS individual `scale`/transform/opacity | Safe; transforms do not affect layout height or auto-fit |
 | Portrait photo (`.poster-photo-motion`) | **Gentle:** slow Ken Burns zoom/float; Ceremonial/Festive keep the photo still inside the popping frame | CSS transform on a wrapper around `.poster-photo` | Safe; wrapper multiplies with the user's inline zoom/pan transform without overriding it |
 | Text blocks (`.composition-text--*`) | Staggered fade reveal | CSS opacity only, per-role delay | Safe; avoid transforms on scaled Khmer text because Chromium can composite clipped glyph bands |
 | Divider (`.composition-divider`) | Opacity pulse | CSS opacity | Safe |
@@ -33,9 +35,9 @@ The poster is a layered composition. The safest animations use **transform** and
 | Preset | Behaviour |
 | --- | --- |
 | **Still** | No motion. Static poster. |
-| **Gentle** | Ambient only: pattern drift, portrait Ken Burns + float, frame breathing, glow pulse and slow sheen. No text reveal. |
-| **Ceremonial** | Staggered reveal: background pattern → portrait → fading text lines in hierarchy order, with soft glow/sheen and ornament twinkle. No drifting. |
-| **Festive** | Faster pop-up reveal with stronger sheen and twinkling kbach corners. No drifting. |
+| **Gentle** | Ambient only: pattern drift, portrait Ken Burns + float, frame breathing, glow/sheen, and independent twinkle/glow for borders, ornaments, crests, halos, pedestals, wreaths, dividers and seals. No text reveal. |
+| **Ceremonial** | Staggered reveal: pattern → border/ornaments/layout decorations → portrait → fading text lines, with soft glow/sheen. No drifting. |
+| **Festive** | Faster pop-up reveal with stronger sheen and the same decorative-element choreography. No drifting. |
 
 ### Controls
 
@@ -48,7 +50,8 @@ The poster is a layered composition. The safest animations use **transform** and
 ### Safety rules
 
 - Animations are applied only when the editor preview passes `animated` to `PosterRenderer`.
-- Corner kbach mirroring uses inline `scaleX`/`scaleY` transforms; their twinkle animates the individual `scale` property and opacity instead of `transform`, so each corner keeps its correct orientation.
+- Corner kbach mirroring uses inline `scaleX`/`scaleY` transforms; their twinkle animates the individual `scale` property and opacity instead of `transform`, so each corner keeps its correct orientation. The same applies to all configurable ornament families.
+- Border opacity stays on the SVG while `.poster-frame-motion` animates; ornament opacity stays on `.poster-ornaments` while each corner SVG animates. User decoration settings therefore remain effective during preview and GIF capture.
 - **Library thumbnails, recipe previews and batch render nodes never receive the `is-animated` class**. The hidden still-export node also stays static except during a GIF capture, so PNG/JPG/WebP/PDF exports remain perfectly still.
 - Pause removes the animations entirely rather than freezing mid-reveal, so text is always visible while paused.
 - No animation changes layout, text content, font size or fit measurement.
