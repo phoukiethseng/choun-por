@@ -82,7 +82,9 @@ export function Select({
   const openMenu = (index = selectedIndex) => {
     if (disabled || !triggerRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
-    const width = Math.min(360, Math.max(220, rect.width));
+    const available = Math.max(160, window.innerWidth - 24);
+    const minimum = window.innerWidth <= 640 ? Math.min(available, 280) : 220;
+    const width = Math.min(available, Math.max(minimum, rect.width));
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
     const estimatedHeight = Math.min(264, options.length * 40 + 12);
     const spaceBelow = window.innerHeight - rect.bottom;

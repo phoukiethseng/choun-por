@@ -26,6 +26,8 @@
 
 html {
   font-size: var(--ui-root);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 html,
@@ -568,17 +570,6 @@ input[type='checkbox']:disabled {
   grid-template-rows: minmax(0, 1fr);
 }
 
-.workspace__mobile-bar {
-  display: none;
-}
-
-.workspace__identity {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
 .workspace__divider {
   width: 1px;
   height: 18px;
@@ -608,6 +599,10 @@ input[type='checkbox']:disabled {
 .panel__header .tabs {
   width: auto;
   margin: 8px 16px;
+}
+
+.sheet-handle {
+  display: none;
 }
 
 
@@ -5931,34 +5926,6 @@ input[type='checkbox']:disabled {
   color: #6c7c74;
 }
 
-.pane-toggle {
-  display: none;
-  align-items: center;
-  margin-left: auto;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #fffdf8;
-  overflow: hidden;
-}
-
-.pane-toggle button {
-  height: 32px;
-  min-width: 4.25rem;
-  padding: 0 16px;
-  border: none;
-  background: transparent;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #6a7a72;
-  cursor: pointer;
-}
-
-.pane-toggle button.is-active {
-  background: var(--ink);
-  color: #fff7e7;
-}
-
 /* ==========================================================================
    P0 additions: artboards, quick start, batch, export formats
    ========================================================================== */
@@ -6149,6 +6116,7 @@ input[type='checkbox']:disabled {
 .modal {
   width: min(1040px, 100%);
   max-height: min(90vh, 900px);
+  max-height: min(90dvh, 900px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -6224,19 +6192,26 @@ input[type='checkbox']:disabled {
 .quickstart-modal {
   width: min(1080px, 100%);
   height: min(86vh, 820px);
+  height: min(86dvh, 820px);
 }
 
 .quickstart-body {
   flex: 1;
+  min-width: 0;
   min-height: 0;
+  max-width: 100%;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
+  overflow: hidden;
 }
 
 .quickstart-occasions {
+  min-width: 0;
   min-height: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   border-right: 1px solid var(--line-soft);
   background: #f4f7f3;
 }
@@ -6264,8 +6239,10 @@ input[type='checkbox']:disabled {
 
 .quickstart-occasion-list {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 8px 16px;
   display: flex;
   flex-direction: column;
@@ -6326,8 +6303,11 @@ input[type='checkbox']:disabled {
 }
 
 .quickstart-recipes {
+  min-width: 0;
   min-height: 0;
+  max-width: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 16px 16px;
 }
 
@@ -6475,6 +6455,7 @@ input[type='checkbox']:disabled {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 16px;
@@ -7657,34 +7638,6 @@ input[type='checkbox']:disabled {
     height: auto;
   }
 
-  .workspace__mobile-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    position: sticky;
-    top: calc(62px + env(safe-area-inset-top));
-    z-index: 30;
-    order: 0;
-    min-height: 50px;
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--line);
-    background: var(--paper);
-  }
-
-  .pane-toggle {
-    display: inline-flex;
-  }
-
-  .workspace.is-pane-preview .panel,
-  .workspace.is-pane-edit .stage {
-    display: none;
-  }
-
-  .workspace.is-pane-preview .stage__canvas {
-    height: min(78vh, 680px);
-  }
-
   .stage {
     order: 1;
     flex: none;
@@ -7808,14 +7761,6 @@ input[type='checkbox']:disabled {
 
   .export__main .export__label {
     font-size: 0.875rem;
-  }
-
-  .workspace__mobile-bar {
-    padding: 8px 16px;
-  }
-
-  .workspace__identity {
-    min-height: 28px;
   }
 
   .library__inner {
@@ -8912,6 +8857,924 @@ input[type='checkbox']:disabled {
 @media (hover: none) {
   .poster-card__select {
     opacity: 1;
+  }
+
+  /* Touch devices can keep :hover after a tap. Do not let an inactive
+     accordion row look selected until the user chooses it. */
+  .control-group:hover:not(.is-active):not(:focus-visible) {
+    border-color: #dde5df;
+    background: #fff;
+    color: var(--ink);
+    box-shadow: none;
+  }
+
+  .control-group:hover:not(.is-active):not(:focus-visible) .control-group__icon {
+    background: #eef3ee;
+    color: #547164;
+  }
+
+  .control-group:hover:not(.is-active):not(:focus-visible) .control-group__copy small {
+    color: #849189;
+  }
+
+  .control-group:hover:not(.is-active):not(:focus-visible) .control-group__count {
+    border-color: #e4e9e5;
+    background: #f5f7f5;
+    color: #87948c;
+  }
+
+  .control-group:hover:not(.is-active):not(:focus-visible) > svg {
+    color: #9aa79f;
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   Mobile experience refinements
+   ========================================================================== */
+
+button,
+a,
+label,
+[role='button'],
+[role='tab'],
+[role='radio'],
+[role='switch'] {
+  touch-action: manipulation;
+}
+
+@media (max-width: 980px) {
+  :root {
+    --mobile-topbar-h: 56px;
+  }
+
+  .topbar {
+    height: calc(var(--mobile-topbar-h) + env(safe-area-inset-top));
+    background: #fbfcf9;
+  }
+
+  /* Editor identity lives in the single top bar on mobile, so no second
+     workspace bar is needed above the preview. */
+  .topbar__editor-identity {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .topbar__editor-back {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 10px;
+    color: #405049;
+  }
+
+  .topbar__editor-back:hover {
+    background: #f1eadf;
+    color: var(--ink);
+  }
+
+  .topbar__editor-identity .editor-bar__name {
+    flex: 1 1 auto;
+    font-size: 0.9375rem;
+  }
+
+  /* Top bar controls need comfortable touch targets on phones and tablets. */
+  .topbar__actions {
+    gap: 4px;
+  }
+
+  .topbar__actions > .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .lang-toggle {
+    height: 38px;
+    min-width: 4.5rem;
+  }
+
+  .export__main {
+    height: 40px;
+  }
+
+  .export__caret {
+    width: 38px;
+    height: 40px;
+  }
+
+  .back-link {
+    min-height: 38px;
+  }
+
+  /* The workspace fills the viewport under the single top bar. The preview
+     stays visible while the control panel overlays it as a bottom sheet. */
+  .workspace {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    height: calc(100vh - var(--mobile-topbar-h) - env(safe-area-inset-top));
+    height: calc(100dvh - var(--mobile-topbar-h) - env(safe-area-inset-top));
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: 100%;
+    height: 26px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #8a9790;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .sheet-handle:active {
+    cursor: grabbing;
+  }
+
+  .sheet-handle__grabber {
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: #c8d3cc;
+    transition: background 0.16s ease;
+  }
+
+  .sheet-handle:hover .sheet-handle__grabber {
+    background: #aebdb4;
+  }
+
+  .sheet-handle > svg {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #7c8d85;
+  }
+
+  .panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    width: 100%;
+    height: var(--sheet-height, 78px);
+    min-height: 0;
+    order: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-bottom: none;
+    border-radius: 18px 18px 0 0;
+    background: var(--paper);
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -18px 44px -20px rgba(10, 30, 26, 0.55);
+    transition: height 0.3s cubic-bezier(0.22, 0.82, 0.32, 1);
+    will-change: height;
+  }
+
+  .workspace.is-sheet-dragging .panel,
+  .workspace.is-sheet-dragging .stage {
+    transition: none;
+  }
+
+  .panel__header {
+    flex: none;
+    border-bottom: 1px solid var(--line-soft);
+    background: var(--paper);
+  }
+
+  .panel__header .tabs {
+    margin: 2px 12px 8px;
+  }
+
+  .tab {
+    min-height: 40px;
+  }
+
+  .panel__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: block;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px 12px 24px;
+  }
+
+  .stage {
+    position: relative;
+    order: 1;
+    flex: 1 1 auto;
+    display: flex;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: var(--sheet-height, 78px);
+    transition: padding-bottom 0.3s cubic-bezier(0.22, 0.82, 0.32, 1);
+  }
+
+  .stage__bar {
+    display: none;
+  }
+
+  .stage__canvas {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  .poster-viewport {
+    padding: 6px 16px 10px;
+  }
+
+  /* Zoom/motion controls float over the stage instead of taking a whole row
+     between the poster and the sheet. */
+  .stage__foot {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    left: auto;
+    bottom: auto;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 0;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .workspace.is-sheet-full .stage__foot {
+    visibility: hidden;
+  }
+
+  .zoom {
+    pointer-events: auto;
+    padding: 3px;
+    background: rgba(252, 250, 245, 0.94);
+    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.5);
+  }
+
+  .zoom__step {
+    width: 32px;
+    height: 32px;
+  }
+
+  .zoom__fit {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 0.75rem;
+  }
+
+  .zoom__value {
+    min-width: 42px;
+    font-size: 0.75rem;
+  }
+
+  .zoom__divider {
+    margin: 0 2px;
+  }
+
+  /* At half height the poster fills most of the width, so the zoom controls
+     turn into a narrow vertical rail in the side margin. */
+  .workspace.is-sheet-half .stage__foot {
+    top: calc((100% - var(--sheet-height, 0px)) / 2);
+    right: 8px;
+    transform: translateY(-50%);
+  }
+
+  .workspace.is-sheet-half .zoom {
+    flex-direction: column;
+    padding: 4px;
+    border-radius: 20px;
+  }
+
+  .workspace.is-sheet-half .zoom__step,
+  .workspace.is-sheet-half .zoom__fit {
+    width: 34px;
+    height: 30px;
+    padding: 0 4px;
+  }
+
+  .workspace.is-sheet-half .zoom__value {
+    min-width: 0;
+    width: 34px;
+    text-align: center;
+    font-size: 0.6875rem;
+  }
+
+  .workspace.is-sheet-half .zoom__divider {
+    width: 16px;
+    height: 1px;
+    margin: 2px 0;
+  }
+
+  .toast {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px);
+  }
+}
+
+/* Short landscape screens: tighten the top bar and sheet header so the
+   preview still has useful room above the control sheet. */
+@media (max-width: 980px) and (max-height: 520px) {
+  :root {
+    --mobile-topbar-h: 50px;
+  }
+
+  .topbar__editor-back {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  .topbar--editor .topbar__actions > .icon-btn,
+  .topbar--editor .lang-toggle {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .sheet-handle {
+    height: 18px;
+  }
+
+  .panel__header .tabs {
+    margin: 0 12px 6px;
+  }
+
+  .tab {
+    min-height: 34px;
+    padding: 4px;
+  }
+
+  /* Collapsed: a vertical rail fits the side margin; at half height it turns
+     horizontal above the small poster because the stage is too short. */
+  .stage__foot {
+    top: calc((100% - var(--sheet-height, 0px)) / 2);
+    right: 8px;
+    transform: translateY(-50%);
+  }
+
+  .zoom {
+    flex-direction: column;
+    padding: 4px;
+    border-radius: 20px;
+  }
+
+  .zoom__step,
+  .zoom__fit {
+    width: 34px;
+    height: 30px;
+    padding: 0 4px;
+  }
+
+  .zoom__value {
+    min-width: 0;
+    width: 34px;
+    text-align: center;
+    font-size: 0.6875rem;
+  }
+
+  .zoom__divider {
+    width: 16px;
+    height: 1px;
+    margin: 2px 0;
+  }
+
+  .workspace.is-sheet-half .stage__foot {
+    top: 6px;
+    right: 8px;
+    transform: none;
+  }
+
+  .workspace.is-sheet-half .zoom {
+    flex-direction: row;
+    padding: 3px;
+    border-radius: 999px;
+  }
+
+  .workspace.is-sheet-half .zoom__step,
+  .workspace.is-sheet-half .zoom__fit {
+    width: 32px;
+    height: 30px;
+    padding: 0 6px;
+  }
+
+  .workspace.is-sheet-half .zoom__value {
+    width: auto;
+    min-width: 38px;
+    font-size: 0.75rem;
+  }
+
+  .workspace.is-sheet-half .zoom__divider {
+    width: 1px;
+    height: 14px;
+    margin: 0 2px;
+  }
+}
+
+@media (max-width: 860px) {
+  .modal-backdrop {
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .modal {
+    max-height: calc(100dvh - env(safe-area-inset-top) - 16px);
+  }
+
+  .quickstart-modal {
+    height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 16px));
+  }
+
+  .quickstart-recipes,
+  .batch-grid {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .modal__foot {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  /* Keep the occasion chooser visible while browsing recipes. */
+  .quickstart-occasions {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+
+  .quickstart-occasion-list {
+    padding: 0 12px 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .quickstart-occasion-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quick-occasion {
+    min-height: 44px;
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 640px) {
+  .brand__name {
+    font-size: 1rem;
+  }
+
+  .topbar__actions > .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .lang-toggle {
+    height: 38px;
+    min-width: 3.25rem;
+    padding: 0 10px;
+    font-size: 0.75rem;
+  }
+
+  .lang-toggle svg {
+    display: none;
+  }
+
+  .export__main {
+    height: 40px;
+  }
+
+  .export__caret {
+    width: 38px;
+    height: 40px;
+  }
+
+  /* Keep the editor top bar compact enough for the back button, poster name
+     and actions to share one row, even on 320px phones. */
+  .topbar--editor .topbar__actions {
+    gap: 2px;
+  }
+
+  .topbar--editor .topbar__actions > .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .topbar--editor .lang-toggle {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .topbar--editor .lang-toggle span {
+    display: none;
+  }
+
+  .topbar--editor .lang-toggle svg {
+    display: block;
+  }
+
+  .topbar--editor .export__main {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .topbar--editor .export__caret {
+    width: 32px;
+    height: 36px;
+  }
+
+  .topbar--editor .export__label,
+  .topbar--editor .export__badge {
+    display: none;
+  }
+
+  .export__menu {
+    top: calc(62px + env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    max-height: calc(100dvh - 78px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .panel__header .tabs {
+    margin: 2px 12px 8px;
+  }
+
+  .panel__body {
+    padding: 16px 12px 28px;
+  }
+
+  /* Library header: New poster and the More button share one row, with the
+     primary action first instead of the overflow button floating above it. */
+  .library__inner {
+    padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+  }
+
+  .library__hero {
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .library__kicker {
+    margin-bottom: 4px;
+  }
+
+  .library__sub {
+    margin-top: 8px;
+    line-height: 1.55;
+  }
+
+  .library__cta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  .library__cta .library__new {
+    grid-column: auto;
+    grid-row: auto;
+    width: auto;
+    max-width: none;
+    height: 44px;
+    margin: 0;
+    padding: 0 12px;
+  }
+
+  .library__cta .library__new.btn--primary {
+    width: 100%;
+  }
+
+  .library__more {
+    display: flex;
+  }
+
+  .library__more-toggle {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .library__search {
+    height: 44px;
+    padding: 0 12px;
+  }
+
+  .library__select .select__trigger {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .library__view-toggle button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .library__results-bar {
+    min-height: 40px;
+    padding: 4px 2px;
+  }
+
+  /* Compact library cards with finger-sized actions. */
+  .poster-card {
+    padding: 6px;
+  }
+
+  .poster-card__body {
+    padding: 8px 2px 2px;
+  }
+
+  .poster-card__select {
+    top: 12px;
+    right: 12px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .poster-card__select input {
+    width: 17px;
+    height: 17px;
+  }
+
+  .poster-card__title-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .poster-card__title-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .poster-card__name {
+    flex: 1 1 auto;
+    width: auto;
+    font-size: 1rem;
+  }
+
+  .poster-card__rename-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .poster-card__actions {
+    flex-wrap: nowrap;
+    gap: 2px;
+    padding-top: 6px;
+  }
+
+  .poster-card__actions .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 36px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 0.75rem;
+  }
+
+  .card-icon {
+    width: 36px;
+    height: 36px;
+    margin-left: 0;
+  }
+
+  /* Bottom-sheet dialogs on phones. */
+  .modal-backdrop {
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+    border-radius: 18px 18px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+  }
+
+  .quickstart-modal {
+    height: calc(100vh - env(safe-area-inset-top) - 12px);
+    height: calc(100dvh - env(safe-area-inset-top) - 12px);
+  }
+
+  .quickstart-recipes {
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  /* Quick-start: two compact recipe cards per row in the library so presets
+     can be browsed without scrolling past one full-height poster at a time. */
+  .quickstart-recipe-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .quick-recipe__body {
+    padding: 10px;
+  }
+
+  .quick-recipe__body p {
+    display: none;
+  }
+
+  .quick-recipe__actions {
+    gap: 6px;
+  }
+
+  .quick-recipe__actions .btn {
+    width: 100%;
+    height: 36px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 0.75rem;
+  }
+
+  .quick-recipe__actions .btn svg {
+    display: none;
+  }
+
+  .quickstart-selected {
+    margin-bottom: 12px;
+  }
+
+  .quickstart-selected h3 {
+    font-size: 1.2rem;
+  }
+
+  /* Typography steppers get a full-width track instead of a 104px label
+     column, giving the range and +/- buttons room on narrow phones. */
+  .text-size-control {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    min-height: 0;
+    padding: 10px 0;
+  }
+
+  .compact-setting {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .info-page__inner {
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 520px) {
+  .batch-inline {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .batch-inline > *,
+  .batch-inline > .select {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .batch-inline .export-pdf__check {
+    min-height: 40px;
+  }
+
+  .batch-grid {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .batch-textarea {
+    min-height: 150px;
+  }
+}
+
+@media (max-width: 340px) {
+  .library__filters {
+    grid-template-columns: 1fr;
+  }
+
+  .library__filters .library__select--sort {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand {
+    gap: 6px;
+  }
+
+  .brand__name {
+    display: inline;
+    font-size: 0.875rem;
+    letter-spacing: 0.06em;
+  }
+
+  .lang-toggle {
+    min-width: 3rem;
+    padding: 0 8px;
+  }
+}
+
+/* Prevent iOS Safari from zooming the page when a field receives focus, and
+   give touch users larger hit areas for the small custom controls. */
+@media (max-width: 640px), (pointer: coarse) {
+  .input,
+  .textarea,
+  .select.select--custom,
+  .select__trigger,
+  .select--sm .select__trigger,
+  .library__search input,
+  .poster-card__rename,
+  .info-card__label,
+  .info-card__text,
+  .info-field .select__trigger,
+  .info-field .title-select__custom,
+  .info-field .textarea,
+  .batch-textarea {
+    font-size: 16px;
+  }
+
+  .select__option {
+    min-height: 44px;
+  }
+
+  .slider-row {
+    gap: 8px;
+  }
+
+  .slider-row input[type='range'],
+  .text-size-stepper input[type='range'] {
+    height: 32px;
+  }
+
+  .icon-btn--tiny,
+  .text-size-stepper .icon-btn--tiny {
+    width: 36px;
+    height: 36px;
+  }
+
+  .photo-tools__head {
+    min-height: 36px;
+  }
+
+  .switch::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+
+  .order-item {
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+
+  .order-item__btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .library__select-all {
+    min-height: 40px;
+  }
+
+  .library__select-all input,
+  .signoff-pick input,
+  .batch-check input,
+  .export-pdf__check input {
+    width: 18px;
+    height: 18px;
+  }
+
+  .signoff-pick {
+    min-height: 44px;
+    padding: 10px;
+  }
+
+  .batch-input-actions .btn {
+    height: 38px;
   }
 }
 

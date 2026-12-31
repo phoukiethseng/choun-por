@@ -71,6 +71,8 @@ const KM: Record<string, string> = {
   'Preview and edit': 'មើលជាមុន និងកែសម្រួល',
   Preview: 'មើលជាមុន',
   Edit: 'កែសម្រួល',
+  'Show poster controls': 'បង្ហាញការគ្រប់គ្រងផ្ទាំងរូបភាព',
+  'Hide poster controls': 'លាក់ការគ្រប់គ្រងផ្ទាំងរូបភាព',
 
   // Workspace / editor
   'All posters': 'ផ្ទាំងរូបភាពទាំងអស់',
