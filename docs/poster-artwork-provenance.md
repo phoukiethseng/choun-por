@@ -30,6 +30,12 @@ Validation: 64 default-copy combinations (four families × four layouts × four 
 
 ![Four original ornament families](previews/ornament-families.png)
 
+## Redesigned sample portrait
+
+`public/images/sample-portrait.svg` was redrawn as an original fictional Khmer professional: warm ivory studio backdrop, soft circular halo, refined facial proportions, neatly swept dark hair, navy tailoring, folded red tie and subtle rim lighting. It contains no photograph, traced reference, real person's likeness or externally sourced artwork. The file path and 600 × 800 viewBox are unchanged; existing saves, circular clips and arched frames continue to work. The service-worker cache version was bumped so installed clients receive the updated illustration.
+
+![Redesigned portrait in circular and arched layouts](previews/redesigned-sample-portrait.png)
+
 ## Independent border and ornament controls
 
 Border style is now independent from ornament choice. Border inset/gap/thickness/opacity and ornament size/margin/opacity/placement are persisted per poster and brand kit. Content padding adjusts the safe reading area and triggers text re-fit. Legacy combined `border` values migrate to `border: frame` plus the matching ornament; new `ornament` values take precedence.

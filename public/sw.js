@@ -1,5 +1,5 @@
 /* Choun Por — offline app-shell service worker (production builds only). */
-const CACHE_VERSION = 'chounpor-shell-v4';
+const CACHE_VERSION = 'chounpor-shell-v5';
 const CORE_ASSETS = [
   '/',
   '/index.html',
