@@ -587,9 +587,10 @@ export default function App() {
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
 
   useEffect(() => {
-    if (!pendingDelete) return;
+    const modalOpen = Boolean(pendingDelete) || quickStartOpen || batchOpen || signOffOpen;
+    if (!modalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPendingDelete(null);
+      if (event.key === 'Escape' && pendingDelete) setPendingDelete(null);
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -598,7 +599,7 @@ export default function App() {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [pendingDelete]);
+  }, [pendingDelete, quickStartOpen, batchOpen, signOffOpen]);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -695,10 +696,20 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Each editor tab starts from the top of its own controls.
+  // Mobile pages scroll the document, so each new view or poster should start
+  // at its top instead of inheriting the previous page's scroll offset.
+  useEffect(() => {
+    if (!compactStage) return;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [view, activeId, compactStage]);
+
+  // Each editor tab starts from the top of its own controls. On mobile the
+  // panel header is sticky and the document scrolls, so return the page to the
+  // top of the workspace instead of leaving the user halfway down new content.
   useEffect(() => {
     panelBodyRef.current?.scrollTo({ top: 0 });
-  }, [tab]);
+    if (compactStage) window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [tab, compactStage]);
 
   // Warn once if browser storage fills up (usually from many large portraits).
   useEffect(() => {
@@ -1946,9 +1957,15 @@ export default function App() {
         {/* Compact mobile-only bar: keeps back navigation and Preview/Edit available in both panes. */}
         <header className="workspace__mobile-bar">
           <div className="workspace__identity">
-            <button type="button" className="back-link" onClick={goLibrary}>
-              <ArrowLeft size={14} />
-              {t('All posters')}
+            <button
+              type="button"
+              className="back-link"
+              onClick={goLibrary}
+              aria-label={t('All posters')}
+              title={t('All posters')}
+            >
+              <ArrowLeft size={16} />
+              <span className="back-link__label">{t('All posters')}</span>
             </button>
             <span className="workspace__divider" aria-hidden="true" />
             <span className="editor-bar__name" title={activeInstance.name}>
@@ -1961,7 +1978,10 @@ export default function App() {
               role="tab"
               aria-selected={mobilePane === 'preview'}
               className={mobilePane === 'preview' ? 'is-active' : ''}
-              onClick={() => setMobilePane('preview')}
+              onClick={() => {
+                setMobilePane('preview');
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }}
             >
               {t('Preview')}
             </button>

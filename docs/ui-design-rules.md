@@ -70,7 +70,7 @@ This applies when:
 | Element | Switchable content | Reserved by | Status |
 | --- | --- | --- | --- |
 | Editor tabs (`.tabs` / `.tab`) | Content / Style 10 / Portrait (EN + KM), active state | Fixed-width panel track (`width: auto` inside the fixed-width panel, 366 px on mobile); equal `flex: 1 1 0`; constant `font-weight: 600` | Compliant |
-| Language toggle (`.lang-toggle`) | `EN` / `ខ្មែរ` | `min-width: 4.5rem` (`3.25rem` ≤560 where the icon is hidden) | Compliant |
+| Language toggle (`.lang-toggle`) | `EN` / `ខ្មែរ` | `min-width: 4.5rem` (`3.25rem` ≤640, `3rem` ≤360 where the icon is hidden) | Compliant |
 | Save status (`.save-state`) | `Autosave on` / `Saved` / `Storage full` / Khmer strings | `min-width: 7.25rem`, `flex: none` | Compliant |
 | Export main button (`.export__main`) | `Export PNG` / `Export PDF` / `Rendering…` + badges `2×`, `3×`, `A4`, `A5`, `A3`, `Letter`, `10×15`, `20×30` | `min-width: 12.5rem`; `9.75rem` ≤640; `6.5rem` ≤560 (badge hidden); `2.5rem` ≤430 (label hidden) | Compliant |
 | Mobile pane switch (`.pane-toggle`) | Preview / Edit | Equal `min-width: 4.25rem` per option | Compliant |
