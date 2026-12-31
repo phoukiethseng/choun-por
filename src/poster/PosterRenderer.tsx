@@ -6,6 +6,7 @@ import {
   LAYOUTS,
   TEMPLATES,
   TEXT_ROLE_FIELDS,
+  formatHonoreeName,
   TYPE_BASE_EM,
   modularTypeScale,
   orderBlocks,
@@ -504,10 +505,11 @@ export function PosterRenderer(props: TemplateProps) {
   const { poster } = props;
   const { layout, template, format } = poster;
   const artboard = artboardFor(poster);
+  const honoreeName = formatHonoreeName(poster.title, poster.name);
   // Individual controls shape the type ramp. One final fit protects the whole
   // composition proportionally when the chosen sizes/gaps cannot all fit.
   const typography = useFitText([
-    poster.kicker, poster.headline, poster.salutation, poster.name, poster.role,
+    poster.kicker, poster.headline, poster.salutation, honoreeName, poster.role,
     poster.message, poster.footer, poster.textScale, poster.displayFont,
     poster.bodyFont, poster.portraitSize, poster.showLogo, layout, template, format,
     poster.textSizes, poster.textOrder, poster.blockGap, poster.recipientGap, poster.lineHeight,
@@ -521,7 +523,9 @@ export function PosterRenderer(props: TemplateProps) {
         : (template === 'ruby' || template === 'plum' ? template : 'emerald');
 
   const text = (role: TextRoleId) => (
-    <Text key={role} role={role}>{poster[TEXT_ROLE_FIELDS[role]]}</Text>
+    <Text key={role} role={role}>
+      {role === 'name' ? honoreeName : poster[TEXT_ROLE_FIELDS[role]]}
+    </Text>
   );
 
   const headerOrder: TextRoleId[] = ['opening', 'headline'];

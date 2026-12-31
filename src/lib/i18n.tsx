@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { isDesktop } from '../platform';
 
 export type Lang = 'en' | 'km';
 
@@ -28,6 +29,7 @@ const KM: Record<string, string> = {
   'Undo (Ctrl+Z)': 'ត្រឡប់ក្រោយ (Ctrl+Z)',
   'Redo (Ctrl+Shift+Z)': 'ធ្វើវិញ (Ctrl+Shift+Z)',
   Saved: 'បានរក្សាទុក',
+  'Saving…': 'កំពុងរក្សាទុក…',
   'Autosave on': 'រក្សាទុកស្វ័យប្រវត្តិ',
   'Storage full': 'ទំហំផ្ទុកពេញ',
   'Your work is saved in this browser': 'ការងាររបស់អ្នកត្រូវបានរក្សាទុកក្នុងកម្មវិធីរុករកនេះ',
@@ -80,11 +82,11 @@ const KM: Record<string, string> = {
   'Message sections': 'ផ្នែកសារ',
   'Occasion & opening': 'ឱកាស និងបន្ទាត់បើក',
   Recipient: 'អ្នកទទួល',
-  'Wishes & sign-off': 'សារជូនពរ និងហត្ថលេខា',
+  'Wishes & sign-off': 'សារជូនពរ និងសារបញ្ចប់',
   'Set the opening line and headline.': 'កំណត់បន្ទាត់បើក និងចំណងជើក។',
   'Address the honoree and add their title.': 'បញ្ជាក់អ្នកទទួល និងតំណែកនៃបុគ្គលគោរព។',
   'Write the main message and closing line.': 'សរសេរសារសំខាន់ និងបន្ទាត់បញ្ចប់។',
-  'Write the main message and manage sign-off versions.': 'សរសេរសារសំខាន់ និងគ្រប់គ្រងកំណែហត្ថលេខា។',
+  'Write the main message and manage sign-off versions.': 'សរសេរសារសំខាន់ និងគ្រប់គ្រងកំណែសារបញ្ចប់។',
   '{count} fields': '{count} ប្រអប់',
   '{count} sections': '{count} ផ្នែក',
   '{count} saved': 'បានរក្សាទុក {count}',
@@ -173,13 +175,21 @@ const KM: Record<string, string> = {
   'Opening line': 'បន្ទាត់បើក',
   'Occasion / headline': 'ឱកាស / ចំណងជើង',
   'Addressed to': 'ជូនចំពោះ',
+  Title: 'គោរមងារ',
+  Position: 'តំណែង',
+  'No title': 'គ្មានគោរមងារ',
+  'Custom…': 'ផ្ទាល់ខ្លួន…',
+  'Custom title': 'គោរមងារផ្ទាល់ខ្លួន',
+  'Enter a custom title': 'បញ្ចូលគោរមងារផ្ទាល់ខ្លួន',
+  'Title for recipient {n}': 'គោរមងារសម្រាប់អ្នកទទួល {n}',
+  'Position for recipient {n}': 'តំណែងសម្រាប់អ្នកទទួល {n}',
   'Honoree name': 'ឈ្មោះបុគ្គលគោរព',
   'Title or position': 'តំណែង',
   'Wishing message': 'សារជូនពរ',
-  'Sign-off / footer': 'ហត្ថលេខា',
+  'Sign-off / footer': 'សារបញ្ចប់ / ផ្នែកខាងក្រោម',
   Opening: 'បន្ទាត់បើក',
   'Title / position': 'តំណែង',
-  'Sign-off': 'ហត្ថលេខា',
+  'Sign-off': 'សារបញ្ចប់',
   '{count} characters': '{count} តួអក្សរ',
   Heading: 'ចំណងជើង',
   'Honoree block': 'ប្លុកបុគ្គលគោរព',
@@ -207,19 +217,13 @@ const KM: Record<string, string> = {
   'Preparing…': 'កំពុងរៀបចំ…',
   'Remove logo': 'លុបឡូហ្គោ',
   'Show seal or logo': 'បង្ហាញត្រា ឬឡូហ្គោ',
-  'Turn off for a clean sign-off.': 'បិទដើម្បីហត្ថលេខាស្អាត។',
+  'Turn off for a clean sign-off.': 'បិទដើម្បីឱ្យសារបញ្ចប់ស្អាត។',
   'Your portrait, logo and text stay in this browser. Nothing is uploaded to a server, and your work is saved automatically on this device.':
     'រូបថត ឡូហ្គោ និងអត្ថបទរបស់អ្នកនៅក្នុងកម្មវិធីរុករកនេះ។ គ្មានអ្វីត្រូវបានបញ្ជូនទៅម៉ាស៊ីនមេទេ ហើយការងាររបស់អ្នកត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិនៅលើឧបករណ៍នេះ។',
-  'Changes save automatically. Press': 'ការផ្លាស់ប្តូរត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិ។ ចុច',
-  'to undo.': 'ដើម្បីត្រឡប់ក្រោយ។',
 
   // Library
   'Khmer wishing studio': 'ស្ទូឌីយោសារជូនពរខ្មែរ',
   'Your posters': 'ផ្ទាំងរូបភាពរបស់អ្នក',
-  'Workspace overview': 'សង្ខេបកន្លែងធ្វើការ',
-  'of {max} slots': 'ក្នុងចំណោម {max} ដង',
-  'Storage capacity': 'សមត្ថភាពផ្ទុក',
-  '{count} slots remaining': 'នៅសល់ {count} ដង',
   'Search posters': 'ស្វែងរកផ្ទាំងរូបភាព',
   'Search by name, style or font…': 'ស្វែងរកតាមឈ្មោះ រចនាបថ ឬពុម្ពអក្សរ…',
   'Clear search': 'សម្អាតការស្វែងរក',
@@ -260,12 +264,12 @@ const KM: Record<string, string> = {
   'Personal words, thoughtfully set. Open a design to refine its message, portrait and ceremonial details.':
     'ពាក្យផ្ទាល់ខ្លួន រៀបចំយ៉ាងយកចិត្តទុកដាក់។ បើកការរចនាដើម្បីកែសារ រូបថត និងព័ត៌មានពិធី។',
   'New poster': 'ផ្ទាំងរូបភាពថ្មី',
+  'More actions': 'សកម្មភាពបន្ថែម',
   'Each design keeps its own words, portrait, typefaces and style.':
     'ការរចនានីមួយៗរក្សាអត្ថបទ រូបថត ពុម្ពអក្សរ និងរចនាប័ទ្មរៀងៗខ្លួន។',
   'Saved designs': 'ការរចនាដែលបានរក្សាទុក',
   '{count} poster': '{count} ផ្ទាំងរូបភាព',
   '{count} posters': '{count} ផ្ទាំងរូបភាព',
-  Current: 'បច្ចុប្បន្ន',
   'Edit poster': 'កែសម្រួលផ្ទាំងរូបភាព',
   'Edit {name}': 'កែសម្រួល {name}',
   'Rename poster': 'ប្តូរឈ្មោះផ្ទាំងរូបភាព',
@@ -278,7 +282,6 @@ const KM: Record<string, string> = {
   'Create another poster': 'បង្កើតផ្ទាំងរូបភាពមួយទៀត',
   'Start with the New Year sample': 'ចាប់ផ្តើមជាមួយគំរូឆ្នាំថ្មី',
   'Saved in this browser · {count} of {max} posters': 'រក្សាទុកក្នុងកម្មវិធីរុករកនេះ · {count} ក្នុងចំណោម {max} ផ្ទាំងរូបភាព',
-  'Saved on this device · {count} of {max} posters': 'រក្សាទុកលើឧបករណ៍នេះ · {count} ក្នុងចំណោម {max} ផ្ទាំងរូបភាព',
   'Poster name': 'ឈ្មោះផ្ទាំងរូបភាព',
   'Project backup': 'បម្រុងទុកគម្រោង',
   'Export project': 'នាំចេញគម្រោង',
@@ -460,7 +463,7 @@ const KM: Record<string, string> = {
   'Brand kit': 'ឈុតម៉ាក',
   'Brand kit name': 'ឈ្មោះឈុតម៉ាក',
   'Save this poster’s logo, fonts, colours, pattern and sign-off as a reusable kit for your organisation or client.':
-    'រក្សាទុកឡូហ្គោ ពុម្ពអក្សរ ពណ៌ លំនាំ និងហត្ថលេខារបស់ផ្ទាំងនេះជាឈុតដែលអាចប្រើឡើងវិញបានសម្រាប់ស្ថាប័ន ឬអតិថិជន។',
+    'រក្សាទុកឡូហ្គោ ពុម្ពអក្សរ ពណ៌ លំនាំ និងសារបញ្ចប់របស់ផ្ទាំងនេះជាឈុតដែលអាចប្រើឡើងវិញបានសម្រាប់ស្ថាប័ន ឬអតិថិជន។',
   'Apply identity': 'ប្រើអត្តសញ្ញាណ',
   'Apply full style': 'ប្រើរចនាបថពេញលេញ',
   'Save current': 'រក្សាទុកបច្ចុប្បន្ន',
@@ -494,8 +497,8 @@ const KM: Record<string, string> = {
   'Import CSV': 'នាំចូល CSV',
   'Add photos': 'បន្ថែមរូបថត',
   Clear: 'សម្អាត',
-  'CSV columns: name, role, headline, footer, photo. The photo column matches an uploaded file name; rows without a match use the base portrait.':
-    'ជួរឈរ CSV៖ name, role, headline, footer, photo។ ជួរឈរ photo ផ្គូផ្គងឈ្មោះឯកសារដែលបានបញ្ចូល។ ជួរដែលគ្មានផ្គូផ្គងប្រើរូបថតគោល។',
+  'CSV columns: title, name, role, headline, footer, photo. The photo column matches an uploaded file name; rows without a match use the base portrait.':
+    'ជួរឈរ CSV៖ title, name, role, headline, footer, photo។ ជួរឈរ photo ផ្គូផ្គងឈ្មោះឯកសារដែលបានបញ្ចូល។ ជួរដែលគ្មានផ្គូផ្គងប្រើរូបថតគោល។',
   'CSV needs a “name” column. Paste names one per line if you only need names.':
     'CSV ត្រូវការជួរឈរ “name”។ ប្រសិនបើគ្រាន់តែចង់បានឈ្មោះ សូមបិទភ្ជាប់ម្នាក់ក្នុងមួយជួរ។',
   'Could not read that CSV file.': 'មិនអាចអានឯកសារ CSV នោះបានទេ។',
@@ -529,83 +532,88 @@ const KM: Record<string, string> = {
   'Batch export failed. Please try fewer rows or a lower image scale.':
     'ការនាំចេញជាបាច់បរាជ័យ។ សូមសាកល្បងជួរតិចជាង ឬមាត្រដ្ឋានរូបភាពទាបជាង។',
   'Poster is not ready yet.': 'ផ្ទាំងរូបភាពមិនទាន់រួចរាល់ទេ។',
-  'Sign-off versions': 'កំណែហត្ថលេខា',
+  'Sign-off versions': 'កំណែសារបញ្ចប់',
   '{count} version(s)': '{count} កំណែ',
   'Add version': 'បន្ថែមកំណែ',
   'Each version uses this same poster design. Select one to preview it, or export all versions together from the Export menu.':
     'កំណែនីមួយៗប្រើរចនាបថផ្ទាំងរូបភាពដូចគ្នា។ ជ្រើសរើសមួយដើម្បីមើលជាមុន ឬនាំចេញគ្រប់កំណែជាមួយគ្នាពីម៉ឺនុយនាំចេញ។',
-  'Sign-off {n}': 'ហត្ថលេខា {n}',
-  '(empty sign-off)': '(ហត្ថលេខាទទេ)',
-  'Delete sign-off version': 'លុបកំណែហត្ថលេខា',
-  'Delete sign-off version “{name}”': 'លុបកំណែហត្ថលេខា “{name}”',
+  'Sign-off {n}': 'សារបញ្ចប់ {n}',
+  '(empty sign-off)': '(សារបញ្ចប់ទទេ)',
+  'Delete sign-off version': 'លុបកំណែសារបញ្ចប់',
+  'Delete sign-off version “{name}”': 'លុបកំណែសារបញ្ចប់ “{name}”',
   'Delete sign-off version “{name}”? You can press Undo to restore it.':
-    'លុបកំណែហត្ថលេខា “{name}” មែនទេ? អ្នកអាចចុច ត្រឡប់ក្រោយ ដើម្បីស្តារវាឡើងវិញ។',
-  'Deleted sign-off version “{name}”.': 'បានលុបកំណែហត្ថលេខា “{name}”។',
+    'លុបកំណែសារបញ្ចប់ “{name}” មែនទេ? អ្នកអាចចុច ត្រឡប់ក្រោយ ដើម្បីស្តារវាឡើងវិញ។',
+  'Deleted sign-off version “{name}”.': 'បានលុបកំណែសារបញ្ចប់ “{name}”។',
   'You can keep up to {max} sign-off versions. Delete an unused version first.':
-    'អ្នកអាចរក្សាកំណែហត្ថលេខាបានរហូតដល់ {max}។ សូមលុបកំណែដែលមិនប្រើជាមុនសិន។',
+    'អ្នកអាចរក្សាកំណែសារបញ្ចប់បានរហូតដល់ {max}។ សូមលុបកំណែដែលមិនប្រើជាមុនសិន។',
   'Version name': 'ឈ្មោះកំណែ',
   'Optional · used in export file names': 'ស្រេចចិត្ត · ប្រើក្នុងឈ្មោះឯកសារនាំចេញ',
   'e.g. Organising committee': 'ឧ. គណៈកម្មាធិការរៀបចំពិធី',
-  'Export sign-off versions…': 'នាំចេញកំណែហត្ថលេខា…',
-  'One poster, {count} sign-off versions': 'ផ្ទាំងរូបភាពមួយ កំណែហត្ថលេខា {count}',
-  'Export sign-off versions': 'នាំចេញកំណែហត្ថលេខា',
+  'Export sign-off versions…': 'នាំចេញកំណែសារបញ្ចប់…',
+  'One poster, {count} sign-off versions': 'ផ្ទាំងរូបភាពមួយ កំណែសារបញ្ចប់ {count}',
+  'Export sign-off versions': 'នាំចេញកំណែសារបញ្ចប់',
   'One poster design, one output per sign-off version. Everything is processed in this browser.':
-    'រចនាប័ទ្មផ្ទាំងរូបភាពមួយ លទ្ធផលមួយក្នុងមួយកំណែហត្ថលេខា។ អ្វីៗដំណើរការក្នុងកម្មវិធីរុករកនេះ។',
-  '{count} sign-off version(s)': 'កំណែហត្ថលេខា {count}',
+    'រចនាប័ទ្មផ្ទាំងរូបភាពមួយ លទ្ធផលមួយក្នុងមួយកំណែសារបញ្ចប់។ អ្វីៗដំណើរការក្នុងកម្មវិធីរុករកនេះ។',
+  '{count} sign-off version(s)': 'កំណែសារបញ្ចប់ {count}',
   'Select all': 'ជ្រើសទាំងអស់',
   'Each output uses the same poster with a different sign-off message. Uncheck any version you do not want to export.':
-    'លទ្ធផលនីមួយៗប្រើផ្ទាំងរូបភាពដូចគ្នា ជាមួយសារហត្ថលេខាផ្សេងគ្នា។ ដោះធីកកំណែណាមួយដែលអ្នកមិនចង់នាំចេញ។',
-  'Print PDF · one page per sign-off version': 'PDF បោះពុម្ព · មួយទំព័រក្នុងមួយកំណែហត្ថលេខា',
-  '{count} sign-off version(s) ready': 'កំណែហត្ថលេខារួចរាល់ {count}',
+    'លទ្ធផលនីមួយៗប្រើផ្ទាំងរូបភាពដូចគ្នា ជាមួយសារបញ្ចប់ផ្សេងគ្នា។ ដោះធីកកំណែណាមួយដែលអ្នកមិនចង់នាំចេញ។',
+  'Print PDF · one page per sign-off version': 'PDF បោះពុម្ព · មួយទំព័រក្នុងមួយកំណែសារបញ្ចប់',
+  '{count} sign-off version(s) ready': 'កំណែសារបញ្ចប់រួចរាល់ {count}',
   'Images and PDF pages are named after each version.': 'រូបភាព និងទំព័រ PDF ត្រូវបានដាក់ឈ្មោះតាមកំណែនីមួយៗ។',
-  'Select at least one sign-off version to continue.': 'ជ្រើសរើសកំណែហត្ថលេខាយ៉ាងតិចមួយដើម្បីបន្ត។',
+  'Select at least one sign-off version to continue.': 'ជ្រើសរើសកំណែសារបញ្ចប់យ៉ាងតិចមួយដើម្បីបន្ត។',
   'Export cancelled. Nothing was downloaded.': 'បានបោះបង់ការនាំចេញ។ គ្មានអ្វីត្រូវបានទាញយកទេ។',
   'Cancel export': 'បោះបង់ការនាំចេញ',
   'Export versions': 'នាំចេញកំណែទាំងអស់',
   'Sign-off export failed. Please try fewer versions or a lower image scale.':
-    'ការនាំចេញកំណែហត្ថលេខាបរាជ័យ។ សូមសាកល្បងកំណែតិចជាង ឬមាត្រដ្ឋានរូបភាពទាបជាង។',
-  'Sign-offs': 'ហត្ថលេខា',
-  'Sign-off messages': 'សារហត្ថលេខា',
+    'ការនាំចេញកំណែសារបញ្ចប់បរាជ័យ។ សូមសាកល្បងកំណែតិចជាង ឬមាត្រដ្ឋានរូបភាពទាបជាង។',
+  'Sign-offs': 'សារបញ្ចប់',
+  'Sign-off messages': 'សារបញ្ចប់',
   'Reusable sign-off messages shared across all posters in this workspace.':
-    'សារហត្ថលេខាដែលអាចប្រើឡើងវិញ និងប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាពក្នុងកន្លែងការងារនេះ។',
-  'Saved sign-offs': 'ហត្ថលេខាដែលបានរក្សាទុក',
+    'សារបញ្ចប់ដែលអាចប្រើឡើងវិញ និងប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាពក្នុងកន្លែងការងារនេះ។',
+  'Saved sign-offs': 'សារបញ្ចប់ដែលបានរក្សាទុក',
   Manage: 'គ្រប់គ្រង',
-  'Add sign-off': 'បន្ថែមហត្ថលេខា',
-  'Apply a saved sign-off': 'អនុវត្តហត្ថលេខាដែលបានរក្សាទុក',
-  'Custom sign-off': 'ហត្ថលេខាផ្ទាល់ខ្លួន',
-  'No saved sign-offs yet.': 'មិនទាន់មានហត្ថលេខាដែលបានរក្សាទុកទេ។',
+  'Add sign-off': 'បន្ថែមសារបញ្ចប់',
+  'Apply a saved sign-off': 'អនុវត្តសារបញ្ចប់ដែលបានរក្សាទុក',
+  'Custom sign-off': 'សារបញ្ចប់ផ្ទាល់ខ្លួន',
+  'No saved sign-offs yet.': 'មិនទាន់មានសារបញ្ចប់ដែលបានរក្សាទុកទេ។',
   'Saved sign-offs are shared across all posters. Pick one to use it on this poster, or manage the list. Export multiple versions from the Export menu.':
-    'ហត្ថលេខាដែលបានរក្សាទុកត្រូវបានប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាព។ ជ្រើសរើសមួយដើម្បីប្រើលើផ្ទាំងនេះ ឬគ្រប់គ្រងបញ្ជី។ នាំចេញច្រើនកំណែពីម៉ឺនុយនាំចេញ។',
+    'សារបញ្ចប់ដែលបានរក្សាទុកត្រូវបានប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាព។ ជ្រើសរើសមួយដើម្បីប្រើលើផ្ទាំងនេះ ឬគ្រប់គ្រងបញ្ជី។ នាំចេញច្រើនកំណែពីម៉ឺនុយនាំចេញ។',
   'Version name (optional)': 'ឈ្មោះកំណែ (ស្រេចចិត្ត)',
-  'Sign-off message': 'សារហត្ថលេខា',
-  'Version name for sign-off {n}': 'ឈ្មោះកំណែសម្រាប់ហត្ថលេខា {n}',
-  'Sign-off message {n}': 'សារហត្ថលេខា {n}',
-  'Delete sign-off message': 'លុបសារហត្ថលេខា',
-  'Delete sign-off message “{name}”': 'លុបសារហត្ថលេខា “{name}”',
+  'Sign-off message': 'សារបញ្ចប់',
+  'Version name for sign-off {n}': 'ឈ្មោះកំណែសម្រាប់សារបញ្ចប់ {n}',
+  'Sign-off message {n}': 'សារបញ្ចប់ {n}',
+  'Delete sign-off message': 'លុបសារបញ្ចប់',
+  'Delete sign-off message “{name}”': 'លុបសារបញ្ចប់ “{name}”',
+  Delete: 'លុប',
+  'Posters that already use it are not changed.': 'ផ្ទាំងរូបភាពដែលបានប្រើវារួចមិនផ្លាស់ប្តូរទេ។',
+  'Delete sign-off message “{name}”?': 'លុបសារបញ្ចប់ “{name}” មែនទេ?',
+  'Delete recipient “{name}”?': 'លុបអ្នកទទួល “{name}” មែនទេ?',
+  'Delete brand kit “{name}”?': 'លុបឈុតម៉ាក “{name}” មែនទេ?',
   'Delete sign-off message “{name}”? Posters that already use it are not changed.':
-    'លុបសារហត្ថលេខា “{name}” មែនទេ? ផ្ទាំងរូបភាពដែលបានប្រើវារួចមិនផ្លាស់ប្តូរទេ។',
-  'Deleted sign-off message “{name}”.': 'បានលុបសារហត្ថលេខា “{name}”។',
+    'លុបសារបញ្ចប់ “{name}” មែនទេ? ផ្ទាំងរូបភាពដែលបានប្រើវារួចមិនផ្លាស់ប្តូរទេ។',
+  'Deleted sign-off message “{name}”.': 'បានលុបសារបញ្ចប់ “{name}”។',
   'You can keep up to {max} sign-off messages. Delete an unused message first.':
-    'អ្នកអាចរក្សាសារហត្ថលេខាបានរហូតដល់ {max}។ សូមលុបសារដែលមិនប្រើជាមុនសិន។',
+    'អ្នកអាចរក្សាសារបញ្ចប់បានរហូតដល់ {max}។ សូមលុបសារដែលមិនប្រើជាមុនសិន។',
   'No saved sign-offs yet. Add one to reuse it across posters and export versions.':
-    'មិនទាន់មានហត្ថលេខាដែលបានរក្សាទុកទេ។ បន្ថែមមួយដើម្បីប្រើឡើងវិញលើគ្រប់ផ្ទាំងរូបភាព និងនាំចេញច្រើនកំណែ។',
+    'មិនទាន់មានសារបញ្ចប់ដែលបានរក្សាទុកទេ។ បន្ថែមមួយដើម្បីប្រើឡើងវិញលើគ្រប់ផ្ទាំងរូបភាព និងនាំចេញច្រើនកំណែ។',
   'Imported {count} poster(s), {kits} brand kit(s) and {signoffs} sign-off message(s). {skipped} skipped because a limit was reached.':
-    'បាននាំចូលផ្ទាំងរូបភាព {count} ឈុតម៉ាក {kits} និងសារហត្ថលេខា {signoffs}។ រំលង {skipped} ព្រោះដល់ដែនកំណត់។',
+    'បាននាំចូលផ្ទាំងរូបភាព {count} ឈុតម៉ាក {kits} និងសារបញ្ចប់ {signoffs}។ រំលង {skipped} ព្រោះដល់ដែនកំណត់។',
   'Imported {count} poster(s), {kits} brand kit(s), {signoffs} sign-off message(s) and {recipients} recipient(s). {skipped} skipped because a limit was reached.':
-    'បាននាំចូលផ្ទាំងរូបភាព {count} ឈុតម៉ាក {kits} សារហត្ថលេខា {signoffs} និងអ្នកទទួល {recipients}។ រំលង {skipped} ព្រោះដល់ដែនកំណត់។',
+    'បាននាំចូលផ្ទាំងរូបភាព {count} ឈុតម៉ាក {kits} សារបញ្ចប់ {signoffs} និងអ្នកទទួល {recipients}។ រំលង {skipped} ព្រោះដល់ដែនកំណត់។',
   Info: 'ព័ត៌មាន',
   'Reusable details': 'ព័ត៌មានដែលអាចប្រើឡើងវិញ',
   'Info management': 'គ្រប់គ្រងព័ត៌មាន',
   'Manage sign-off messages and recipients once, then use them on any poster.':
-    'គ្រប់គ្រងសារហត្ថលេខា និងអ្នកទទួលតែម្តង បន្ទាប់មកប្រើលើគ្រប់ផ្ទាំងរូបភាព។',
+    'គ្រប់គ្រងសារបញ្ចប់ និងអ្នកទទួលតែម្តង បន្ទាប់មកប្រើលើគ្រប់ផ្ទាំងរូបភាព។',
   'Info sections': 'ផ្នែកព័ត៌មាន',
   'Closing lines for the foot of a poster': 'បន្ទាត់បញ្ចប់នៅផ្នែកខាងក្រោមផ្ទាំងរូបភាព',
   'Address line, honoree name and title': 'បន្ទាត់អាសយដ្ឋាន ឈ្មោះបុគ្គលគោរព និងតំណែង',
-  'Portrait, honoree name and title': 'រូបថត ឈ្មោះបុគ្គលគោរព និងតំណែង',
+  'Title, honoree name and position': 'គោរមងារ ឈ្មោះបុគ្គលគោរព និងតំណែង',
   'Reusable closing lines shared by every poster. Name each one so exported files stay recognisable.':
     'បន្ទាត់បញ្ចប់ដែលអាចប្រើឡើងវិញ និងប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាព។ ដាក់ឈ្មោះនីមួយៗ ដើម្បីឱ្យឯកសារនាំចេញងាយសម្គាល់។',
-  'Reusable recipient blocks shared by every poster. Pick one in the editor to fill the portrait, name and title at once.':
-    'ព័ត៌មានអ្នកទទួលដែលអាចប្រើឡើងវិញ និងប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាព។ ជ្រើសរើសមួយក្នុងកម្មវិធីកែសម្រួល ដើម្បីបំពេញរូបថត ឈ្មោះ និងតំណែងក្នុងពេលតែមួយ។',
+  'Reusable recipient blocks shared by every poster. Pick one in the editor to fill the portrait, title, name and position at once.':
+    'ព័ត៌មានអ្នកទទួលដែលអាចប្រើឡើងវិញ និងប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាព។ ជ្រើសរើសមួយក្នុងកម្មវិធីកែសម្រួល ដើម្បីបំពេញរូបថត គោរមងារ ឈ្មោះ និងតំណែងក្នុងពេលតែមួយ។',
   'Add recipient': 'បន្ថែមអ្នកទទួល',
   'Recipient {n}': 'អ្នកទទួល {n}',
   'Name (optional)': 'ឈ្មោះ (ស្រេចចិត្ត)',
@@ -633,12 +641,12 @@ const KM: Record<string, string> = {
   'No saved recipients yet.': 'មិនទាន់មានអ្នកទទួលដែលបានរក្សាទុកទេ។',
   'No saved recipients yet. Add one to reuse the address line, name and title on any poster.':
     'មិនទាន់មានអ្នកទទួលដែលបានរក្សាទុកទេ។ បន្ថែមមួយដើម្បីប្រើអាសយដ្ឋាន ឈ្មោះ និងតំណែងឡើងវិញលើគ្រប់ផ្ទាំងរូបភាព។',
-  'No saved recipients yet. Add one to reuse the portrait, name and title on any poster.':
-    'មិនទាន់មានអ្នកទទួលដែលបានរក្សាទុកទេ។ បន្ថែមមួយដើម្បីប្រើរូបថត ឈ្មោះ និងតំណែងឡើងវិញលើគ្រប់ផ្ទាំងរូបភាព។',
+  'No saved recipients yet. Add one to reuse the portrait, title, name and position on any poster.':
+    'មិនទាន់មានអ្នកទទួលដែលបានរក្សាទុកទេ។ បន្ថែមមួយដើម្បីប្រើរូបថត គោរមងារ ឈ្មោះ និងតំណែងឡើងវិញលើគ្រប់ផ្ទាំងរូបភាព។',
   'Saved recipients are shared across all posters. Pick one to fill the address, name and title, or manage the list.':
     'អ្នកទទួលដែលបានរក្សាទុកត្រូវបានប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាព។ ជ្រើសរើសមួយដើម្បីបំពេញអាសយដ្ឋាន ឈ្មោះ និងតំណែង ឬគ្រប់គ្រងបញ្ជី។',
-  'Saved recipients are shared across all posters. Pick one to fill the portrait, name and title, or manage the list.':
-    'អ្នកទទួលដែលបានរក្សាទុកត្រូវបានប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាព។ ជ្រើសរើសមួយដើម្បីបំពេញរូបថត ឈ្មោះ និងតំណែង ឬគ្រប់គ្រងបញ្ជី។',
+  'Saved recipients are shared across all posters. Pick one to fill the portrait, title, name and position, or manage the list.':
+    'អ្នកទទួលដែលបានរក្សាទុកត្រូវបានប្រើរួមគ្នាសម្រាប់គ្រប់ផ្ទាំងរូបភាព។ ជ្រើសរើសមួយដើម្បីបំពេញរូបថត គោរមងារ ឈ្មោះ និងតំណែង ឬគ្រប់គ្រងបញ្ជី។',
   Close: 'បិទ',
 
   // Preview motion
@@ -700,28 +708,57 @@ interface I18nValue {
 const I18nContext = createContext<I18nValue | null>(null);
 
 function readInitialLang(): Lang {
-  try {
-    const stored = window.localStorage.getItem(LANG_KEY);
-    if (stored === 'km' || stored === 'en') return stored;
-  } catch {
-    // ignore blocked storage
+  if (!isDesktop) {
+    try {
+      const stored = window.localStorage.getItem(LANG_KEY);
+      if (stored === 'km' || stored === 'en') return stored;
+    } catch {
+      // ignore blocked storage
+    }
   }
   return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('km') ? 'km' : 'en';
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(readInitialLang);
+  const [langReady, setLangReady] = useState(!isDesktop);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { loadSettingDesktop } = await import('../platform/desktop');
+        const stored = await loadSettingDesktop('lang');
+        if (!cancelled && (stored === 'km' || stored === 'en')) setLangState(stored);
+      } catch {
+        // Fall back to the navigator language when the desktop setting is unavailable.
+      } finally {
+        if (!cancelled) setLangReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title =
       lang === 'km' ? 'Choun Por — ស្ទូឌីយោសារជូនពរខ្មែរ' : 'Choun Por — Khmer Wishing Studio';
+    if (!langReady) return;
+    if (isDesktop) {
+      void import('../platform/desktop')
+        .then(({ saveSettingDesktop }) => saveSettingDesktop('lang', lang))
+        .catch(() => {});
+      return;
+    }
     try {
       window.localStorage.setItem(LANG_KEY, lang);
     } catch {
       // ignore blocked storage
     }
-  }, [lang]);
+  }, [lang, langReady]);
 
   const setLang = useCallback((next: Lang) => setLangState(next), []);
   const toggleLang = useCallback(() => setLangState((current) => (current === 'km' ? 'en' : 'km')), []);

@@ -6,10 +6,18 @@ import type {
   WindowState,
 } from '../shared/desktop-rpc';
 import type { SaveResult } from './index';
+import type {
+  SettingValue,
+  StoredWorkspace,
+  WorkspaceTarget,
+} from '../shared/desktop-rpc';
 
 interface DesktopRpcClient {
   request: {
     getExportTarget: (params: { filename: string }) => Promise<ExportTarget>;
+    getWorkspaceTarget: (params: Record<string, never>) => Promise<WorkspaceTarget>;
+    getSetting: (params: { key: string }) => Promise<SettingValue>;
+    setSetting: (params: { key: string; value: string }) => Promise<OkResult>;
     getWindowState: (params: Record<string, never>) => Promise<WindowState>;
     minimizeWindow: (params: Record<string, never>) => Promise<OkResult>;
     toggleMaximizeWindow: (params: Record<string, never>) => Promise<WindowState>;
@@ -68,4 +76,67 @@ export async function saveBlobDesktop(blob: Blob, filename: string): Promise<Sav
   }
   const saved = (await response.json()) as { path?: string };
   return { filename, path: saved.path, folder: target.folder };
+}
+
+let workspaceTargetPromise: Promise<{ url: string; token: string }> | null = null;
+
+function workspaceTarget(): Promise<{ url: string; token: string }> {
+  if (!workspaceTargetPromise) {
+    workspaceTargetPromise = desktopRpc()
+      .request.getWorkspaceTarget({})
+      .then((target) => {
+        if (!target.ok || !target.url || !target.token) {
+          throw new Error('Workspace storage endpoint is unavailable.');
+        }
+        return { url: target.url, token: target.token };
+      })
+      .catch((error) => {
+        workspaceTargetPromise = null;
+        throw error;
+      });
+  }
+  return workspaceTargetPromise;
+}
+
+function workspaceEndpoint(target: { url: string; token: string }): string {
+  return `${target.url}?token=${encodeURIComponent(target.token)}`;
+}
+
+export async function loadWorkspaceDesktop(): Promise<StoredWorkspace | null> {
+  const target = await workspaceTarget();
+  const response = await fetch(workspaceEndpoint(target));
+  if (!response.ok) {
+    throw new Error(`Could not load the workspace (${response.status}).`);
+  }
+  const payload = (await response.json()) as { workspace?: StoredWorkspace | null };
+  return payload.workspace ?? null;
+}
+
+export async function saveWorkspaceDesktop(workspace: StoredWorkspace): Promise<void> {
+  const target = await workspaceTarget();
+  const response = await fetch(workspaceEndpoint(target), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(workspace),
+  });
+  if (!response.ok) {
+    throw new Error(`Could not save the workspace (${response.status}).`);
+  }
+}
+
+export async function deleteWorkspaceDesktop(): Promise<void> {
+  const target = await workspaceTarget();
+  const response = await fetch(workspaceEndpoint(target), { method: 'DELETE' });
+  if (!response.ok) {
+    throw new Error(`Could not clear the workspace (${response.status}).`);
+  }
+}
+
+export async function loadSettingDesktop(key: string): Promise<string | null> {
+  const result = await desktopRpc().request.getSetting({ key });
+  return result.value ?? null;
+}
+
+export async function saveSettingDesktop(key: string, value: string): Promise<void> {
+  await desktopRpc().request.setSetting({ key, value });
 }

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   ChevronDown,
@@ -44,6 +45,7 @@ import {
   Upload,
   UserRound,
   Users,
+  X,
 } from 'lucide-react';
 import {
   ARTBOARDS,
@@ -69,6 +71,7 @@ import {
   SAMPLE_PHOTO,
   TEMPLATES,
   TEXT_ROLE_OPTIONS,
+  formatHonoreeName,
   orderBlocks,
   type ArtboardFormat,
   type BodyFontId,
@@ -120,6 +123,7 @@ import { SignOffDialog } from './components/SignOffDialog';
 import { InfoManagementPage, type InfoSection } from './components/InfoManagementPage';
 import { QuickStartDialog } from './components/QuickStartDialog';
 import { Select } from './components/Select';
+import { TitleSelect } from './components/TitleSelect';
 
 type TabId = 'content' | 'style' | 'photo';
 type ContentGroupId = 'occasion' | 'recipient' | 'message';
@@ -127,6 +131,10 @@ type StyleGroupId = 'canvas' | 'layout' | 'decoration' | 'typography';
 type PortraitGroupId = 'photo' | 'logo';
 type ViewId = 'library' | 'editor' | 'info';
 type ToastKind = 'success' | 'error' | 'info';
+type PendingDelete =
+  | { kind: 'signoff'; item: SignOff; index: number }
+  | { kind: 'recipient'; item: Recipient; index: number }
+  | { kind: 'brandKit'; kit: BrandKit };
 type ExportScale = 1 | 2 | 3;
 type ImageFormat = 'png' | 'jpeg' | 'webp' | 'gif';
 type ExportFormat = ImageFormat | 'pdf';
@@ -170,12 +178,6 @@ const TABS: Array<{ id: TabId; label: string; icon: ReactNode }> = [
   { id: 'photo', label: 'Portrait', icon: <ImageIcon size={15} /> },
 ];
 
-const TAB_DETAILS: Record<TabId, { title: string; khmer: string }> = {
-  content: { title: 'Message controls', khmer: 'ខ្លឹមសារ' },
-  style: { title: 'Style controls', khmer: 'រចនាបថ' },
-  photo: { title: 'Portrait controls', khmer: 'រូបថត' },
-};
-
 interface ControlGroupDefinition<T extends string> {
   id: T;
   title: string;
@@ -208,7 +210,7 @@ const CONTENT_GROUPS: Array<ControlGroupDefinition<ContentGroupId>> = [
   {
     id: 'message',
     title: 'Wishes & sign-off',
-    khmer: 'សារជូនពរ និងហត្ថលេខា',
+    khmer: 'សារជូនពរ និងសារបញ្ចប់',
     hint: 'Write the main message and manage sign-off versions.',
     icon: <MessageSquareText size={17} />,
     count: 2,
@@ -317,40 +319,76 @@ function ControlGroupTabs<T extends string>({
   active,
   onChange,
   label,
+  children,
 }: {
   groups: Array<ControlGroupDefinition<T>>;
   active: T;
   onChange: (id: T) => void;
   label: string;
+  children?: ReactNode;
 }) {
   const { t, isKm } = useI18n();
+  const [closing, setClosing] = useState<T | null>(null);
+  const closingChildrenRef = useRef<ReactNode>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+  }, []);
+
+  const handleSelect = (id: T) => {
+    if (id === active) return;
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closingChildrenRef.current = children;
+    setClosing(active);
+    onChange(id);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      setClosing(null);
+      closingChildrenRef.current = null;
+    }, 200);
+  };
+
   return (
     <div className="control-groups" role="tablist" aria-label={label} aria-orientation="vertical">
       {groups.map((group) => {
         const selected = active === group.id;
+        const collapsing = closing === group.id;
+        const activeLike = selected || collapsing;
+        const panelChildren = selected ? children : collapsing ? closingChildrenRef.current : null;
         return (
-          <button
+          <div
             key={group.id}
-            type="button"
-            role="tab"
-            id={`control-tab-${group.id}`}
-            aria-selected={selected}
-            aria-controls={selected ? `control-panel-${group.id}` : undefined}
-            className={`control-group ${selected ? 'is-active' : ''}`}
-            onClick={() => onChange(group.id)}
+            role="presentation"
+            className={`control-group-item ${activeLike ? 'is-active' : ''} ${collapsing ? 'is-collapsing' : ''}`}
           >
-            <span className="control-group__icon">{group.icon}</span>
-            <span className="control-group__copy">
-              <strong>{isKm ? group.khmer : t(group.title)}</strong>
-              <small lang={isKm ? 'en' : 'km'}>{isKm ? group.title : group.khmer}</small>
-            </span>
-            {group.count !== undefined ? (
-              <span className="control-group__count">
-                {t(`{count} ${group.countUnit ?? 'sections'}`, { count: group.count })}
+            <button
+              type="button"
+              role="tab"
+              id={`control-tab-${group.id}`}
+              aria-selected={selected}
+              aria-controls={selected ? `control-panel-${group.id}` : undefined}
+              className={`control-group ${activeLike ? 'is-active' : ''}`}
+              onClick={() => handleSelect(group.id)}
+            >
+              <span className="control-group__icon">{group.icon}</span>
+              <span className="control-group__copy">
+                <strong>{isKm ? group.khmer : t(group.title)}</strong>
+                <small lang={isKm ? 'en' : 'km'}>{isKm ? group.title : group.khmer}</small>
               </span>
+              {group.count !== undefined ? (
+                <span className="control-group__count">
+                  {t(`{count} ${group.countUnit ?? 'sections'}`, { count: group.count })}
+                </span>
+              ) : null}
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+            {activeLike && panelChildren ? (
+              <div className="control-group-nested">
+                <div className="control-group-nested__inner">{panelChildren}</div>
+              </div>
             ) : null}
-            <ChevronRight size={15} aria-hidden="true" />
-          </button>
+          </div>
         );
       })}
     </div>
@@ -362,15 +400,18 @@ function Field({
   khmer,
   children,
   meta,
+  group = false,
 }: {
   label: string;
   khmer: string;
   children: ReactNode;
   meta?: ReactNode;
+  group?: boolean;
 }) {
   const { t, isKm } = useI18n();
+  const Root = group ? 'div' : 'label';
   return (
-    <label className="field">
+    <Root className="field">
       <span className="field__label">
         <span>{isKm ? khmer : t(label)}</span>
         <span className={isKm ? 'field__label-en' : 'kh'} lang={isKm ? 'en' : 'km'}>
@@ -379,7 +420,7 @@ function Field({
       </span>
       {children}
       {meta ? <span className="field__meta">{meta}</span> : null}
-    </label>
+    </Root>
   );
 }
 
@@ -472,7 +513,7 @@ export default function App() {
     updateRecipient,
     deleteRecipient,
   } = usePosterWorkspace();
-  const { savedAt, saveError } = useAutoSave(instances, activeId, brandKits, signoffs, recipients, hydrated);
+  const { savedAt, saveError, saving } = useAutoSave(instances, activeId, brandKits, signoffs, recipients, hydrated);
 
   const [view, setView] = useState<ViewId>('library');
   const [tab, setTab] = useState<TabId>('content');
@@ -502,6 +543,21 @@ export default function App() {
   );
   const [brandKitName, setBrandKitName] = useState('');
   const [selectedKitId, setSelectedKitId] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+
+  useEffect(() => {
+    if (!pendingDelete) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPendingDelete(null);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [pendingDelete]);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -719,17 +775,12 @@ export default function App() {
   };
 
   const handleDeleteSignoff = (item: SignOff, index: number) => {
-    const name = item.label.trim() || t('Sign-off {n}', { n: index + 1 });
-    const confirmed = window.confirm(
-      t('Delete sign-off message “{name}”? Posters that already use it are not changed.', { name }),
-    );
-    if (!confirmed) return;
-    deleteSignoff(item.id);
-    showToast(t('Deleted sign-off message “{name}”.', { name }), 'info');
+    setPendingDelete({ kind: 'signoff', item, index });
   };
 
   const activeSavedRecipient = recipients.find(
     (item) =>
+      item.title === poster.title &&
       item.name === poster.name &&
       item.role === poster.role &&
       (!item.photo || item.photo === poster.photo),
@@ -738,7 +789,7 @@ export default function App() {
   const handleApplyRecipient = (id: string) => {
     const target = recipients.find((item) => item.id === id);
     if (!target) return;
-    const patch: Partial<PosterState> = { name: target.name, role: target.role };
+    const patch: Partial<PosterState> = { title: target.title, name: target.name, role: target.role };
     if (target.photo) patch.photo = target.photo;
     update(patch, `recipient-apply-${id}`, false);
   };
@@ -756,14 +807,7 @@ export default function App() {
   };
 
   const handleDeleteRecipient = (item: Recipient, index: number) => {
-    const firstLine = item.name.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
-    const name = item.label.trim() || firstLine || t('Recipient {n}', { n: index + 1 });
-    const confirmed = window.confirm(
-      t('Delete recipient “{name}”? Posters that already use it are not changed.', { name }),
-    );
-    if (!confirmed) return;
-    deleteRecipient(item.id);
-    showToast(t('Deleted recipient “{name}”.', { name }), 'info');
+    setPendingDelete({ kind: 'recipient', item, index });
   };
 
   const handleQuickStartApply = (
@@ -875,10 +919,32 @@ export default function App() {
   const handleDeleteBrandKit = () => {
     const kit = brandKits.find((item) => item.id === selectedKitId);
     if (!kit) return;
-    const confirmed = window.confirm(t('Delete brand kit “{name}”? Posters that already use it are not changed.', { name: kit.name }));
-    if (!confirmed) return;
-    deleteBrandKit(kit.id);
-    showToast(t('Deleted brand kit “{name}”.', { name: kit.name }), 'info');
+    setPendingDelete({ kind: 'brandKit', kit });
+  };
+
+  const signoffDisplayName = (item: SignOff, index: number) =>
+    item.label.trim() || t('Sign-off {n}', { n: index + 1 });
+  const recipientDisplayName = (item: Recipient, index: number) => {
+    const firstLine = item.name.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
+    return item.label.trim() || formatHonoreeName(item.title, firstLine) || t('Recipient {n}', { n: index + 1 });
+  };
+
+  const confirmPendingDelete = () => {
+    const pending = pendingDelete;
+    if (!pending) return;
+    setPendingDelete(null);
+    if (pending.kind === 'signoff') {
+      const name = signoffDisplayName(pending.item, pending.index);
+      deleteSignoff(pending.item.id);
+      showToast(t('Deleted sign-off message “{name}”.', { name }), 'info');
+    } else if (pending.kind === 'recipient') {
+      const name = recipientDisplayName(pending.item, pending.index);
+      deleteRecipient(pending.item.id);
+      showToast(t('Deleted recipient “{name}”.', { name }), 'info');
+    } else {
+      deleteBrandKit(pending.kit.id);
+      showToast(t('Deleted brand kit “{name}”.', { name: pending.kit.name }), 'info');
+    }
   };
 
   const handleTemplate = (template: TemplateId) => {
@@ -1357,7 +1423,13 @@ export default function App() {
 
   /* ------------------------------- render ------------------------------- */
 
-  const saveLabel = saveError ? t('Storage full') : savedAt ? t('Saved') : t('Autosave on');
+  const saveLabel = saveError
+    ? t('Storage full')
+    : saving
+      ? t('Saving…')
+      : savedAt
+        ? t('Saved')
+        : t('Autosave on');
   const selectedKit = brandKits.find((kit) => kit.id === selectedKitId) ?? brandKits[0];
   // Short, fixed-width badges keep the export button stable across page sizes.
   const pdfSizeShort =
@@ -1369,11 +1441,305 @@ export default function App() {
           ? 'Letter'
           : pdfSizeId.toUpperCase();
 
+  const pendingDeleteCopy = pendingDelete
+    ? pendingDelete.kind === 'signoff'
+      ? {
+          title: t('Delete sign-off message “{name}”?', {
+            name: signoffDisplayName(pendingDelete.item, pendingDelete.index),
+          }),
+        }
+      : pendingDelete.kind === 'recipient'
+        ? {
+            title: t('Delete recipient “{name}”?', {
+              name: recipientDisplayName(pendingDelete.item, pendingDelete.index),
+            }),
+          }
+        : { title: t('Delete brand kit “{name}”?', { name: pendingDelete.kit.name }) }
+    : null;
+
   const handleTopbarDoubleClick = (event: React.MouseEvent<HTMLElement>) => {
     if (!isDesktop) return;
     if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="menu"]')) return;
     void toggleDesktopMaximize();
   };
+
+  const editorSaveState = (
+    <span
+      className={`save-state ${saveError ? 'is-error' : saving ? 'is-saving' : ''}`}
+      title={t('Your work is saved in this browser')}
+      aria-live="polite"
+    >
+      {saveError ? <CircleAlert size={13} /> : saving ? <Loader2 size={13} className="spin" /> : <CircleCheck size={13} />}
+      {saveLabel}
+    </span>
+  );
+
+  const librarySaveState = (
+    <span
+      className={`save-state ${saveError ? 'is-error' : saving ? 'is-saving' : ''}`}
+      title={t('Your posters are saved in this browser')}
+      aria-live="polite"
+    >
+      {saveError ? <CircleAlert size={13} /> : saving ? <Loader2 size={13} className="spin" /> : <CircleCheck size={13} />}
+      {saveLabel}
+    </span>
+  );
+
+  const undoRedoButtons = (
+    <>
+      <button type="button" className="icon-btn" onClick={undo} disabled={!canUndo} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>
+        <Undo2 size={17} />
+      </button>
+      <button type="button" className="icon-btn" onClick={redo} disabled={!canRedo} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>
+        <Redo2 size={17} />
+      </button>
+    </>
+  );
+
+  const exportControl = (
+  <div className="export" ref={exportMenuRef}>
+    <button
+      type="button"
+      className="btn btn--primary export__main"
+      onClick={handleMainExport}
+      disabled={exporting}
+      aria-label={
+        exportFormat === 'pdf'
+          ? t('Export PDF')
+          : exportFormat === 'gif'
+            ? t('Export GIF')
+            : t('Export image')
+      }
+    >
+      {exporting ? (
+        <Loader2 size={16} className="spin" />
+      ) : exportFormat === 'pdf' ? (
+        <FileText size={16} />
+      ) : exportFormat === 'gif' ? (
+        <Film size={16} />
+      ) : (
+        <Download size={16} />
+      )}
+      <span className="export__label">
+        {exporting
+          ? t('Rendering…')
+          : exportFormat === 'pdf'
+            ? t('Export PDF')
+            : t('Export {format}', { format: imageFormatLabel(exportFormat) })}
+      </span>
+      {!exporting ? (
+        <span className="export__badge">
+          {exportFormat === 'pdf' ? pdfSizeShort : exportFormat === 'gif' ? gifDurationLabel : `${exportScale}×`}
+        </span>
+      ) : null}
+    </button>
+    <button
+      type="button"
+      className="export__caret"
+      aria-label={t('Choose export resolution')}
+      aria-haspopup="menu"
+      aria-expanded={exportOpen}
+      onClick={() => setExportOpen((open) => !open)}
+      disabled={exporting}
+    >
+      <ChevronDown size={15} />
+    </button>
+
+    {exportOpen ? (
+      <div className="export__menu" role="menu" aria-label={t('Export')}>
+        <div className="export-group-tabs" role="radiogroup" aria-label={t('Export type')}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={exportFormat !== 'pdf'}
+            className={`export-group-tab ${exportFormat !== 'pdf' ? 'is-active' : ''}`}
+            onClick={() => setExportFormat(lastImageFormat)}
+          >
+            <ImageIcon size={15} />
+            {t('Image')}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={exportFormat === 'pdf'}
+            className={`export-group-tab ${exportFormat === 'pdf' ? 'is-active' : ''}`}
+            onClick={() => setExportFormat('pdf')}
+          >
+            <FileText size={15} />
+            {t('Print · PDF')}
+          </button>
+        </div>
+        {exportFormat !== 'pdf' ? (
+          <>
+        <div className="export__menu-title">{t('Image')}</div>
+        <div className="export-format-tabs" role="radiogroup" aria-label={t('Image format')}>
+          {IMAGE_FORMATS.map((item) => {
+            const active = exportFormat === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={`export-format-tab ${active ? 'is-active' : ''}`}
+                onClick={() => {
+                  setExportFormat(item.id);
+                  setLastImageFormat(item.id);
+                }}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        {exportFormat === 'gif' ? (
+          <div className="export-gif">
+            <div className="export-gif__spec">
+              <span className="export-gif__icon"><Film size={18} /></span>
+              <span>
+                <strong>{t('Animated GIF')}</strong>
+                <small>
+                  {gifSpec.width} × {gifSpec.height} px · {gifSpec.fps} fps · {gifDurationLabel}
+                </small>
+              </span>
+            </div>
+            <p className="export__menu-hint">
+              {poster.motion === 'none'
+                ? t('Choose a motion style in Style → Motion before exporting a GIF.')
+                : t('Uses the {motion} motion and speed from this poster. Keep this tab open while it renders.', {
+                    motion: isKm ? MOTIONS[poster.motion].khmerLabel : MOTIONS[poster.motion].label,
+                  })}
+            </p>
+            <button
+              type="button"
+              className="btn btn--primary export-gif__button"
+              onClick={() => void handleExportGif()}
+              disabled={exporting || poster.motion === 'none'}
+            >
+              {exporting ? <Loader2 size={15} className="spin" /> : <Film size={15} />}
+              {exporting ? t('Rendering…') : t('Export GIF')}
+            </button>
+          </div>
+        ) : RESOLUTIONS.map((option) => {
+          const imageActive = exportScale === option.scale;
+          return (
+            <button
+              key={option.scale}
+              type="button"
+              role="menuitemradio"
+              aria-checked={imageActive}
+              className={`export-option ${imageActive ? 'is-active' : ''}`}
+              onClick={() => {
+                setExportScale(option.scale);
+                const format: ImageFormat = exportFormat;
+                void handleExportImage(option.scale, format);
+              }}
+            >
+              <span className="export-option__radio">
+                <Check size={11} strokeWidth={3} />
+              </span>
+              <span className="export-option__body">
+                <strong>
+                  {t(option.label)} · {option.scale}×
+                </strong>
+                <span>
+                  {artboard.width * option.scale} × {artboard.height * option.scale} px — {t(option.hint)}
+                </span>
+              </span>
+              {option.tag ? <span className="export-option__tag">{t(option.tag)}</span> : null}
+            </button>
+          );
+        })}
+          </>
+        ) : (
+          <>
+        <p className="export__menu-hint">{t('Renders at 300 DPI with bleed and optional crop marks.')}</p>
+        <div className="export-pdf">
+          <div className="export-pdf__row">
+            <span>{t('Page size')}</span>
+            <Select
+              size="sm"
+              ariaLabel={t('Page size')}
+              value={pdfSizeId}
+              onChange={(value) => setPdfSizeId(value as PrintSizeId)}
+              options={PRINT_SIZES.map((size) => ({
+                value: size.id,
+                label: `${size.label} — ${t(size.hintKey)}`,
+              }))}
+            />
+          </div>
+          <div className="export-pdf__row">
+            <span>{t('Bleed')}</span>
+            <Select
+              size="sm"
+              ariaLabel={t('Bleed')}
+              value={String(pdfBleed)}
+              onChange={(value) => setPdfBleed(Number(value) as BleedMm)}
+              options={BLEED_OPTIONS.map((mm) => ({
+                value: String(mm),
+                label: mm === 0 ? t('No bleed') : `${mm} mm`,
+              }))}
+            />
+          </div>
+          <label className={`export-pdf__check ${pdfBleed === 0 ? 'is-disabled' : ''}`}>
+            <input
+              type="checkbox"
+              checked={pdfCropMarks}
+              disabled={pdfBleed === 0}
+              onChange={(event) => setPdfCropMarks(event.target.checked)}
+            />
+            <span>{t('Crop marks')}</span>
+          </label>
+          <button
+            type="button"
+            className="btn btn--primary export-pdf__button"
+            onClick={() => void handleExportPdf()}
+            disabled={exporting}
+          >
+            {exporting ? <Loader2 size={15} className="spin" /> : <FileText size={15} />}
+            {exporting ? t('Rendering…') : t('Export PDF')}
+          </button>
+        </div>
+          </>
+        )}
+        {signoffs.length > 1 ? (
+          <>
+            <div className="export__menu-divider" />
+            <button
+              type="button"
+              className="export-batch-link"
+              onClick={() => {
+                setExportOpen(false);
+                setSignOffOpen(true);
+              }}
+            >
+              <PenLine size={15} />
+              <span>
+                <strong>{t('Export sign-off versions…')}</strong>
+                <em>{t('One poster, {count} sign-off versions', { count: signoffs.length })}</em>
+              </span>
+            </button>
+          </>
+        ) : null}
+        <div className="export__menu-divider" />
+        <button
+          type="button"
+          className="export-batch-link"
+          onClick={() => {
+            setExportOpen(false);
+            setBatchOpen(true);
+          }}
+        >
+          <Users size={15} />
+          <span>
+            <strong>{t('Batch posters…')}</strong>
+            <em>{t('Personalise this design for a list of recipients')}</em>
+          </span>
+        </button>
+      </div>
+    ) : null}
+  </div>
+);
 
   return (
     <div className="app">
@@ -1381,47 +1747,34 @@ export default function App() {
         className={`topbar${isDesktop ? ' electrobun-webkit-app-region-drag' : ''}`}
         onDoubleClick={handleTopbarDoubleClick}
       >
-        <button
-          type="button"
-          className={`brand brand--button${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
-          onClick={goLibrary}
-          title={t('Back to poster library')}
-        >
-          <BrandMark className="brand__mark" />
-          <span className="brand__text">
-            <span className="brand__name">CHOUN POR</span>
-            <span className="brand__sub">
-              <span className="brand__khmer" lang="km">
-                ជូនពរ
-              </span>
-              <span aria-hidden="true">·</span> {t('Khmer Wishing Studio')}
-            </span>
-          </span>
-        </button>
-
-        <nav
-          className={`topbar__nav${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
-          aria-label={t('Pages')}
-        >
+        {view === 'library' ? (
           <button
             type="button"
-            className={view === 'library' ? 'is-active' : ''}
-            aria-current={view === 'library' ? 'page' : undefined}
+            className={`brand brand--button${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
+            onClick={goLibrary}
+            title={t('Back to poster library')}
+          >
+            <BrandMark className="brand__mark" />
+            <span className="brand__text">
+              <span className="brand__name">CHOUN POR</span>
+              <span className="brand__sub">
+                <span className="brand__khmer" lang="km">
+                  ជូនពរ
+                </span>
+                <span aria-hidden="true">·</span> {t('Khmer Wishing Studio')}
+              </span>
+            </span>
+          </button>
+        ) : view === 'editor' && !compactStage ? (
+          <button
+            type="button"
+            className={`back-link topbar__back${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
             onClick={goLibrary}
           >
-            {t('Posters')}
-            <span className="nav-count">{instances.length}</span>
+            <ArrowLeft size={14} />
+            {t('All posters')}
           </button>
-          <button
-            type="button"
-            className={view === 'info' ? 'is-active' : ''}
-            aria-current={view === 'info' ? 'page' : undefined}
-            onClick={() => goInfo()}
-          >
-            {t('Info')}
-            <span className="nav-count">{signoffs.length + recipients.length}</span>
-          </button>
-        </nav>
+        ) : null}
 
         <div className={`topbar__actions${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
           <button
@@ -1448,272 +1801,15 @@ export default function App() {
           ) : null}
 
           {view === 'editor' ? (
-            <>
-          <button type="button" className="icon-btn" onClick={undo} disabled={!canUndo} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>
-            <Undo2 size={17} />
-          </button>
-          <button type="button" className="icon-btn" onClick={redo} disabled={!canRedo} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>
-            <Redo2 size={17} />
-          </button>
-
-          <span className={`save-state ${saveError ? 'is-error' : ''}`} title={t('Your work is saved in this browser')}>
-            {saveError ? <CircleAlert size={13} /> : <CircleCheck size={13} />}
-            {saveLabel}
-          </span>
-
-          <button type="button" className="btn btn--ghost" onClick={handleReset} title={t('Reset the whole project')}>
-            <RotateCcw size={15} />
-            {t('Reset')}
-          </button>
-
-          <div className="export" ref={exportMenuRef}>
-            <button
-              type="button"
-              className="btn btn--primary export__main"
-              onClick={handleMainExport}
-              disabled={exporting}
-              aria-label={
-                exportFormat === 'pdf'
-                  ? t('Export PDF')
-                  : exportFormat === 'gif'
-                    ? t('Export GIF')
-                    : t('Export image')
-              }
-            >
-              {exporting ? (
-                <Loader2 size={16} className="spin" />
-              ) : exportFormat === 'pdf' ? (
-                <FileText size={16} />
-              ) : exportFormat === 'gif' ? (
-                <Film size={16} />
-              ) : (
-                <Download size={16} />
-              )}
-              <span className="export__label">
-                {exporting
-                  ? t('Rendering…')
-                  : exportFormat === 'pdf'
-                    ? t('Export PDF')
-                    : t('Export {format}', { format: imageFormatLabel(exportFormat) })}
-              </span>
-              {!exporting ? (
-                <span className="export__badge">
-                  {exportFormat === 'pdf' ? pdfSizeShort : exportFormat === 'gif' ? gifDurationLabel : `${exportScale}×`}
-                </span>
-              ) : null}
-            </button>
-            <button
-              type="button"
-              className="export__caret"
-              aria-label={t('Choose export resolution')}
-              aria-haspopup="menu"
-              aria-expanded={exportOpen}
-              onClick={() => setExportOpen((open) => !open)}
-              disabled={exporting}
-            >
-              <ChevronDown size={15} />
-            </button>
-
-            {exportOpen ? (
-              <div className="export__menu" role="menu" aria-label={t('Export')}>
-                <div className="export-group-tabs" role="radiogroup" aria-label={t('Export type')}>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={exportFormat !== 'pdf'}
-                    className={`export-group-tab ${exportFormat !== 'pdf' ? 'is-active' : ''}`}
-                    onClick={() => setExportFormat(lastImageFormat)}
-                  >
-                    <ImageIcon size={15} />
-                    {t('Image')}
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={exportFormat === 'pdf'}
-                    className={`export-group-tab ${exportFormat === 'pdf' ? 'is-active' : ''}`}
-                    onClick={() => setExportFormat('pdf')}
-                  >
-                    <FileText size={15} />
-                    {t('Print · PDF')}
-                  </button>
-                </div>
-                {exportFormat !== 'pdf' ? (
-                  <>
-                <div className="export__menu-title">{t('Image')}</div>
-                <div className="export-format-tabs" role="radiogroup" aria-label={t('Image format')}>
-                  {IMAGE_FORMATS.map((item) => {
-                    const active = exportFormat === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        className={`export-format-tab ${active ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setExportFormat(item.id);
-                          setLastImageFormat(item.id);
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                {exportFormat === 'gif' ? (
-                  <div className="export-gif">
-                    <div className="export-gif__spec">
-                      <span className="export-gif__icon"><Film size={18} /></span>
-                      <span>
-                        <strong>{t('Animated GIF')}</strong>
-                        <small>
-                          {gifSpec.width} × {gifSpec.height} px · {gifSpec.fps} fps · {gifDurationLabel}
-                        </small>
-                      </span>
-                    </div>
-                    <p className="export__menu-hint">
-                      {poster.motion === 'none'
-                        ? t('Choose a motion style in Style → Motion before exporting a GIF.')
-                        : t('Uses the {motion} motion and speed from this poster. Keep this tab open while it renders.', {
-                            motion: isKm ? MOTIONS[poster.motion].khmerLabel : MOTIONS[poster.motion].label,
-                          })}
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn--primary export-gif__button"
-                      onClick={() => void handleExportGif()}
-                      disabled={exporting || poster.motion === 'none'}
-                    >
-                      {exporting ? <Loader2 size={15} className="spin" /> : <Film size={15} />}
-                      {exporting ? t('Rendering…') : t('Export GIF')}
-                    </button>
-                  </div>
-                ) : RESOLUTIONS.map((option) => {
-                  const imageActive = exportScale === option.scale;
-                  return (
-                    <button
-                      key={option.scale}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={imageActive}
-                      className={`export-option ${imageActive ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setExportScale(option.scale);
-                        const format: ImageFormat = exportFormat;
-                        void handleExportImage(option.scale, format);
-                      }}
-                    >
-                      <span className="export-option__radio">
-                        <Check size={11} strokeWidth={3} />
-                      </span>
-                      <span className="export-option__body">
-                        <strong>
-                          {t(option.label)} · {option.scale}×
-                        </strong>
-                        <span>
-                          {artboard.width * option.scale} × {artboard.height * option.scale} px — {t(option.hint)}
-                        </span>
-                      </span>
-                      {option.tag ? <span className="export-option__tag">{t(option.tag)}</span> : null}
-                    </button>
-                  );
-                })}
-                  </>
-                ) : (
-                  <>
-                <p className="export__menu-hint">{t('Renders at 300 DPI with bleed and optional crop marks.')}</p>
-                <div className="export-pdf">
-                  <div className="export-pdf__row">
-                    <span>{t('Page size')}</span>
-                    <Select
-                      size="sm"
-                      ariaLabel={t('Page size')}
-                      value={pdfSizeId}
-                      onChange={(value) => setPdfSizeId(value as PrintSizeId)}
-                      options={PRINT_SIZES.map((size) => ({
-                        value: size.id,
-                        label: `${size.label} — ${t(size.hintKey)}`,
-                      }))}
-                    />
-                  </div>
-                  <div className="export-pdf__row">
-                    <span>{t('Bleed')}</span>
-                    <Select
-                      size="sm"
-                      ariaLabel={t('Bleed')}
-                      value={String(pdfBleed)}
-                      onChange={(value) => setPdfBleed(Number(value) as BleedMm)}
-                      options={BLEED_OPTIONS.map((mm) => ({
-                        value: String(mm),
-                        label: mm === 0 ? t('No bleed') : `${mm} mm`,
-                      }))}
-                    />
-                  </div>
-                  <label className={`export-pdf__check ${pdfBleed === 0 ? 'is-disabled' : ''}`}>
-                    <input
-                      type="checkbox"
-                      checked={pdfCropMarks}
-                      disabled={pdfBleed === 0}
-                      onChange={(event) => setPdfCropMarks(event.target.checked)}
-                    />
-                    <span>{t('Crop marks')}</span>
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn--primary export-pdf__button"
-                    onClick={() => void handleExportPdf()}
-                    disabled={exporting}
-                  >
-                    {exporting ? <Loader2 size={15} className="spin" /> : <FileText size={15} />}
-                    {exporting ? t('Rendering…') : t('Export PDF')}
-                  </button>
-                </div>
-                  </>
-                )}
-                {signoffs.length > 1 ? (
-                  <>
-                    <div className="export__menu-divider" />
-                    <button
-                      type="button"
-                      className="export-batch-link"
-                      onClick={() => {
-                        setExportOpen(false);
-                        setSignOffOpen(true);
-                      }}
-                    >
-                      <PenLine size={15} />
-                      <span>
-                        <strong>{t('Export sign-off versions…')}</strong>
-                        <em>{t('One poster, {count} sign-off versions', { count: signoffs.length })}</em>
-                      </span>
-                    </button>
-                  </>
-                ) : null}
-                <div className="export__menu-divider" />
-                <button
-                  type="button"
-                  className="export-batch-link"
-                  onClick={() => {
-                    setExportOpen(false);
-                    setBatchOpen(true);
-                  }}
-                >
-                  <Users size={15} />
-                  <span>
-                    <strong>{t('Batch posters…')}</strong>
-                    <em>{t('Personalise this design for a list of recipients')}</em>
-                  </span>
-                </button>
-              </div>
-            ) : null}
-          </div>
-            </>
+            compactStage ? (
+              <>
+                {undoRedoButtons}
+                {editorSaveState}
+                {exportControl}
+              </>
+            ) : null
           ) : (
-            <span className={`save-state ${saveError ? 'is-error' : ''}`} title={t('Your posters are saved in this browser')}>
-              {saveError ? <CircleAlert size={13} /> : <CircleCheck size={13} />}
-              {saveLabel}
-            </span>
+            librarySaveState
           )}
         </div>
         <WindowControls />
@@ -1811,12 +1907,6 @@ export default function App() {
               ))}
             </div>
 
-            <div className="panel__context">
-              <div>
-                <h2>{isKm ? TAB_DETAILS[tab].khmer : t(TAB_DETAILS[tab].title)}</h2>
-                <span lang={isKm ? 'en' : 'km'}>{isKm ? TAB_DETAILS[tab].title : TAB_DETAILS[tab].khmer}</span>
-              </div>
-            </div>
           </div>
 
           <div className="panel__body" ref={panelBodyRef}>
@@ -1926,22 +2016,14 @@ export default function App() {
                   active={contentGroup}
                   onChange={setContentGroup}
                   label={t('Message sections')}
-                />
-
-                <section
-                  className="control-group-panel"
-                  role="tabpanel"
-                  id={`control-panel-${contentGroup}`}
-                  aria-labelledby={`control-tab-${contentGroup}`}
                 >
-                  {CONTENT_GROUPS.filter((group) => group.id === contentGroup).map((group) => (
-                    <div className="control-group-panel__head" key={group.id}>
-                      <h3>{isKm ? group.khmer : t(group.title)}</h3>
-                      <p>{t(group.hint)}</p>
-                    </div>
-                  ))}
-
-                  <div className="message-fields message-fields--grouped">
+                  <section
+                    className="control-group-panel"
+                    role="tabpanel"
+                    id={`control-panel-${contentGroup}`}
+                    aria-labelledby={`control-tab-${contentGroup}`}
+                  >
+                    <div className="message-fields message-fields--grouped">
                     {contentGroup === 'occasion' ? (
                       <>
                         <Field
@@ -1987,7 +2069,7 @@ export default function App() {
                           <div className="info-library__head">
                             <span
                               className="info-library__title"
-                              title={t('Saved recipients are shared across all posters. Pick one to fill the portrait, name and title, or manage the list.')}
+                              title={t('Saved recipients are shared across all posters. Pick one to fill the portrait, title, name and position, or manage the list.')}
                             >
                               <strong>{t('Saved recipients')}</strong>
                               <Info size={13} aria-hidden="true" />
@@ -2016,9 +2098,9 @@ export default function App() {
                                     value: item.id,
                                     label:
                                       item.label.trim() ||
-                                      firstLine ||
+                                      formatHonoreeName(item.title, firstLine) ||
                                       t('Recipient {n}', { n: index + 1 }),
-                                    title: [item.name, item.role]
+                                    title: [formatHonoreeName(item.title, item.name), item.role]
                                       .filter((part) => part.trim())
                                       .join('\n'),
                                   };
@@ -2047,6 +2129,20 @@ export default function App() {
                         </Field>
 
                         <Field
+                          group
+                          label="Title"
+                          khmer="គោរមងារ"
+                          meta={<span>{t('Optional · leave blank to hide')}</span>}
+                        >
+                          <TitleSelect
+                            key={activeId}
+                            value={poster.title}
+                            ariaLabel={t('Title')}
+                            onChange={(value) => update({ title: value }, 'title', false)}
+                          />
+                        </Field>
+
+                        <Field
                           label="Honoree name"
                           khmer="ឈ្មោះបុគ្គលគោរព"
                           meta={<span>{t('{count} characters', { count: poster.name.length })}</span>}
@@ -2057,12 +2153,12 @@ export default function App() {
                             rows={2}
                             value={poster.name}
                             onChange={(event) => setTextField('name', event.target.value)}
-                            placeholder="ឯកឧត្តម / លោក / លោកស្រី…"
+                            placeholder="សុខ ចន្ទរស្មី…"
                           />
                         </Field>
 
                         <Field
-                          label="Title or position"
+                          label="Position"
                           khmer="តំណែង"
                           meta={<span>{t('{count} characters', { count: poster.role.length })}</span>}
                         >
@@ -2138,7 +2234,7 @@ export default function App() {
 
                         <Field
                           label="Sign-off / footer"
-                          khmer="ហត្ថលេខា"
+                          khmer="សារបញ្ចប់ / ផ្នែកខាងក្រោម"
                           meta={<span>{t('{count} characters', { count: poster.footer.length })}</span>}
                         >
                           <textarea
@@ -2154,30 +2250,23 @@ export default function App() {
                     ) : null}
                   </div>
                 </section>
+                </ControlGroupTabs>
               </>
             ) : null}
 
             {tab === 'style' ? (
-              <>
-                <ControlGroupTabs
-                  groups={STYLE_GROUPS}
-                  active={styleGroup}
-                  onChange={setStyleGroup}
-                  label={t('Style sections')}
-                />
-
+              <ControlGroupTabs
+                groups={STYLE_GROUPS}
+                active={styleGroup}
+                onChange={setStyleGroup}
+                label={t('Style sections')}
+              >
                 <div
                   className="control-group-panel control-group-panel--sections"
                   role="tabpanel"
                   id={`control-panel-${styleGroup}`}
                   aria-labelledby={`control-tab-${styleGroup}`}
                 >
-                  {STYLE_GROUPS.filter((group) => group.id === styleGroup).map((group) => (
-                    <div className="control-group-panel__head" key={group.id}>
-                      <h3>{isKm ? group.khmer : t(group.title)}</h3>
-                      <p>{t(group.hint)}</p>
-                    </div>
-                  ))}
                 <Section
                   title="Artboard"
                   khmer="ទំហំផ្ទាំង"
@@ -2516,7 +2605,7 @@ export default function App() {
                     <span>{t('No added shadow')}</span>
                     <span>{t('Deep')}</span>
                   </div>
-                  <div style={{ marginTop: 14 }}>
+                  <div style={{ marginTop: 16 }}>
                     <ToggleRow
                       title={t('Text shadow')}
                       hint={t('A tight shadow for lettering; uses the strength above.')}
@@ -2704,7 +2793,7 @@ export default function App() {
                   </div>
                 </Section>
                 </div>
-              </>
+              </ControlGroupTabs>
             ) : null}
 
             {tab === 'photo' ? (
@@ -2714,20 +2803,13 @@ export default function App() {
                   active={portraitGroup}
                   onChange={setPortraitGroup}
                   label={t('Portrait sections')}
-                />
-
-                <div
-                  className="control-group-panel control-group-panel--sections"
-                  role="tabpanel"
-                  id={`control-panel-${portraitGroup}`}
-                  aria-labelledby={`control-tab-${portraitGroup}`}
                 >
-                  {PORTRAIT_GROUPS.filter((group) => group.id === portraitGroup).map((group) => (
-                    <div className="control-group-panel__head" key={group.id}>
-                      <h3>{isKm ? group.khmer : t(group.title)}</h3>
-                      <p>{t(group.hint)}</p>
-                    </div>
-                  ))}
+                  <div
+                    className="control-group-panel control-group-panel--sections"
+                    role="tabpanel"
+                    id={`control-panel-${portraitGroup}`}
+                    aria-labelledby={`control-tab-${portraitGroup}`}
+                  >
                 <Section title="Portrait" khmer="រូបថត" hidden={portraitGroup !== 'photo'} hideHead>
                   <input
                     ref={photoInputRef}
@@ -2893,7 +2975,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div style={{ marginTop: 12 }}>
+                  <div style={{ marginTop: 16 }}>
                     <ToggleRow
                       title={t('Show seal or logo')}
                       hint={t('Turn off for a clean sign-off.')}
@@ -2902,7 +2984,8 @@ export default function App() {
                     />
                   </div>
                 </Section>
-                </div>
+                  </div>
+                </ControlGroupTabs>
 
                 <div className="privacy-note">
                   <ShieldCheck size={15} />
@@ -2914,22 +2997,11 @@ export default function App() {
             ) : null}
           </div>
 
-          <div className="panel__foot">
-            <Sparkles size={14} />
-            <span>
-              {t('Changes save automatically. Press')} <kbd>Ctrl</kbd> + <kbd>Z</kbd> {t('to undo.')}
-            </span>
-          </div>
         </aside>
 
         <main className="stage">
           <div className="stage__bar">
             <div className="stage__identity">
-              <button type="button" className="back-link stage__back" onClick={goLibrary}>
-                <ArrowLeft size={14} />
-                {t('All posters')}
-              </button>
-              <span className="workspace__divider stage__divider" aria-hidden="true" />
               <div className="stage__title">
                 <span className="dot" />
                 <span className="stage__live">{t('Live preview')}</span>
@@ -2937,7 +3009,63 @@ export default function App() {
                 <strong className="stage__name">{activeInstance.name}</strong>
                 <span className="stage__template">· {isKm ? templateInfo.khmerName : templateInfo.name}</span>
               </div>
+              {!compactStage ? (
+                <>
+                  <span className="workspace__divider stage__divider" aria-hidden="true" />
+                  {editorSaveState}
+                </>
+              ) : null}
             </div>
+            {!compactStage ? (
+              <div className="stage__actions">
+                <div className="stage__tools">{undoRedoButtons}</div>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={handleReset}
+                  title={t('Reset the whole project')}
+                  aria-label={t('Reset')}
+                >
+                  <RotateCcw size={15} />
+                </button>
+                {exportControl}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="stage__canvas" ref={canvasRef}>
+            <div className="poster-viewport">
+              <div
+                className="poster-shell"
+                style={{
+                  width: `${shellWidth}px`,
+                  height: `${shellHeight}px`,
+                  visibility: previewScale > 0 ? 'visible' : 'hidden',
+                }}
+              >
+                <div className="poster-scale" style={{ width: `${artboard.width}px`, height: `${artboard.height}px`, transform: `scale(${previewScale})` }}>
+                  <PosterRenderer
+                    poster={poster}
+                    logoUrl={poster.logo}
+                    interactive
+                    animated={poster.motion !== 'none'}
+                    paused={!motionPlaying}
+                    onPhotoPointerDown={handlePhotoPointerDown}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="stage__foot">
+            <span className="stage__tip">
+              <Move size={13} />
+              {zoom > 1.001
+                ? t('Zoomed in — scroll to pan, or press Fit to see the whole poster')
+                : poster.photoZoom > 1.01
+                  ? t('Drag the portrait on the poster to reposition it')
+                  : t('Zoom the portrait in to drag and reposition it')}
+            </span>
             <div className="zoom" aria-label={t('Preview scale on screen')}>
               <button
                 type="button"
@@ -2991,41 +3119,7 @@ export default function App() {
                 1:1
               </button>
             </div>
-          </div>
 
-          <div className="stage__canvas" ref={canvasRef}>
-            <div className="poster-viewport">
-              <div
-                className="poster-shell"
-                style={{
-                  width: `${shellWidth}px`,
-                  height: `${shellHeight}px`,
-                  visibility: previewScale > 0 ? 'visible' : 'hidden',
-                }}
-              >
-                <div className="poster-scale" style={{ width: `${artboard.width}px`, height: `${artboard.height}px`, transform: `scale(${previewScale})` }}>
-                  <PosterRenderer
-                    poster={poster}
-                    logoUrl={poster.logo}
-                    interactive
-                    animated={poster.motion !== 'none'}
-                    paused={!motionPlaying}
-                    onPhotoPointerDown={handlePhotoPointerDown}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="stage__foot">
-            <span className="stage__tip">
-              <Move size={13} />
-              {zoom > 1.001
-                ? t('Zoomed in — scroll to pan, or press Fit to see the whole poster')
-                : poster.photoZoom > 1.01
-                  ? t('Drag the portrait on the poster to reposition it')
-                  : t('Zoom the portrait in to drag and reposition it')}
-            </span>
             <span className="stage__spec">
               <span>{artboard.width} × {artboard.height} px</span>
               <span className="dot" />
@@ -3106,6 +3200,49 @@ export default function App() {
           <button type="button" className="btn btn--sm btn--soft" onClick={() => gifCancelRef.current?.abort()}>
             {t('Cancel')}
           </button>
+        </div>
+      ) : null}
+
+      {pendingDeleteCopy ? (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPendingDelete(null);
+          }}
+        >
+          <div
+            className="modal library__delete-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-delete-title"
+          >
+            <div className="modal__head">
+              <div className="modal__title">
+                <span className="modal__icon modal__icon--danger"><AlertTriangle size={19} /></span>
+                <div>
+                  <h2 id="confirm-delete-title">{pendingDeleteCopy.title}</h2>
+                  <p>{t('Posters that already use it are not changed.')}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="icon-btn modal__close"
+                onClick={() => setPendingDelete(null)}
+                aria-label={t('Close')}
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <div className="modal__foot">
+              <button type="button" className="btn btn--ghost" onClick={() => setPendingDelete(null)} autoFocus>
+                {t('Cancel')}
+              </button>
+              <button type="button" className="btn btn--danger" onClick={confirmPendingDelete}>
+                <Trash2 size={15} />
+                {t('Delete')}
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
 

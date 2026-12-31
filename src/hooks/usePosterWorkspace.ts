@@ -17,6 +17,7 @@ import {
   TEMPLATES,
   DEFAULT_DECORATION,
   normalizeDecoration,
+  splitHonorificTitle,
   TEXT_ROLE_OPTIONS,
   type BrandKit,
   type BorderId,
@@ -28,19 +29,18 @@ import {
   type TextOrderId,
   type TextRole,
 } from '../data/presets';
+import { isDesktop } from '../platform';
 import {
+  LEGACY_WORKSPACE_KEYS,
+  WORKSPACE_STORAGE_KEY,
+  clearLocalStorageCopies,
   loadWorkspaceFromDb,
   requestPersistentStorage,
   saveWorkspaceToDb,
 } from '../lib/workspaceStore';
 
-const STORAGE_KEY = 'chounpor-wishing-studio:v3';
-// Saves made under the app's previous names/schema versions are adopted automatically.
-const LEGACY_KEYS = [
-  'chounpor-wishing-studio:v2',
-  'sovann-wishing-studio:v2',
-  'sovann-wishing-studio:v1',
-] as const;
+const STORAGE_KEY = WORKSPACE_STORAGE_KEY;
+const LEGACY_KEYS = LEGACY_WORKSPACE_KEYS;
 const MAX_HISTORY = 50;
 const COALESCE_MS = 700;
 export const MAX_INSTANCES = 24;
@@ -56,15 +56,6 @@ export interface WorkspaceBackup {
   brandKits?: BrandKit[];
   signoffs?: SignOff[];
   recipients?: Recipient[];
-}
-
-function clearLocalStorageCopies() {
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-    for (const key of LEGACY_KEYS) window.localStorage.removeItem(key);
-  } catch {
-    // ignore blocked storage
-  }
 }
 
 export interface PosterInstance {
@@ -110,7 +101,7 @@ type Action =
   | { type: 'deleteSignoff'; id: string }
   | { type: 'addSignoffs'; signoffs: SignOff[] }
   | { type: 'addRecipient'; recipient: Recipient }
-  | { type: 'updateRecipient'; id: string; patch: Partial<Pick<Recipient, 'label' | 'photo' | 'name' | 'role'>> }
+  | { type: 'updateRecipient'; id: string; patch: Partial<Pick<Recipient, 'label' | 'photo' | 'title' | 'name' | 'role'>> }
   | { type: 'deleteRecipient'; id: string }
   | { type: 'addRecipients'; recipients: Recipient[] };
 
@@ -211,11 +202,13 @@ function sanitizeRecipients(raw: unknown): Recipient[] {
     let id = typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 80) : `recipient-${index + 1}`;
     while (usedIds.has(id)) id = `${id}-${index + 1}`;
     usedIds.add(id);
+    const { title, name } = splitHonorificTitle(item.title, item.name);
     recipients.push({
       id,
       label: typeof item.label === 'string' ? item.label.slice(0, 60) : '',
       photo: typeof item.photo === 'string' && item.photo ? item.photo : null,
-      name: typeof item.name === 'string' ? item.name : '',
+      title,
+      name,
       role: typeof item.role === 'string' ? item.role : '',
     });
   });
@@ -230,18 +223,19 @@ function deriveRecipientsFromRawInstances(rawInstances: unknown[]): Recipient[] 
     if (!entry || typeof entry !== 'object') continue;
     const poster = (entry as { poster?: unknown }).poster;
     if (!poster || typeof poster !== 'object') continue;
-    const value = poster as { photo?: unknown; name?: unknown; role?: unknown };
+    const value = poster as { photo?: unknown; title?: unknown; name?: unknown; role?: unknown };
     const photo = typeof value.photo === 'string' && value.photo ? value.photo : null;
-    const name = typeof value.name === 'string' ? value.name : '';
+    const { title, name } = splitHonorificTitle(value.title, value.name);
     const role = typeof value.role === 'string' ? value.role : '';
-    if (!name.trim() && !role.trim()) continue;
-    const key = `${photo ?? ''}\u0000${name}\u0000${role}`;
+    if (!name.trim() && !title.trim() && !role.trim()) continue;
+    const key = `${photo ?? ''}\u0000${title}\u0000${name}\u0000${role}`;
     if (seen.has(key)) continue;
     seen.add(key);
     recipients.push({
       id: `recipient-${recipients.length + 1}`,
       label: '',
       photo,
+      title,
       name,
       role,
     });
@@ -312,6 +306,10 @@ function sanitizePoster(raw: unknown): PosterState {
   const motion = typeof value.motion === 'string' && Object.hasOwn(MOTIONS, value.motion)
     ? (value.motion as MotionId)
     : DEFAULT_STATE.motion;
+  const honoree = splitHonorificTitle(
+    typeof value.title === 'string' ? value.title : value.name === undefined ? DEFAULT_STATE.title : undefined,
+    typeof value.name === 'string' ? value.name : DEFAULT_STATE.name,
+  );
   return {
     template,
     layout: value.layout && Object.hasOwn(LAYOUTS, value.layout) ? value.layout : TEMPLATES[template].layout,
@@ -327,7 +325,8 @@ function sanitizePoster(raw: unknown): PosterState {
     kicker: typeof value.kicker === 'string' ? value.kicker : DEFAULT_STATE.kicker,
     headline: typeof value.headline === 'string' ? value.headline : DEFAULT_STATE.headline,
     salutation: typeof value.salutation === 'string' ? value.salutation : DEFAULT_STATE.salutation,
-    name: typeof value.name === 'string' ? value.name : DEFAULT_STATE.name,
+    title: honoree.title,
+    name: honoree.name,
     role: typeof value.role === 'string' ? value.role : DEFAULT_STATE.role,
     message: typeof value.message === 'string' ? value.message : DEFAULT_STATE.message,
     footer: typeof value.footer === 'string' ? value.footer : DEFAULT_STATE.footer,
@@ -501,7 +500,23 @@ function sanitizeWorkspace(raw: unknown): WorkspaceState | null {
   };
 }
 
+function createFreshWorkspace(): WorkspaceState {
+  const first: PosterInstance = { id: makeId(), name: 'Poster 1', poster: DEFAULT_STATE };
+  return {
+    instances: [first],
+    activeId: first.id,
+    histories: {},
+    brandKits: [],
+    signoffs: DEFAULT_SIGNOFFS.map((item) => ({ ...item })),
+    recipients: DEFAULT_RECIPIENTS.map((item) => ({ ...item })),
+  };
+}
+
 function loadWorkspace(): WorkspaceState {
+  // Desktop keeps its workspace in SQLite only; it starts with a fresh
+  // in-memory workspace until the main process hydrates it.
+  if (isDesktop) return createFreshWorkspace();
+
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored) {
@@ -530,11 +545,12 @@ function loadWorkspace(): WorkspaceState {
       const signoffs = poster.footer.trim()
         ? [{ id: 'signoff-1', label: '', text: poster.footer }]
         : DEFAULT_SIGNOFFS.map((item) => ({ ...item }));
-      const recipients = poster.name.trim() || poster.role.trim()
+      const recipients = poster.title.trim() || poster.name.trim() || poster.role.trim()
         ? [{
             id: 'recipient-1',
             label: '',
             photo: poster.photo,
+            title: poster.title,
             name: poster.name,
             role: poster.role,
           }]
@@ -545,15 +561,7 @@ function loadWorkspace(): WorkspaceState {
     }
   }
 
-  const first: PosterInstance = { id: makeId(), name: 'Poster 1', poster: DEFAULT_STATE };
-  return {
-    instances: [first],
-    activeId: first.id,
-    histories: {},
-    brandKits: [],
-    signoffs: DEFAULT_SIGNOFFS.map((item) => ({ ...item })),
-    recipients: DEFAULT_RECIPIENTS.map((item) => ({ ...item })),
-  };
+  return createFreshWorkspace();
 }
 
 /* ------------------------------------------------------------------ */
@@ -860,6 +868,7 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
             id: action.recipient.id,
             label: action.recipient.label.slice(0, 60),
             photo: action.recipient.photo,
+            title: action.recipient.title,
             name: action.recipient.name,
             role: action.recipient.role,
           },
@@ -873,13 +882,20 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
         if (item.id !== action.id) return item;
         const label = action.patch.label !== undefined ? action.patch.label.slice(0, 60) : item.label;
         const photo = action.patch.photo !== undefined ? action.patch.photo : item.photo;
+        const title = action.patch.title !== undefined ? action.patch.title : item.title;
         const name = action.patch.name !== undefined ? action.patch.name : item.name;
         const role = action.patch.role !== undefined ? action.patch.role : item.role;
-        if (label === item.label && photo === item.photo && name === item.name && role === item.role) {
+        if (
+          label === item.label &&
+          photo === item.photo &&
+          title === item.title &&
+          name === item.name &&
+          role === item.role
+        ) {
           return item;
         }
         changed = true;
-        return { ...item, label, photo, name, role };
+        return { ...item, label, photo, title, name, role };
       });
       return changed ? { ...state, recipients } : state;
     }
@@ -970,9 +986,9 @@ export function usePosterWorkspace() {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  // Adopt the IndexedDB copy when present. On first run after upgrading from
-  // localStorage, copy the existing workspace into IndexedDB and free the old
-  // (small) localStorage quota.
+  // Adopt the stored copy when present. On first run after upgrading from
+  // localStorage, copy the existing workspace into persistence and free the
+  // old (small) localStorage quota. On desktop this migrates IndexedDB to SQLite.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -994,14 +1010,14 @@ export function usePosterWorkspace() {
               recipients: current.recipients,
               savedAt: Date.now(),
             });
-            clearLocalStorageCopies();
+            if (!isDesktop) clearLocalStorageCopies();
             void requestPersistentStorage();
           } catch {
-            // IndexedDB unavailable; autosave falls back to localStorage.
+            // Persistent storage unavailable; web builds fall back to localStorage.
           }
         }
       } catch {
-        // IndexedDB unavailable or blocked; keep the localStorage copy.
+        // Storage unavailable or blocked; keep the in-memory workspace.
       } finally {
         if (!cancelled) setHydrated(true);
       }
@@ -1160,14 +1176,14 @@ export function usePosterWorkspace() {
 
       const recipientRoom = MAX_RECIPIENTS - state.recipients.length;
       const recipientKeys = new Set(
-        state.recipients.map((item) => `${item.photo ?? ''}\u0000${item.name}\u0000${item.role}`),
+        state.recipients.map((item) => `${item.photo ?? ''}\u0000${item.title}\u0000${item.name}\u0000${item.role}`),
       );
       const recipientIds = new Set(state.recipients.map((item) => item.id));
       const incomingRecipients: Recipient[] = [];
       if (recipientRoom > 0) {
         for (const recipient of parsed.recipients) {
           if (incomingRecipients.length >= recipientRoom) break;
-          const key = `${recipient.photo ?? ''}\u0000${recipient.name}\u0000${recipient.role}`;
+          const key = `${recipient.photo ?? ''}\u0000${recipient.title}\u0000${recipient.name}\u0000${recipient.role}`;
           if (recipientKeys.has(key)) continue;
           let id = makeId();
           while (recipientIds.has(id)) id = makeId();
@@ -1254,9 +1270,9 @@ export function usePosterWorkspace() {
   const deleteSignoff = useCallback((id: string) => dispatch({ type: 'deleteSignoff', id }), []);
 
   const addRecipient = useCallback(
-    (label = '', photo: string | null = null, name = '', role = ''): Recipient | null => {
+    (label = '', photo: string | null = null, title = '', name = '', role = ''): Recipient | null => {
       if (state.recipients.length >= MAX_RECIPIENTS) return null;
-      const recipient: Recipient = { id: makeId(), label: label.slice(0, 60), photo, name, role };
+      const recipient: Recipient = { id: makeId(), label: label.slice(0, 60), photo, title, name, role };
       dispatch({ type: 'addRecipient', recipient });
       return recipient;
     },
@@ -1266,7 +1282,7 @@ export function usePosterWorkspace() {
   const updateRecipient = useCallback(
     (
       id: string,
-      patch: Partial<Pick<Recipient, 'label' | 'photo' | 'name' | 'role'>>,
+      patch: Partial<Pick<Recipient, 'label' | 'photo' | 'title' | 'name' | 'role'>>,
     ) => {
       dispatch({ type: 'updateRecipient', id, patch });
     },
@@ -1324,6 +1340,7 @@ export function useAutoSave(
 ) {
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [saveError, setSaveError] = useState(false);
+  const [saving, setSaving] = useState(false);
   const firstRun = useRef(true);
 
   useEffect(() => {
@@ -1333,24 +1350,42 @@ export function useAutoSave(
       return;
     }
     setSaveError(false);
+    setSaving(true);
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
-        const payload = { version: BACKUP_VERSION, activeId, instances, brandKits, signoffs, recipients, savedAt: Date.now() };
+        const savedAt = Date.now();
+        const payload = { version: BACKUP_VERSION, activeId, instances, brandKits, signoffs, recipients, savedAt };
         try {
           await saveWorkspaceToDb(payload);
-          clearLocalStorageCopies();
-          if (!cancelled) setSavedAt(Date.now());
+          if (!isDesktop) clearLocalStorageCopies();
+          if (!cancelled) {
+            setSavedAt(Date.now());
+            setSaving(false);
+          }
         } catch {
-          // Fall back to localStorage when IndexedDB is unavailable (private mode, old browser).
+          if (isDesktop) {
+            if (!cancelled) {
+              setSaveError(true);
+              setSaving(false);
+            }
+            return;
+          }
+          // Fall back to localStorage in the browser when persistent storage is unavailable.
           try {
             window.localStorage.setItem(
               STORAGE_KEY,
-              JSON.stringify({ version: BACKUP_VERSION, activeId, instances, brandKits, signoffs, recipients }),
+              JSON.stringify({ version: BACKUP_VERSION, activeId, instances, brandKits, signoffs, recipients, savedAt }),
             );
-            if (!cancelled) setSavedAt(Date.now());
+            if (!cancelled) {
+              setSavedAt(Date.now());
+              setSaving(false);
+            }
           } catch {
-            if (!cancelled) setSaveError(true);
+            if (!cancelled) {
+              setSaveError(true);
+              setSaving(false);
+            }
           }
         }
       })();
@@ -1361,7 +1396,7 @@ export function useAutoSave(
     };
   }, [instances, activeId, brandKits, signoffs, recipients, hydrated]);
 
-  return { savedAt, saveError };
+  return { savedAt, saveError, saving };
 }
 
 /* ------------------------------------------------------------------ */

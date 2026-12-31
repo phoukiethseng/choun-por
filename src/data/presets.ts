@@ -593,9 +593,9 @@ export const TEXT_ROLE_OPTIONS: Array<{ id: TextRole; label: string; khmer: stri
   { id: 'headline', label: 'Occasion / headline', khmer: 'ចំណងជើម្បី', hint: 'Main heading' },
   { id: 'address', label: 'Addressed to', khmer: 'ជូនចំពោះ', hint: 'Recipient address' },
   { id: 'name', label: 'Honoree name', khmer: 'ឈ្មោះ', hint: 'Primary emphasis' },
-  { id: 'role', label: 'Title / position', khmer: 'តំណែង', hint: 'Recipient role' },
+  { id: 'role', label: 'Position', khmer: 'តំណែង', hint: 'Recipient position' },
   { id: 'message', label: 'Wishing message', khmer: 'សារជូនពរ', hint: 'Body copy' },
-  { id: 'footer', label: 'Sign-off', khmer: 'ហត្ថលេខា', hint: 'Closing line' },
+  { id: 'footer', label: 'Sign-off', khmer: 'សារបញ្ចប់', hint: 'Closing line' },
 ];
 
 export interface SignOff {
@@ -613,8 +613,47 @@ export interface Recipient {
   label: string;
   /** Optional portrait applied to the poster when this recipient is chosen. */
   photo: string | null;
+  /** Honorific title, e.g. ឯកឧត្តម / លោក / លោកស្រី. */
+  title: string;
   name: string;
   role: string;
+}
+
+export const HONORIFIC_TITLES = [
+  'ឯកឧត្តម',
+  'ឧត្តម',
+  'លោកជំទាវ',
+  'លោកស្រី',
+  'លោក',
+  'អ្នកឧកញ៉ា',
+  'ឧកញ៉ា',
+  'កញ្ញា',
+  'អ្នកស្រី',
+  'អ្នក',
+  'សម្តេច',
+  'សម្ដេច',
+];
+
+/** Splits a legacy combined honorific+name value into title and name. */
+export function splitHonorificTitle(
+  rawTitle: unknown,
+  rawName: unknown,
+): { title: string; name: string } {
+  const name = typeof rawName === 'string' ? rawName : '';
+  const explicitTitle = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+  if (explicitTitle || !name.trim()) return { title: explicitTitle, name };
+  const match = name.trimStart().match(/^(\S+)\s+([\s\S]+)$/);
+  if (match && HONORIFIC_TITLES.includes(match[1])) {
+    return { title: match[1], name: match[2].trimStart() };
+  }
+  return { title: '', name };
+}
+
+export function formatHonoreeName(title: string | null | undefined, name: string | null | undefined): string {
+  return [title, name]
+    .map((part) => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean)
+    .join(' ');
 }
 
 export const MAX_RECIPIENTS = 24;
@@ -637,6 +676,8 @@ export interface PosterState extends DecorationSettings {
   kicker: string;
   headline: string;
   salutation: string;
+  /** Honorific title, e.g. ឯកឧត្តម / លោក / លោកស្រី. */
+  title: string;
   name: string;
   role: string;
   message: string;
@@ -666,7 +707,7 @@ export interface SampleContent {
   label: string;
   khmerLabel: string;
   description: string;
-  content: Pick<PosterState, 'kicker' | 'headline' | 'salutation' | 'name' | 'role' | 'message' | 'footer'>;
+  content: Pick<PosterState, 'kicker' | 'headline' | 'salutation' | 'title' | 'name' | 'role' | 'message' | 'footer'>;
 }
 
 /** A reusable organisation identity. Applied as one undoable change. */
@@ -726,7 +767,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសពិធីបុណ្យចូលឆ្នាំថ្មី\nប្រពៃណីជាតិខ្មែរ ឆ្នាំមមែ ព.ស. ២៥៧០',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'ឯកឧត្តម បណ្ឌិត សុខ ចន្ទរស្មី',
+      title: 'ឯកឧត្តម',
+      name: 'បណ្ឌិត សុខ ចន្ទរស្មី',
       role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមបួងសួងដល់គុណព្រះរតនត្រ័យ និងវត្ថុសក្តិសិទ្ធិទាំងឡាយ សូមជូនពរដល់ឯកឧត្តម និងគ្រួសារ ចូលឆ្នាំថ្មីប្រកបដោយសុខភាពល្អ សុភមង្គល ជោគជ័យ និងវិបុលសុខគ្រប់ប្រការ។ សូមឱ្យឆ្នាំថ្មីនាំមកនូវសេចក្តីសុខ ភាពរីករាយ និងពរជ័យដ៏ប្រពៃដល់គ្រប់គ្នា។',
@@ -742,7 +784,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតជូនពរ',
       headline: 'ក្នុងឱកាសពិធីបុណ្យភ្ជុំបិណ្ឌ\nប្រពៃណីជាតិខ្មែរ',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី',
+      title: 'ឯកឧត្តម',
+      name: 'សុខ ចន្ទរស្មី',
       role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមបួងសួងដល់គុណព្រះរតនត្រ័យ និងវត្ថុសក្តិសិទ្ធិទាំងឡាយ សូមជូនពរដល់ឯកឧត្តម និងគ្រួសារ ក្នុងឱកាសបុណ្យភ្ជុំបិណ្ឌ ប្រកបដោយសុខភាពល្អ សេចក្តីសុខ និងពរជ័យគ្រប់ប្រការ។ សូមឱ្យគ្រួសារទទួលបានសេចក្តីសុខ និងការគាំទ្រពីមិត្តភក្តិ និងសាច់ញាតិទាំងអស់គ្នា។',
@@ -758,7 +801,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសពិធីបុណ្យអុំទូក\nបណ្តែតប្រទីប អកអំបុក និងសំពះព្រះខែ',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'ឯកឧត្តម បណ្ឌិត សុខ ចន្ទរស្មី',
+      title: 'ឯកឧត្តម',
+      name: 'បណ្ឌិត សុខ ចន្ទរស្មី',
       role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរពិធីបុណ្យអុំទូក ហើយសូមបួងសួងជូនពរដល់ឯកឧត្តម និងគ្រួសារ ទទួលបានសុខភាពល្អ សុភមង្គល និងជោគជ័យគ្រប់ប្រការ។ សូមឱ្យពិធីបុណ្យនេះនាំមកនូវសេចក្តីរីករាយ និងពរជ័យដល់គ្រប់គ្នា។',
@@ -774,7 +818,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតជូនពរ',
       headline: 'ក្នុងឱកាសពិធីបុណ្យវិសាខបូជា\nដ៏មហាសក្ការៈ',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី',
+      title: 'ឯកឧត្តម',
+      name: 'សុខ ចន្ទរស្មី',
       role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមបួងសួងដល់គុណព្រះរតនត្រ័យ សូមជូនពរដល់ឯកឧត្តម និងគ្រួសារ ក្នុងឱកាសបុណ្យវិសាខបូជា ប្រកបដោយសុខភាពល្អ ចិត្តស្ងប់ស្ងាត់ និងសេចក្តីសុខ។ សូមឱ្យពុទ្ធពរទាំងឡាយប្រកបដោយសិរីមង្គលដល់គ្រប់គ្នា។',
@@ -790,7 +835,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសទិវាអន្តរជាតិនារី\n៨ មីនា',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'លោកស្រី សុភា ចន្ទរស្មី',
+      title: 'លោកស្រី',
+      name: 'សុភា ចន្ទរស្មី',
       role: 'នាយិកាប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមគោរពអបអរសាទរទិវាអន្តរជាតិនារី ៨ មីនា និងសូមជូនពរលោកស្រី និងក្រុមគ្រួសារ ទទួលបានសុខភាពល្អ ជោគជ័យ និងសេចក្តីសុខគ្រប់ប្រការ។ សូមឱ្យលោកស្រីបន្តបំពេញតួនាទីដ៏ថ្លៃថ្នូររបស់ខ្លួនដោយជោគជ័យ។',
@@ -806,7 +852,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសអបអរសាទរពិធីខួបកំណើត',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី',
+      title: 'ឯកឧត្តម',
+      name: 'សុខ ចន្ទរស្មី',
       role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរពិធីខួបកំណើតរបស់ឯកឧត្តម ហើយសូមបួងសួងជូនពរ ឱ្យទទួលបានសុខភាពល្អ អាយុវែង ជោគជ័យ និងសុភមង្គលគ្រប់ប្រការ។ សូមឱ្យឆ្នាំថ្មីនៃជីវិតនេះនាំមកនូវសេចក្តីរីករាយ និងពរជ័យដល់ឯកឧត្តម និងគ្រួសារ។',
@@ -822,7 +869,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសអបអរសាទរពិធីបញ្ចប់ការសិក្សា\nនិងប្រគល់សញ្ញាបត្រ',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'កញ្ញា សុភា សុខា',
+      title: 'កញ្ញា',
+      name: 'សុភា សុខា',
       role: 'បណ្ឌិត នៃសាកលវិទ្យាល័យភូមិន្ទភ្នំពេញ',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរយ៉ាងផុសផុលចំពោះជោគជ័យនៃការបញ្ចប់ការសិក្សា។ សូមបួងសួងជូនពរឱ្យកញ្ញា ទទួលបានសុខភាពល្អ ជោគជ័យក្នុងអាជីព និងភាពរីកចម្រើនគ្រប់ប្រការ។ សូមឱ្យចំណេះដឹងដែលទទួលបាននាំមកនូវឱកាសល្អៗជាច្រើន។',
@@ -838,7 +886,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសអបអរសាទរពិធីចូលនិវត្តន៍',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'ឯកឧត្តម សេង វណ្ណៈ',
+      title: 'ឯកឧត្តម',
+      name: 'សេង វណ្ណៈ',
       role: 'អតីតនាយកប្រតិបត្តិ នៃក្រសួងអប់រំ យុវជន និងកីឡា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមគោរពអបអរសាទរពិធីចូលនិវត្តន៍របស់ឯកឧត្តម និងសូមជូនពរ ឱ្យទទួលបានសុខភាពល្អ សេចក្តីសុខ និងពេលវេលាដ៏ផ្អែមល្ហែមជាមួយគ្រួសារ។ សូមរក្សាទុកនូវការគោរព និងការចងចាំដ៏ល្អពីស្ថាប័នយើងខ្ញុំ។',
@@ -854,7 +903,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសអបអរសាទរពិធីសម្ពោធ\nនិងបើកដំណើរការថ្មី',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'លោក សុខ ចន្ទរស្មី',
+      title: 'លោក',
+      name: 'សុខ ចន្ទរស្មី',
       role: 'នាយកប្រតិបត្តិ នៃក្រុមហ៊ុន អង្គរសូរិយា ឯ.ក',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរពិធីសម្ពោធ និងបើកដំណើរការថ្មី។ សូមបួងសួងជូនពរឱ្យអាជីវកម្មរីកចម្រើន មានអតិថិជនច្រើន និងទទួលបានជោគជ័យគ្រប់ប្រការ។ សូមឱ្យការចាប់ផ្តើមថ្មីនេះនាំមកនូវវិបុលសុខ និងពរជ័យដល់គ្រប់គ្នា។',
@@ -870,7 +920,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតថ្លែងអំណរគុណ',
       headline: 'សារលិខិតថ្លែងអំណរគុណ\nចំពោះការគាំទ្រ និងការជឿទុកចិត្ត',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី',
+      title: 'ឯកឧត្តម',
+      name: 'សុខ ចន្ទរស្មី',
       role: 'នាយកប្រតិបត្តិ នៃអង្គការសហគមន៍អភិវឌ្ឍន៍កម្ពុជា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមថ្លែងអំណរគុណយ៉ាងជ្រាលជ្រៅចំពោះការគាំទ្រ និងការជឿទុកចិត្តរបស់ឯកឧត្តម។ សូមបួងសួងជូនពរឱ្យទទួលបានសុខភាពល្អ ជោគជ័យ និងសេចក្តីសុខគ្រប់ប្រការ។ យើងខ្ញុំសូមសន្យាបន្តបម្រើដោយទំនុកចិត្ត និងគុណភាពខ្ពស់។',
@@ -886,7 +937,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសពិធីប្រគល់សច្ចាប័ន\nតែងតាំងជានាយកប្រតិបត្តិ',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'លោក សេង វណ្ណៈ',
+      title: 'លោក',
+      name: 'សេង វណ្ណៈ',
       role: 'នាយកប្រតិបត្តិ នៃក្រុមហ៊ុន អង្គរសូរិយា ឯ.ក',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរយ៉ាងផុសផុល ចំពោះជោគជ័យនៃការតែងតាំងលោក សេង វណ្ណៈ ជានាយកប្រតិបត្តិ។ សូមបួងសួងជូនពរលោក និងគ្រួសារ ទទួលបានសុខភាពល្អ ជោគជ័យ និងការគាំទ្រពីគ្រប់ភាគី។ សូមឱ្យលោកបន្តនាំយកភាពរីកចម្រើន និងជោគជ័យថ្មីៗជូនអង្គភាព។',
@@ -902,7 +954,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសពិធីមង្គលការរបស់\nកញ្ញា សុភា និង លោក រិទ្ធី',
       salutation: 'ជូនចំពោះ',
-      name: 'កញ្ញា សុភា សុខា\nនិង លោក រិទ្ធី វីរៈ',
+      title: 'កញ្ញា',
+      name: 'សុភា សុខា\nនិង លោក រិទ្ធី វីរៈ',
       role: 'គូស្វាមីភរិយាថ្មី',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរចំពោះពិធីមង្គលការដ៏រីករាយនេះ សូមបួងសួងជូនពរឱ្យគូស្វាមីភរិយាថ្មី ប្រកបដោយសុភមង្គល សេចក្តីសុខ និងពរជ័យគ្រប់ប្រការ។ សូមឱ្យជីវិតគូថ្មីនេះសម្បូរទៅដោយសេចក្តីស្រលាញ់ ការយោគយល់ និងសុភមង្គលរហូតតទៅ។',
@@ -918,7 +971,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតអបអរសាទរ',
       headline: 'ក្នុងឱកាសអបអរសាទរខួបអាពាហ៍ពិពាហ៍\nគម្រប់ ១០ ឆ្នាំ',
       salutation: 'ជូនចំពោះ',
-      name: 'លោក រិទ្ធី វីរៈ\nនិង លោកស្រី សុភា សុខា',
+      title: 'លោក',
+      name: 'រិទ្ធី វីរៈ\nនិង លោកស្រី សុភា សុខា',
       role: 'គូស្វាមីភរិយា',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមអបអរសាទរខួបអាពាហ៍ពិពាហ៍គម្រប់ ១០ ឆ្នាំរបស់លោក និងលោកស្រី។ សូមបួងសួងជូនពរឱ្យគ្រួសារប្រកបដោយសុភមង្គល សេចក្តីស្រលាញ់ និងការយោគយល់គ្នារហូតតទៅ។',
@@ -934,7 +988,8 @@ export const SAMPLE_CONTENT: SampleContent[] = [
       kicker: 'សារលិខិតរំលែកទុក្ខ',
       headline: 'សារលិខិតរំលែកទុក្ខយ៉ាងជ្រាលជ្រៅ\nចំពោះការបាត់បង់ដ៏គួរឱ្យសោកស្តាយ',
       salutation: 'សូមគោរពជូនចំពោះ',
-      name: 'ឯកឧត្តម សុខ ចន្ទរស្មី និងក្រុមគ្រួសារ',
+      title: 'ឯកឧត្តម',
+      name: 'សុខ ចន្ទរស្មី និងក្រុមគ្រួសារ',
       role: 'ក្រុមគ្រួសារសព',
       message:
         'យើងខ្ញុំទាំងអស់គ្នា សូមរួមរំលែកទុក្ខយ៉ាងជ្រាលជ្រៅចំពោះការបាត់បង់របស់ឯកឧត្តម។ សូមបួងសួងដល់វិញ្ញាណក្ខន្ធអ្នកស្លាប់ ឱ្យបានទៅកាន់សុគតិភព ហើយសូមជូនពរក្រុមគ្រួសារ ទទួលបានកម្លាំងចិត្ត និងការគាំទ្រក្នុងគ្រាដ៏លំបាកនេះ។',
@@ -952,6 +1007,7 @@ export const DEFAULT_RECIPIENTS: Recipient[] = [
     id: 'recipient-1',
     label: '',
     photo: SAMPLE_PHOTO,
+    title: SAMPLE_CONTENT[0].content.title,
     name: SAMPLE_CONTENT[0].content.name,
     role: SAMPLE_CONTENT[0].content.role,
   },

@@ -1,7 +1,32 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { BrowserView, BrowserWindow, Updater, Utils, type RPCSchema } from 'electrobun/main';
-import type { DesktopPlatform, DesktopRPC, ExportTarget, OkResult, WindowState } from '../src/shared/desktop-rpc';
+import type {
+  DesktopPlatform,
+  DesktopRPC,
+  ExportTarget,
+  OkResult,
+  StoredWorkspace,
+  WindowState,
+} from '../src/shared/desktop-rpc';
+import {
+  configureWorkspaceDatabase,
+  deleteWorkspace,
+  getSetting,
+  loadWorkspace,
+  saveWorkspace,
+  setSetting,
+} from './workspace-db';
+
+let workspaceDatabaseConfigured = false;
+
+function ensureWorkspaceDatabase(): void {
+  if (workspaceDatabaseConfigured) return;
+  configureWorkspaceDatabase(
+    Bun.env.CHOUNPOR_DB_PATH?.trim() || join(Utils.paths.userData, 'workspace.sqlite'),
+  );
+  workspaceDatabaseConfigured = true;
+}
 
 // Desktop HMR runs on its own port so a web dev server on 5173 is never
 // mistaken for the desktop view bundle (which needs VITE_PLATFORM=desktop).
@@ -51,11 +76,37 @@ const server = Bun.serve({
   async fetch(request) {
     const headers = {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': '*',
     };
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
+    if (url.pathname === '/workspace') {
+      if (url.searchParams.get('token') !== EXPORT_TOKEN) {
+        return new Response('Forbidden', { status: 403, headers });
+      }
+      try {
+        ensureWorkspaceDatabase();
+        if (request.method === 'GET') {
+          return Response.json({ workspace: loadWorkspace() }, { headers });
+        }
+        if (request.method === 'PUT' || request.method === 'POST') {
+          const payload = (await request.json()) as StoredWorkspace;
+          saveWorkspace(payload);
+          return Response.json({ ok: true }, { headers });
+        }
+        if (request.method === 'DELETE') {
+          deleteWorkspace();
+          return Response.json({ ok: true }, { headers });
+        }
+        return new Response('Method not allowed', { status: 405, headers });
+      } catch (error) {
+        return Response.json(
+          { ok: false, error: error instanceof Error ? error.message : String(error) },
+          { status: 400, headers },
+        );
+      }
+    }
     if (request.method !== 'POST' || url.pathname !== '/save') {
       return new Response('Not found', { status: 404, headers });
     }
@@ -72,6 +123,7 @@ const server = Bun.serve({
   },
 });
 const uploadUrl = `http://127.0.0.1:${server.port}/save`;
+const workspaceUrl = `http://127.0.0.1:${server.port}/workspace`;
 
 async function getExportTarget(): Promise<ExportTarget> {
   if (!exportFolder) {
@@ -103,6 +155,16 @@ const rpc = BrowserView.defineRPC<{
   handlers: {
     requests: {
       getExportTarget: () => getExportTarget(),
+      getWorkspaceTarget: () => ({ ok: true, url: workspaceUrl, token: EXPORT_TOKEN }),
+      getSetting: ({ key }) => {
+        ensureWorkspaceDatabase();
+        return { value: getSetting(key) };
+      },
+      setSetting: ({ key, value }): OkResult => {
+        ensureWorkspaceDatabase();
+        setSetting(key, value);
+        return { ok: true };
+      },
       getWindowState: () => windowState(),
       minimizeWindow: (): OkResult => {
         mainWindow?.minimize();
@@ -145,9 +207,9 @@ mainWindow = new BrowserWindow({
   frame: { width: 1440, height: 920 },
   // No system title bar on any platform. On Windows/Linux hiddenInset keeps
   // edge resizing without native controls; on macOS it keeps the inset
-  // traffic lights, nudged down to sit centred in our 72px top bar.
+  // traffic lights, nudged down to sit centred in our 48px top bar.
   titleBarStyle: 'hiddenInset',
-  ...(PLATFORM === 'mac' ? { trafficLightOffset: { x: 0, y: 20 } } : {}),
+  ...(PLATFORM === 'mac' ? { trafficLightOffset: { x: 0, y: 8 } } : {}),
 });
 
 console.log(

@@ -7,12 +7,12 @@ import {
   LayoutGrid,
   LayoutTemplate,
   List,
+  MoreHorizontal,
   Pencil,
   PencilLine,
   PenLine,
   Plus,
   Search,
-  ShieldCheck,
   Trash2,
   Upload,
   Users,
@@ -109,11 +109,10 @@ export function PosterLibrary({
   const [view, setView] = useState<ViewMode>('grid');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const lastSelectedIndexRef = useRef<number | null>(null);
 
-  const activeInstance = instances.find((instance) => instance.id === activeId) ?? instances[0];
-  const activeTemplate = activeInstance ? TEMPLATES[activeInstance.poster.template] : null;
-  const capacityPercent = Math.min(100, Math.round((instances.length / MAX_INSTANCES) * 100));
 
   const filteredInstances = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -182,6 +181,22 @@ export function PosterLibrary({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [deleteIds]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!actionsMenuRef.current?.contains(event.target as Node)) setActionsOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActionsOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [actionsOpen]);
 
   useEffect(() => {
     if (selectedIds.size === 0 || deleteIds) return;
@@ -277,59 +292,92 @@ export function PosterLibrary({
               <Plus size={17} />
               {t('New poster')}
             </button>
-            <button type="button" className="btn btn--soft library__new" onClick={onQuickStart}>
-              <LayoutTemplate size={16} />
-              {t('Start with an occasion')}
-            </button>
-            <button type="button" className="btn btn--soft library__new" onClick={onBatch}>
-              <Users size={16} />
-              {t('Batch posters')}
-            </button>
-            <button type="button" className="btn btn--soft library__new" onClick={onOpenInfo}>
-              <PenLine size={16} />
-              {t('Info')}
-            </button>
+            <div className="library__more" ref={actionsMenuRef}>
+              <button
+                type="button"
+                className="btn btn--soft library__new library__more-toggle"
+                aria-haspopup="menu"
+                aria-expanded={actionsOpen}
+                aria-label={t('More actions')}
+                title={t('More actions')}
+                onClick={() => setActionsOpen((open) => !open)}
+              >
+                <MoreHorizontal size={18} />
+              </button>
+              {actionsOpen ? (
+                <div className="library__more-menu" role="menu" aria-label={t('More actions')}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="library__more-item"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      onQuickStart();
+                    }}
+                  >
+                    <span className="library__more-icon"><LayoutTemplate size={16} /></span>
+                    {t('Start with an occasion')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="library__more-item"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      onBatch();
+                    }}
+                  >
+                    <span className="library__more-icon"><Users size={16} /></span>
+                    {t('Batch posters')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="library__more-item"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      onOpenInfo();
+                    }}
+                  >
+                    <span className="library__more-icon"><PenLine size={16} /></span>
+                    {t('Info')}
+                  </button>
+                  <div className="library__more-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="library__more-item"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      onExportProject();
+                    }}
+                  >
+                    <span className="library__more-icon"><Download size={16} /></span>
+                    {t('Export project')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="library__more-item"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      onImportProject();
+                    }}
+                  >
+                    <span className="library__more-icon"><Upload size={16} /></span>
+                    {t('Import project')}
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </header>
-
-        <section className="library__overview" aria-label={t('Workspace overview')}>
-          <div className="library__stat">
-            <span>{t('Posters')}</span>
-            <strong>{instances.length}</strong>
-            <small>{t('of {max} slots', { max: MAX_INSTANCES })}</small>
-          </div>
-          <div className="library__stat library__stat--current">
-            <span>{t('Current')}</span>
-            <strong title={activeInstance?.name}>{activeInstance?.name ?? '—'}</strong>
-            <small>{activeTemplate ? (isKm ? activeTemplate.khmerName : activeTemplate.name) : '—'}</small>
-          </div>
-          <div className="library__capacity">
-            <div className="library__capacity-copy">
-              <span>{t('Storage capacity')}</span>
-              <strong>{capacityPercent}%</strong>
-            </div>
-            <div className="library__capacity-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={capacityPercent}>
-              <span style={{ width: `${capacityPercent}%` }} />
-            </div>
-            <small>{t('{count} slots remaining', { count: MAX_INSTANCES - instances.length })}</small>
-          </div>
-        </section>
 
         <section className="library__collection" aria-label={t('Saved designs')}>
           <div className="library__collection-head">
             <div>
               <h2>{t('Saved designs')}</h2>
               <span>{t(instances.length === 1 ? '{count} poster' : '{count} posters', { count: instances.length })}</span>
-            </div>
-            <div className="library__backup-actions">
-              <button type="button" className="btn btn--soft btn--sm" onClick={onExportProject}>
-                <Download size={14} />
-                {t('Export project')}
-              </button>
-              <button type="button" className="btn btn--soft btn--sm" onClick={onImportProject}>
-                <Upload size={14} />
-                {t('Import project')}
-              </button>
             </div>
           </div>
 
@@ -464,9 +512,6 @@ export function PosterLibrary({
             <div className={`library__grid ${view === 'list' ? 'is-list' : ''}`}>
               {filteredInstances.map((instance) => {
                 const { poster } = instance;
-                const template = TEMPLATES[poster.template];
-                const displayFont = DISPLAY_FONTS.find((font) => font.id === poster.displayFont)?.name ?? 'Moul';
-                const bodyFont = BODY_FONTS.find((font) => font.id === poster.bodyFont)?.name ?? 'Noto Serif Khmer';
                 const isCurrent = instance.id === activeId;
                 const isRenaming = renamingId === instance.id;
                 const isSelected = selectedIds.has(instance.id);
@@ -491,12 +536,6 @@ export function PosterLibrary({
                       aria-label={selectedCount > 0 ? t('Select {name}', { name: instance.name }) : t('Edit {name}', { name: instance.name })}
                     >
                       <PosterThumb poster={poster} />
-                      {isCurrent ? (
-                        <span className="poster-card__badge">
-                          <span className="dot" />
-                          {t('Current')}
-                        </span>
-                      ) : null}
                       <span className="poster-card__overlay">
                         <span className="poster-card__open">
                           {selectedCount > 0 ? <Check size={13} /> : <Pencil size={13} />}
@@ -529,24 +568,19 @@ export function PosterLibrary({
                             autoFocus
                           />
                         ) : (
-                          <h2 className="poster-card__name" title={instance.name}>{instance.name}</h2>
+                          <div className="poster-card__title-wrap">
+                            <h2 className="poster-card__name" title={instance.name}>{instance.name}</h2>
+                            <button
+                              type="button"
+                              className="icon-btn card-icon poster-card__rename-btn"
+                              title={t('Rename poster')}
+                              aria-label={t('Rename {name}', { name: instance.name })}
+                              onClick={() => onStartRename(instance.id)}
+                            >
+                              <PencilLine size={14} />
+                            </button>
+                          </div>
                         )}
-                        <span className="poster-card__style" title={t(template.tagline)}>
-                          <span
-                            className="dot"
-                            style={{ background: template.swatches[0], outline: `1px solid ${template.swatches[2]}` }}
-                          />
-                          {isKm ? template.khmerName : template.name}
-                        </span>
-                      </div>
-
-                      <p className="poster-card__meta">
-                        <strong>{displayFont}</strong> + <strong>{bodyFont}</strong>
-                      </p>
-                      <div className="poster-card__tags">
-                        <span>{ARTBOARDS[poster.format]?.ratio ?? '2:3'}</span>
-                        <span>{t(LAYOUTS[poster.layout].name)}</span>
-                        <span>{t(PATTERNS[poster.pattern].name)}</span>
                       </div>
 
                       <div className="poster-card__actions">
@@ -555,15 +589,6 @@ export function PosterLibrary({
                           {t('Edit')}
                         </button>
                         <span className="poster-card__spacer" />
-                        <button
-                          type="button"
-                          className="icon-btn card-icon"
-                          title={t('Rename poster')}
-                          aria-label={t('Rename {name}', { name: instance.name })}
-                          onClick={() => onStartRename(instance.id)}
-                        >
-                          <PencilLine size={15} />
-                        </button>
                         <button
                           type="button"
                           className="icon-btn card-icon"
@@ -607,10 +632,6 @@ export function PosterLibrary({
             </div>
           )}
 
-          <p className="library__foot">
-            <ShieldCheck size={13} />
-            {t('Saved on this device · {count} of {max} posters', { count: instances.length, max: MAX_INSTANCES })}
-          </p>
         </section>
       </div>
 

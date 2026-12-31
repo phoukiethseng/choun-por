@@ -13,7 +13,7 @@ Everything runs locally. There is no backend, account or upload step. The app sh
 - **Occasion Quick Start** — 14 occasion packs with ready Khmer copy and 28 curated looks; browse by occasion, then apply a full recipe, apply style only, or create a new poster.
 - **Four artboard formats** — 2:3 poster/print, 4:5 feed, 1:1 square and 9:16 story/reel, reflowed from the same content.
 - **Brand kits** — save an organisation's or client's logo/seal, fonts, colours, pattern, border and sign-off, then apply identity only or the full style as one undoable step.
-- **Batch personalisation** — paste names or import CSV (name, role, headline, footer, photo), optionally match photos by file name, preview warnings, then export images in a ZIP and/or a multi-page print PDF. Up to 100 recipients, processed locally.
+- **Batch personalisation** — paste names or import CSV (title, name, role, headline, footer, photo), optionally match photos by file name, preview warnings, then export images in a ZIP and/or a multi-page print PDF. Up to 100 recipients, processed locally.
 - **Layout & order controls** — four text/portrait arrangements, independent relative sizes for every text role, spacing/line-height controls, and reordering of text blocks within each layout’s stacks.
 - **In-depth theme controls** — ten palettes, ten background patterns with a strength slider, four border/kbach treatments and depth/shadow controls.
 - **Khmer typeface control** — 12 display faces × 7 reading faces, with a live type sample.
@@ -26,7 +26,7 @@ Everything runs locally. There is no backend, account or upload step. The app sh
 - **Preview motion** — Still, Gentle, Ceremonial and Festive motion presets with a speed slider and pause/play control. Animated presets can also be exported as a looping GIF.
 - **Khmer / English UI toggle** for the whole interface, remembered on the device.
 - **Project backup** — export every poster and brand kit (text, styles, fonts, portraits, logos) as a JSON file and import it on another device.
-- **IndexedDB storage** for large portraits, with localStorage fallback and automatic migration of older saves.
+- **SQLite storage on desktop** (with IndexedDB in the browser) for large portraits and automatic migration of older saves; the browser keeps a localStorage fallback, while desktop never writes workspaces to localStorage.
 - **Installable PWA** with an offline app shell and a mobile **Preview / Edit** pane switch.
 - **Autosave** in the browser, with undo/redo per poster.
 - **Responsive** desktop and mobile layouts.
@@ -56,7 +56,7 @@ Card actions:
 
 Use the checkbox on each card to select multiple posters. Once selection is active, clicking a poster preview also toggles selection; Shift-click selects a range. The bulk action bar can duplicate or delete the selection, reports selections hidden by filters, and always preserves at least one poster in the workspace. Press Escape to clear selection.
 
-Switching between posters never mixes their content. Up to 24 posters can be kept in one workspace, and the whole library is saved automatically to IndexedDB (`chounpor-wishing-studio`), with `localStorage` as a fallback. Libraries saved under the previous `localStorage` schema (`chounpor-wishing-studio:v3`) or the app’s previous name (Sovann: `sovann-wishing-studio:v2`, or the older single-poster `sovann-wishing-studio:v1`) are picked up automatically, migrated onto the new pattern/border/text-order axes and into IndexedDB, and the old copies are removed once the new save succeeds.
+Switching between posters never mixes their content. Up to 24 posters can be kept in one workspace, and the whole library is saved automatically — to SQLite in the desktop app, or IndexedDB (`chounpor-wishing-studio`) in the browser (with `localStorage` as a browser fallback only). Libraries saved under the previous `localStorage` schema (`chounpor-wishing-studio:v3`) or the app’s previous name (Sovann: `sovann-wishing-studio:v2`, or the older single-poster `sovann-wishing-studio:v1`) are picked up automatically, migrated onto the new pattern/border/text-order axes and into persistent storage, and the old copies are removed once the new save succeeds. Existing desktop IndexedDB saves are migrated into SQLite on first launch.
 
 Use the top-bar **Posters / Info** switch (or the brand mark) to move between pages. Inside the editor, **← All posters** returns to the library.
 
@@ -65,9 +65,9 @@ Use the top-bar **Posters / Info** switch (or the brand mark) to move between pa
 The **Info** page is a dedicated workspace-level library for the reusable details posters share. Open it from the top bar, from **Info** on the poster library, or from **Manage** beside the saved pickers in the Content panel. It has two tabs:
 
 - **Sign-off messages** — closing lines for the foot of a poster. Add, name, edit or delete up to 24 messages. Names are optional and are used in export file names.
-- **Recipients** — reusable recipient blocks, each with an address line (`ជូនចំពោះ`), honoree name and title/position, plus an optional profile name. Add, edit or delete up to 24 recipients.
+- **Recipients** — reusable recipient blocks, each with an address line (`ជូនចំពោះ`), honorific title, honoree name and position, plus an optional profile name. Add, edit or delete up to 24 recipients.
 
-Both libraries are shared across every poster, saved with the workspace in IndexedDB and included in project backups. Existing poster footers and recipient blocks are migrated into the libraries on first load. Editing or deleting a saved entry does not rewrite posters that already use its old text; re-apply it from the picker in the editor to update a poster.
+Both libraries are shared across every poster, saved with the workspace (SQLite on desktop, IndexedDB in the browser) and included in project backups. Existing poster footers and recipient blocks are migrated into the libraries on first load. Editing or deleting a saved entry does not rewrite posters that already use its old text; re-apply it from the picker in the editor to update a poster.
 
 ## Editor
 
@@ -82,7 +82,7 @@ The Content panel keeps secondary actions in a compact utility row and shows one
 - **Quick start** — opens the full occasion-and-look browser. Loading a sample can be undone.
 - **Brand kit** — expands the saved-kit selector, identity/full-style actions and save control only when needed.
 - **Occasion & opening** — opening line (`សារលិខិតអបអរសាទរ`) and occasion/headline; line breaks are preserved.
-- **Recipient** — addressed to / ជូនចំពោះ, honoree name, and title or position. The address is an independent line before the honoree, defaulting to `សូមគោរពជូនចំពោះ`. Edit it to `សូមគោរពជូន`, `ជូនចំពោះ`, or another address formula; leave blank to hide it. A compact **Saved recipients** picker above the fields applies a managed recipient block to the current poster in one step, or open **Manage** to edit the library on the Info page.
+- **Recipient** — addressed to / ជូនចំពោះ, honorific title, honoree name, and position. The address is an independent line before the honoree, defaulting to `សូមគោរពជូនចំពោះ`. Edit it to `សូមគោរពជូន`, `ជូនចំពោះ`, or another address formula; leave blank to hide it. A compact **Saved recipients** picker above the fields applies a managed recipient block to the current poster in one step, or open **Manage** to edit the library on the Info page.
 - **Wishes & sign-off** — wishing message plus a compact **Saved sign-offs** picker. Sign-off messages are managed once for the whole app on the **Info** page (top bar → **Info**, or **Manage** in the Content panel) and shared by every poster. Pick one to apply its text to the current poster, or type a custom sign-off in the field below; editing the textarea does not change the saved message. The current poster's sign-off is what single-image, PDF, GIF and library previews use. Export menu → **Export sign-off versions…** renders the same poster once per selected saved sign-off into images in a ZIP and/or a multi-page print PDF, one page per version.
 
 Each field belongs only to the current poster. The composition has a designed semantic hierarchy built on a **modular type scale**: all message text shares one base size (30 px at fit 1) and every role sits on a whole-number step of one constant ratio, so there are only five sizes for seven roles instead of arbitrary per-field values. The default step map is sign-off at −1; opening, address and message at 0; role at +1; occasion/headline at +2; and honoree name at +4. Opening and address therefore sit at body size instead of dropping to a tiny label size. Each layout sets the scale ratio (arch 1.125, oval 1.11, editorial 1.13, circle 1.115) and each theme adds a small ratio shift (Ivory Lotus is the tightest at −0.02, Ruby Crown the widest at +0.01) — hierarchy stays geometric for every layout and style. Per-role steppers apply on top of that. Each role also has its own leading derived from the line-height slider — display lines and labels sit tighter (about 1.5) while the wishing message keeps the full reading line height (1.75 by default) — and each typeface carries an optical size correction so Moul, Koulen, Freehand and the other faces keep a consistent perceived size. This means 100% always means “the active layout/theme/font default for this role”, and new layouts, themes and faces can define their own typographic hierarchy without editing CSS. Text has natural height: long copy wraps instead of being squeezed into a fixed-height box. A shared final fit scales the entire composition only when the chosen sizes and spacing cannot fit, rather than silently collapsing one section. If the poster is still full at the minimum scale, shorten the copy or reduce portrait size. Block spacing, recipient-line spacing and line height are separately adjustable. The address line sits directly above the name in the same recipient block. Every field supports explicit line breaks, and Khmer word wrapping and vertical padding protect stacked vowels and subscripts.
@@ -268,7 +268,7 @@ Exports are rendered from an unscaled full-size copy of the poster, with all use
 
 ### Sign-off versions
 
-Sign-off messages are managed in the app-wide library on the **Info** page, not as a per-poster list: add, rename and edit messages (each has an optional name used in export filenames), or delete them. The library is saved with the workspace in IndexedDB and included in project backups. Existing poster footers are migrated into the library on first load.
+Sign-off messages are managed in the app-wide library on the **Info** page, not as a per-poster list: add, rename and edit messages (each has an optional name used in export filenames), or delete them. The library is saved with the workspace and included in project backups. Existing poster footers are migrated into the library on first load.
 
 When the library has two or more messages, the editor export menu shows **Export sign-off versions…** for any poster. The dialog lists every saved message with a checkbox (all selected by default), and lets you choose:
 
@@ -290,7 +290,7 @@ Formal Khmer congratulatory posters and messages usually follow a recognizable o
 
 1. **Opening formula** — e.g. `សារលិខិតអបអរសាទរ` (“congratulatory message”) and `ក្នុងឱកាស...` (“on the occasion of…”).
 2. **Occasion and date** — festival, appointment, wedding, award or anniversary, often with the Buddhist Era year.
-3. **Honoree and title** — name with honorific (ឯកឧត្តម, លោក, លោកស្រី, កញ្ញា…) and position.
+3. **Honoree and position** — separate honorific title (ឯកឧត្តម, លោក, លោកស្រី, កញ្ញា…), name, and position.
 4. **Portrait** — a formal head-and-shoulders photograph in a ceremonial frame.
 5. **Blessing body** — `សូមបួងសួង…`, `សូមជូនពរ…` wishes for health, happiness, success and prosperity.
 6. **Sign-off and seal** — committee, family or organisation, with a circular seal or logo.
@@ -342,11 +342,11 @@ No stock photographs are used. The default portrait is an original SVG illustrat
 
 ## Persistence, privacy and limits
 
-- All poster instances, text, layouts, themes, patterns, borders, text order/sizes, spacing, depth/shadow settings, fonts, framing and data-URL photos/logos are stored in **IndexedDB** (database `chounpor-wishing-studio`). This removes the old ~5 MB `localStorage` ceiling, so high-resolution portraits and logos can be kept in the library.
-- On first load after upgrading, an existing `localStorage` save (`chounpor-wishing-studio:v3`, plus the older v2/v1 and Sovann keys) is migrated into IndexedDB automatically and the old copy is removed once the new save succeeds. If IndexedDB is unavailable (for example in some private modes), autosave falls back to `localStorage` and the top bar shows **Storage full** if that also fails.
+- All poster instances, text, layouts, themes, patterns, borders, text order/sizes, spacing, depth/shadow settings, fonts, framing and data-URL photos/logos are stored in **SQLite** (`workspace.sqlite` under the desktop app's user-data folder) in the desktop build, and in **IndexedDB** (database `chounpor-wishing-studio`) in the browser. This removes the old ~5 MB `localStorage` ceiling, so high-resolution portraits and logos can be kept in the library.
+- On first load after upgrading, an existing `localStorage` save (`chounpor-wishing-studio:v3`, plus the older v2/v1 and Sovann keys) is migrated into SQLite/IndexedDB automatically and the old copy is removed once the new save succeeds; the desktop app also migrates any existing IndexedDB workspace into SQLite. After migration the desktop build uses SQLite exclusively and never falls back to `localStorage`. In the browser, if persistent storage is unavailable (for example in some private modes), autosave falls back to `localStorage` and the top bar shows **Storage full** if that also fails.
 - **Project backup** — the library has **Export project** and **Import project** buttons. Export downloads `chounpor-project-YYYY-MM-DD.json` containing every poster, brand kit, saved sign-off message and recipient with images embedded; import validates and sanitises the file, merges posters, kits, sign-off messages and recipients into the current library with fresh IDs and unique names, and reports how many were added or skipped because the limits were reached.
-- Nothing is sent to a server. Clearing site data removes the workspace.
-- The language toggle is stored under `chounpor-wishing-studio:lang`.
+- Nothing is sent to a server. In the browser, clearing site data removes the workspace; on desktop, delete the SQLite file in the app's user-data folder to reset it. Set `CHOUNPOR_DB_PATH` before launch to use a different database path (useful for automated tests).
+- The language toggle is stored under `chounpor-wishing-studio:lang` in the browser and in the SQLite `workspace_settings` table on desktop.
 - Up to 24 posters per workspace.
 - Undo/redo history is per poster, in memory for the current session (up to 50 steps per poster). Poster content and library changes are autosaved; undo history is not persisted across a reload.
 - Built and tested in current Chromium/Edge. Khmer shaping relies on browser OpenType support and bundled webfonts.
@@ -357,11 +357,12 @@ The desktop shell lives in `desktop/main.ts` and runs on Bun as the Electrobun m
 
 - **View bundle** — `vite build --mode desktop` (configured by `.env.desktop`, which sets `VITE_PLATFORM=desktop`) builds with `base: './'` so every asset URL works from `views://mainview/index.html`, disables the service worker and PWA install prompt, and aliases `electrobun/view` to the devkit projected by `hutch electrobun prepare`. Web builds alias a stub instead, so `bun run build` works without the devkit.
 - **Saving exports** — the renderer never uses browser downloads in the desktop build. `saveBlob()` in `src/platform/` asks the main process for a destination (`getExportTarget` RPC), which opens the native folder picker once per session, then uploads the finished PNG/PDF/ZIP/JSON blob to a loopback-only endpoint (`127.0.0.1`, random port, per-session token) and Bun writes it into that folder. Duplicate names get ` (2)`, ` (3)` suffixes. Set `CHOUNPOR_EXPORT_FOLDER` before launch to preset the folder and skip the picker (useful for automated tests). Export success toasts and batch results name the folder the files were saved to; the web build keeps “Check your downloads.”.
+- **SQLite persistence** — the desktop main process owns the workspace database (`desktop/workspace-db.ts`, `bun:sqlite`, `workspace.sqlite` in `Utils.paths.userData`) with tables for workspace metadata, posters, brand kits, sign-offs, recipients and app settings. The renderer gets the loopback workspace endpoint through the `getWorkspaceTarget` RPC and loads/saves/deletes the workspace over HTTP so large embedded portraits stay off the JSON RPC channel. The desktop build uses SQLite exclusively (including the language preference); the web build keeps IndexedDB/localStorage persistence. Existing desktop IndexedDB or legacy localStorage workspaces are migrated into SQLite on first launch.
 - **Renderer choice** — Windows uses the system WebView2 (Chromium, the engine exports are tested in). macOS and Linux bundle Electrobun's pinned Chromium (`bundleCEF: true`, `defaultRenderer: "cef"`) because WKWebView and WebKitGTK have not been verified for `html-to-image`, canvas and animated GIF export. After testing the export matrix on those engines, switch `mac`/`linux` back to `bundleCEF: false` to drop the CEF download.
 - **Custom window chrome** — the window uses `titleBarStyle: "hiddenInset"`: no system title bar or native caption buttons on Windows/Linux (edge resizing still works), while macOS keeps its native traffic lights nudged into the 72 px top bar. The app's own top bar is the drag region: the header carries Electrobun's `electrobun-webkit-app-region-drag` class, and the brand, nav, actions and window controls carry `electrobun-webkit-app-region-no-drag` so clicks inside them still work. Dragging is driven by those compatibility classes rather than CSS `app-region` / `-webkit-app-region` declarations — the CSS route stalled WebView2 font loading and export on Windows. `WindowControls` renders minimise / maximise-restore / close buttons at the top-right on Windows/Linux, double-clicking empty top-bar space toggles maximise, and the maximise icon stays in sync through the `resize` event. The window state and controls are exposed over RPC (`getWindowState`, `minimizeWindow`, `toggleMaximizeWindow`, `closeWindow`).
 - **Fonts and sample images** — `public/fonts/fonts.css` uses relative `url('./…')` references and `SAMPLE_PHOTO` is relative so the same files load from `/` (web) and `views://mainview/` (desktop). `electrobun.config.ts` copies `dist/index.html`, `assets`, `fonts`, `images`, `icons` and `favicon.svg` into the bundle.
 - **App icon** — `desktop/assets/` holds the native icons derived from `public/icons/icon-512.png`: `icon.ico` (Windows, 16–256 px PNG entries), `icon.iconset/` (macOS, 16–1024 px) and `icon.png` (Linux, 1024 px), wired through `build.win.icon`, `build.mac.icons` and `build.linux.icon`. Replace the PNGs there (or regenerate from a new 1024 px source) to rebrand the installer, taskbar and dock icon.
-- **No permission prompts** — the desktop build skips `navigator.storage.persist()`. Electrobun's WebView2 wrapper turns WebView2's `PersistentStorage` permission into a native “Permission Request — This page wants to access additional permissions” dialog, and its `autoGrantPermissions` option only covers camera, microphone, geolocation and notifications. The app requests none of those; IndexedDB already lives in the app's own WebView2 user-data folder and is not evicted like a browser origin.
+- **No permission prompts** — the desktop build skips `navigator.storage.persist()`. Electrobun's WebView2 wrapper turns WebView2's `PersistentStorage` permission into a native “Permission Request — This page wants to access additional permissions” dialog, and its `autoGrantPermissions` option only covers camera, microphone, geolocation and notifications. The app requests none of those; the desktop workspace lives in SQLite under the app's own user-data folder, so it is not evicted like a browser origin.
 - **Mobile** — Electrobun does not officially support mobile targets yet. The mobile version remains the installable PWA above; if App Store / Play Store builds are needed later, wrap the same `dist/` output with Capacitor.
 
 ```bash
@@ -426,7 +427,7 @@ src/
     SignOffDialog.tsx     export one poster once per saved sign-off version (ZIP images / multi-page PDF)
     InfoManagementPage.tsx  app-wide sign-off message and recipient library page
   data/presets.ts         layout/theme/pattern/border registries, artboards, occasions, recipes, defaults
-  hooks/usePosterWorkspace.ts  multi-poster reducer, brand kits, per-poster history, autosave, IndexedDB hydration, backup import
+  hooks/usePosterWorkspace.ts  multi-poster reducer, brand kits, per-poster history, autosave, workspace hydration, backup import
   lib/
     batch.ts              CSV/list parsing, row validation, file naming
     zip.ts                dependency-free ZIP writer for batch image exports
@@ -435,7 +436,7 @@ src/
     exportPdf.ts          300 DPI print PDF, page sizes, bleed, crop marks, trim/bleed boxes, incremental batch PDF
     images.ts             image validation, downscaling and data-URL handling
     i18n.tsx              Khmer/English UI dictionary and provider
-    workspaceStore.ts     IndexedDB load/save helpers and persistent-storage request
+    workspaceStore.ts     SQLite (desktop) / IndexedDB (web) load/save helpers and persistent-storage request
   poster/
     PosterRenderer.tsx    flow composition, pattern/border layers, text ordering, portrait frames
     Ornaments.tsx         vector kbach corners, crest, halo, pedestal, wreath, patterns, seals
@@ -444,11 +445,12 @@ src/
   vite-env.d.ts           Vite client types
   platform/
     index.ts              saveBlob() boundary: browser download vs desktop bridge
-    desktop.ts            Electrobun RPC client + loopback upload for exports
+    desktop.ts            Electrobun RPC client + loopback endpoints for exports and SQLite workspace persistence
     electrobun-view.*     type stand-in and web-build stub for `electrobun/view`
   shared/desktop-rpc.ts   RPC contract shared by the Bun main process and renderer
 desktop/
-  main.ts                 Electrobun Bun main process: window, export folder picker, local save endpoint
+  main.ts                 Electrobun Bun main process: window, export folder picker, loopback save/workspace endpoints
+  workspace-db.ts         SQLite workspace schema and load/save/delete helpers (bun:sqlite)
   assets/                 app icons: icon.ico (Windows), icon.iconset/ (macOS), icon.png (Linux)
   tsconfig.json           TypeScript config for the main process (extends .hutch/devkit)
 electrobun.config.ts      app metadata, copied view assets, per-platform renderer/CEF choice

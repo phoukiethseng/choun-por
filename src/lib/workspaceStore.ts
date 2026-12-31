@@ -1,24 +1,65 @@
 /**
- * IndexedDB persistence for the poster workspace.
+ * Workspace persistence.
  *
- * Portrait and logo data URLs can easily exceed the ~5 MB localStorage quota,
- * so the full workspace lives in IndexedDB. localStorage remains only as a
- * small fallback for browsers or private modes where IndexedDB is unavailable.
+ * - Desktop builds store the workspace in SQLite (`bun:sqlite` in the Bun main
+ *   process, reached through its loopback endpoint). The first launch migrates
+ *   any existing IndexedDB copy into SQLite.
+ * - Web builds keep using IndexedDB, with localStorage as the small fallback
+ *   for browsers or private modes where IndexedDB is unavailable.
  */
+
+import { isDesktop } from '../platform';
+import type { StoredWorkspace } from '../shared/desktop-rpc';
+
+export type { StoredWorkspace };
 
 const DB_NAME = 'chounpor-wishing-studio';
 const DB_VERSION = 1;
 const STORE_NAME = 'kv';
 const WORKSPACE_KEY = 'workspace';
 
-export interface StoredWorkspace {
-  version: number;
-  activeId: string;
-  instances: unknown[];
-  brandKits?: unknown[];
-  signoffs?: unknown[];
-  recipients?: unknown[];
-  savedAt?: number;
+export const WORKSPACE_STORAGE_KEY = 'chounpor-wishing-studio:v3';
+export const LEGACY_WORKSPACE_KEYS = [
+  'chounpor-wishing-studio:v2',
+  'sovann-wishing-studio:v2',
+  'sovann-wishing-studio:v1',
+] as const;
+
+export function clearLocalStorageCopies() {
+  try {
+    window.localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+    for (const key of LEGACY_WORKSPACE_KEYS) window.localStorage.removeItem(key);
+  } catch {
+    // ignore blocked storage
+  }
+}
+
+function readLocalStorageWorkspace(): StoredWorkspace | null {
+  try {
+    for (const key of [WORKSPACE_STORAGE_KEY, ...LEGACY_WORKSPACE_KEYS]) {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { instances?: unknown }).instances)) {
+        return parsed as StoredWorkspace;
+      }
+    }
+  } catch {
+    // ignore broken or blocked storage
+  }
+  return null;
+}
+
+/**
+ * A localStorage fallback copy is only written when persistent storage failed
+ * (or left behind by an upgrade). Treat it as newer than an older persistent
+ * copy unless both carry timestamps that say otherwise.
+ */
+function localLooksNewer(local: StoredWorkspace, stored: StoredWorkspace): boolean {
+  const localSaved = typeof local.savedAt === 'number' ? local.savedAt : null;
+  const storedSaved = typeof stored.savedAt === 'number' ? stored.savedAt : null;
+  if (localSaved !== null && storedSaved !== null) return localSaved > storedSaved;
+  return true;
 }
 
 export function isIndexedDbAvailable(): boolean {
@@ -61,7 +102,7 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-export async function loadWorkspaceFromDb(): Promise<StoredWorkspace | null> {
+async function loadWorkspaceFromIndexedDb(): Promise<StoredWorkspace | null> {
   const database = await openDatabase();
   try {
     const transaction = database.transaction(STORE_NAME, 'readonly');
@@ -73,7 +114,7 @@ export async function loadWorkspaceFromDb(): Promise<StoredWorkspace | null> {
   }
 }
 
-export async function saveWorkspaceToDb(workspace: StoredWorkspace): Promise<void> {
+async function saveWorkspaceToIndexedDb(workspace: StoredWorkspace): Promise<void> {
   const database = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -88,7 +129,7 @@ export async function saveWorkspaceToDb(workspace: StoredWorkspace): Promise<voi
   }
 }
 
-export async function deleteWorkspaceFromDb(): Promise<void> {
+async function deleteWorkspaceFromIndexedDb(): Promise<void> {
   const database = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -103,15 +144,71 @@ export async function deleteWorkspaceFromDb(): Promise<void> {
   }
 }
 
-import { isDesktop } from '../platform';
+export async function loadWorkspaceFromDb(): Promise<StoredWorkspace | null> {
+  if (isDesktop) {
+    const desktop = await import('../platform/desktop');
+    const stored = await desktop.loadWorkspaceDesktop();
+    const local = readLocalStorageWorkspace();
+    if (stored && local) {
+      if (localLooksNewer(local, stored)) {
+        await desktop.saveWorkspaceDesktop(local);
+        await deleteWorkspaceFromIndexedDb().catch(() => {});
+        clearLocalStorageCopies();
+        return local;
+      }
+      clearLocalStorageCopies();
+      return stored;
+    }
+    if (stored) return stored;
+    if (local) {
+      await desktop.saveWorkspaceDesktop(local);
+      await deleteWorkspaceFromIndexedDb().catch(() => {});
+      clearLocalStorageCopies();
+      return local;
+    }
+    // One-time migration from the IndexedDB copy left by earlier desktop builds.
+    let legacy: StoredWorkspace | null = null;
+    try {
+      legacy = await loadWorkspaceFromIndexedDb();
+    } catch {
+      return null;
+    }
+    if (!legacy) return null;
+    try {
+      await desktop.saveWorkspaceDesktop(legacy);
+      await deleteWorkspaceFromIndexedDb().catch(() => {});
+    } catch {
+      // Keep the IndexedDB copy until the SQLite save succeeds.
+    }
+    return legacy;
+  }
+  return loadWorkspaceFromIndexedDb();
+}
+
+export async function saveWorkspaceToDb(workspace: StoredWorkspace): Promise<void> {
+  if (isDesktop) {
+    const desktop = await import('../platform/desktop');
+    await desktop.saveWorkspaceDesktop(workspace);
+    return;
+  }
+  await saveWorkspaceToIndexedDb(workspace);
+}
+
+export async function deleteWorkspaceFromDb(): Promise<void> {
+  if (isDesktop) {
+    const desktop = await import('../platform/desktop');
+    await desktop.deleteWorkspaceDesktop();
+    await deleteWorkspaceFromIndexedDb().catch(() => {});
+    return;
+  }
+  await deleteWorkspaceFromIndexedDb();
+}
 
 /** Ask the browser not to evict the workspace under storage pressure (best effort). */
 export async function requestPersistentStorage(): Promise<void> {
-  // The desktop shell keeps IndexedDB in the app's own WebView2 user-data
-  // folder, which is not evicted like a browser origin. Under Electrobun's
-  // WebView2 wrapper navigator.storage.persist() raises a native "Permission
-  // Request" dialog for PersistentStorage that autoGrantPermissions cannot
-  // cover, so skip it there.
+  // Desktop workspaces live in SQLite under the app's user-data folder, which
+  // is not evicted like a browser origin. Web builds still use IndexedDB and
+  // request persistence where available.
   if (isDesktop) return;
   try {
     if (navigator.storage?.persist && !(await navigator.storage.persisted())) {

@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom';
 import { Download, FileSpreadsheet, ImagePlus, Loader2, Users, X } from 'lucide-react';
 import {
   ARTBOARDS,
+  formatHonoreeName,
+  splitHonorificTitle,
   type PosterState,
 } from '../data/presets';
 import {
@@ -221,7 +223,8 @@ export function BatchDialog({
           }
         }
 
-        const patch: Partial<PosterState> = { photo, name: row.name };
+        const honoree = splitHonorificTitle(row.title, row.name);
+        const patch: Partial<PosterState> = { photo, title: honoree.title, name: honoree.name };
         if (row.role) patch.role = row.role;
         if (row.headline) patch.headline = row.headline;
         if (row.kicker) patch.kicker = row.kicker;
@@ -398,7 +401,7 @@ export function BatchDialog({
               </button>
             </div>
             <p className="batch-hint">
-              {t('CSV columns: name, role, headline, footer, photo. The photo column matches an uploaded file name; rows without a match use the base portrait.')}
+              {t('CSV columns: title, name, role, headline, footer, photo. The photo column matches an uploaded file name; rows without a match use the base portrait.')}
             </p>
             {parsed.error === 'missing-name-column' ? (
               <p className="batch-error">{t('CSV needs a “name” column. Paste names one per line if you only need names.')}</p>
@@ -505,14 +508,17 @@ export function BatchDialog({
               )}
               {rows.length > 0 ? (
                 <ul className="batch-preview-list">
-                  {rows.slice(0, 4).map((row) => (
-                    <li key={row.id}>
-                      <span>{row.name || t('(missing name)')}</span>
-                      {row.warnings.length > 0 ? (
-                        <em>{row.warnings.map(warningLabel).join(' · ')}</em>
-                      ) : null}
-                    </li>
-                  ))}
+                  {rows.slice(0, 4).map((row) => {
+                    const honoree = splitHonorificTitle(row.title, row.name);
+                    return (
+                      <li key={row.id}>
+                        <span>{formatHonoreeName(honoree.title, honoree.name) || t('(missing name)')}</span>
+                        {row.warnings.length > 0 ? (
+                          <em>{row.warnings.map(warningLabel).join(' · ')}</em>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                   {rows.length > 4 ? <li className="batch-preview-more">{t('+ {count} more', { count: rows.length - 4 })}</li> : null}
                 </ul>
               ) : null}

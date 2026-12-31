@@ -24,10 +24,35 @@ export interface OkResult {
   ok: boolean;
 }
 
+export interface StoredWorkspace {
+  version: number;
+  activeId: string;
+  instances: unknown[];
+  brandKits?: unknown[];
+  signoffs?: unknown[];
+  recipients?: unknown[];
+  savedAt?: number;
+}
+
+export interface WorkspaceTarget {
+  ok: boolean;
+  /** Loopback endpoint served by the Bun main process for SQLite persistence. */
+  url?: string;
+  /** Per-session bearer token required by the workspace endpoint. */
+  token?: string;
+}
+
+export interface SettingValue {
+  value: string | null;
+}
+
 export type DesktopRPC = {
   bun: {
     requests: {
       getExportTarget: { params: { filename: string }; response: ExportTarget };
+      getWorkspaceTarget: { params: {}; response: WorkspaceTarget };
+      getSetting: { params: { key: string }; response: SettingValue };
+      setSetting: { params: { key: string; value: string }; response: OkResult };
       getWindowState: { params: {}; response: WindowState };
       minimizeWindow: { params: {}; response: OkResult };
       toggleMaximizeWindow: { params: {}; response: WindowState };

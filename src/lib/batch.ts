@@ -2,6 +2,7 @@ export const MAX_BATCH_ROWS = 100;
 
 export interface BatchRow {
   id: string;
+  title: string;
   name: string;
   role: string;
   headline: string;
@@ -20,13 +21,17 @@ export interface ParsedBatch {
 }
 
 const HEADER_ALIASES: Record<string, keyof Omit<BatchRow, 'id' | 'warnings'>> = {
+  title: 'title',
+  honorific: 'title',
+  salutationtitle: 'title',
+  គោរមងារ: 'title',
+  ឋានៈ: 'title',
   name: 'name',
   fullname: 'name',
   recipient: 'name',
   honoree: 'name',
   ឈ្មោះ: 'name',
   role: 'role',
-  title: 'role',
   position: 'role',
   តំណែង: 'role',
   headline: 'headline',
@@ -47,6 +52,7 @@ const HEADER_ALIASES: Record<string, keyof Omit<BatchRow, 'id' | 'warnings'>> = 
   signoff: 'footer',
   closing: 'footer',
   ហត្ថលេខា: 'footer',
+  សារបញ្ចប់: 'footer',
   photo: 'photoFile',
   image: 'photoFile',
   picture: 'photoFile',
@@ -124,6 +130,7 @@ function makeRowId() {
 function makeRow(values: Partial<BatchRow>): BatchRow {
   return {
     id: makeRowId(),
+    title: (values.title ?? '').trim(),
     name: (values.name ?? '').trim(),
     role: (values.role ?? '').trim(),
     headline: (values.headline ?? '').trim(),

@@ -3,11 +3,13 @@ import { ArrowLeft, ImagePlus, Loader2, PenLine, Plus, Trash2, UserRound, X } fr
 import {
   MAX_RECIPIENTS,
   MAX_SIGNOFFS,
+  formatHonoreeName,
   type Recipient,
   type SignOff,
 } from '../data/presets';
 import { preparePortrait } from '../lib/images';
 import { useI18n } from '../lib/i18n';
+import { TitleSelect } from './TitleSelect';
 
 export type InfoSection = 'signoffs' | 'recipients';
 
@@ -23,7 +25,7 @@ interface InfoManagementPageProps {
   onAddRecipient: () => Recipient | null;
   onUpdateRecipient: (
     id: string,
-    patch: Partial<Pick<Recipient, 'label' | 'photo' | 'name' | 'role'>>,
+    patch: Partial<Pick<Recipient, 'label' | 'photo' | 'title' | 'name' | 'role'>>,
   ) => void;
   onDeleteRecipient: (item: Recipient, index: number) => void;
 }
@@ -85,7 +87,7 @@ export function InfoManagementPage({
   const signoffName = (item: SignOff, index: number) =>
     item.label.trim() || t('Sign-off {n}', { n: index + 1 });
   const recipientName = (item: Recipient, index: number) =>
-    item.label.trim() || firstLine(item.name) || t('Recipient {n}', { n: index + 1 });
+    item.label.trim() || formatHonoreeName(item.title, firstLine(item.name)) || t('Recipient {n}', { n: index + 1 });
 
   return (
     <main className="info-page">
@@ -131,7 +133,7 @@ export function InfoManagementPage({
             <span className="info-tab__icon"><UserRound size={16} /></span>
             <span className="info-tab__copy">
               <strong>{t('Recipients')}</strong>
-              <small>{t('Portrait, honoree name and title')}</small>
+              <small>{t('Title, honoree name and position')}</small>
             </span>
             <span className="info-tab__count">{recipients.length}</span>
           </button>
@@ -149,7 +151,7 @@ export function InfoManagementPage({
               <p>
                 {isSignoffs
                   ? t('Reusable closing lines shared by every poster. Name each one so exported files stay recognisable.')
-                  : t('Reusable recipient blocks shared by every poster. Pick one in the editor to fill the portrait, name and title at once.')}
+                  : t('Reusable recipient blocks shared by every poster. Pick one in the editor to fill the portrait, title, name and position at once.')}
               </p>
             </div>
             <button
@@ -232,7 +234,7 @@ export function InfoManagementPage({
             <div className="info-empty">
               <span className="info-empty__icon"><UserRound size={22} /></span>
               <strong>{t('No saved recipients yet.')}</strong>
-              <p>{t('No saved recipients yet. Add one to reuse the portrait, name and title on any poster.')}</p>
+              <p>{t('No saved recipients yet. Add one to reuse the portrait, title, name and position on any poster.')}</p>
             </div>
           ) : (
             <div className="info-list">
@@ -308,6 +310,15 @@ export function InfoManagementPage({
                     </div>
 
                     <div className="info-recipient-fields">
+                      <div className="info-field">
+                        <span>{t('Title')}</span>
+                        <TitleSelect
+                          key={item.id}
+                          value={item.title}
+                          ariaLabel={t('Title for recipient {n}', { n: index + 1 })}
+                          onChange={(value) => onUpdateRecipient(item.id, { title: value })}
+                        />
+                      </div>
                       <label className="info-field">
                         <span>{t('Honoree name')}</span>
                         <textarea
@@ -315,21 +326,20 @@ export function InfoManagementPage({
                           lang="km"
                           rows={2}
                           value={item.name}
-                          placeholder="ឯកឧត្តម / លោក / លោកស្រី…"
+                          placeholder="សុខ ចន្ទរស្មី…"
                           aria-label={t('Honoree name for recipient {n}', { n: index + 1 })}
-                          autoFocus={item.id === focusId}
                           onChange={(event) => onUpdateRecipient(item.id, { name: event.target.value })}
                         />
                       </label>
                       <label className="info-field">
-                        <span>{t('Title or position')}</span>
+                        <span>{t('Position')}</span>
                         <textarea
                           className="textarea"
                           lang="km"
                           rows={2}
                           value={item.role}
                           placeholder="នាយកប្រតិបត្តិ នៃ…"
-                          aria-label={t('Title or position for recipient {n}', { n: index + 1 })}
+                          aria-label={t('Position for recipient {n}', { n: index + 1 })}
                           onChange={(event) => onUpdateRecipient(item.id, { role: event.target.value })}
                         />
                       </label>
