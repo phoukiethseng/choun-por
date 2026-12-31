@@ -7,6 +7,17 @@ const DEVKIT_ROOT = resolve(__dirname, '.hutch/devkit');
 const ELECTROBUN_VIEW_STUB = resolve(__dirname, 'src/platform/electrobun-view.stub.ts');
 
 /**
+ * Web builds default to the site root. Set VITE_BASE to host the PWA under a
+ * subpath (for example /choun-por/ on a GitHub Pages project site).
+ */
+function normalizeWebBase(value: string | undefined): string {
+  const base = value?.trim();
+  if (!base) return '/';
+  if (base === './') return './';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
+/**
  * Maps `electrobun/view` (and the rest of the SDK's export map) to the devkit
  * that `hutch electrobun prepare` projects into `.hutch/devkit`. When the
  * devkit is absent — e.g. a plain web checkout — fall back to a stub so
@@ -38,7 +49,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     // Desktop loads the bundle from `views://mainview/index.html`, so every
     // asset URL must stay relative. The web/PWA build keeps root-absolute URLs.
-    base: desktop ? './' : '/',
+    base: desktop ? './' : normalizeWebBase(process.env.VITE_BASE),
     resolve: {
       alias: desktop
         ? electrobunAliases()

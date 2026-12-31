@@ -2,6 +2,7 @@
   "name": "chounpor-khmer-wishing-studio",
   "private": true,
   "version": "1.0.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "postinstall": "bun scripts/hutch.mjs ensure || node scripts/hutch.mjs ensure",

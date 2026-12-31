@@ -1,16 +1,20 @@
 /* Choun Por — offline app-shell service worker (production builds only). */
 const CACHE_VERSION = 'chounpor-shell-v6';
+// Resolve every cached URL against the registration scope so the same worker
+// works at the site root and under a subpath (for example /choun-por/).
+const SCOPE = self.registration.scope;
+const scoped = (path) => new URL(path.replace(/^\/+/, ''), SCOPE).href;
 const CORE_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/favicon.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
-  '/images/sample-portrait.svg',
-  '/fonts/fonts.css',
-  '/THIRD_PARTY_NOTICES.txt',
+  scoped(''),
+  scoped('index.html'),
+  scoped('manifest.webmanifest'),
+  scoped('favicon.svg'),
+  scoped('icons/icon-192.png'),
+  scoped('icons/icon-512.png'),
+  scoped('icons/apple-touch-icon.png'),
+  scoped('images/sample-portrait.svg'),
+  scoped('fonts/fonts.css'),
+  scoped('THIRD_PARTY_NOTICES.txt'),
 ];
 
 self.addEventListener('install', (event) => {
@@ -51,11 +55,16 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_VERSION).then((cache) => cache.put('/index.html', copy));
+            void caches.open(CACHE_VERSION).then((cache) => cache.put(scoped('index.html'), copy));
           }
           return response;
         })
-        .catch(async () => (await caches.match('/index.html')) || (await caches.match('/')) || Response.error()),
+        .catch(
+          async () =>
+            (await caches.match(scoped('index.html'))) ||
+            (await caches.match(scoped(''))) ||
+            Response.error(),
+        ),
     );
     return;
   }

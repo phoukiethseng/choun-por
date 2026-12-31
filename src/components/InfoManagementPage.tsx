@@ -300,7 +300,7 @@ export function InfoManagementPage({
                         className="input info-card__label"
                         value={item.label}
                         maxLength={60}
-                        placeholder={t('e.g. Ministry of Education')}
+                        placeholder={t('e.g. Sample Organisation')}
                         autoComplete="off"
                         autoFocus={item.id === focusId}
                         aria-label={t('Profile name for recipient {n}', { n: index + 1 })}
@@ -383,7 +383,7 @@ export function InfoManagementPage({
                           lang="km"
                           rows={2}
                           value={item.name}
-                          placeholder="សុខ ចន្ទរស្មី…"
+                          placeholder="ឈ្មោះអ្នកទទួល…"
                           aria-label={t('Honoree name for recipient {n}', { n: index + 1 })}
                           onChange={(event) => onUpdateRecipient(item.id, { name: event.target.value })}
                         />
@@ -395,7 +395,7 @@ export function InfoManagementPage({
                           lang="km"
                           rows={2}
                           value={item.role}
-                          placeholder="នាយកប្រតិបត្តិ នៃ…"
+                          placeholder="តួនាទី នៃអង្គភាព…"
                           aria-label={t('Position for recipient {n}', { n: index + 1 })}
                           onChange={(event) => onUpdateRecipient(item.id, { role: event.target.value })}
                         />

@@ -12,7 +12,7 @@ import {
 type FrameTheme = keyof typeof FRAME_ACCENTS;
 type FrameLayout = 'arch' | 'oval' | 'editorial' | 'circle';
 
-const FONT_SAMPLE = 'អបអរសាទរ សុខភាពល្អ សុភមង្គល ចន្ទរស្មី ABC ២០២៦';
+const FONT_SAMPLE = 'អបអរសាទរ សុខភាពល្អ សុភមង្គល អក្សរខ្មែរ ABC ២០២៦';
 const FONT_REQUESTS = KHMER_FONT_REQUESTS.map(
   ({ family, weight }) => `${weight} 32px "${family}"`,
 );

@@ -1,0 +1,72 @@
+name: Bug report
+description: Report something that is broken or looks wrong.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Choun Por. Please remove personal photos, names and messages from screenshots or exported files before attaching them.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where did it happen?
+      options:
+        - Web / PWA (browser)
+        - Desktop — Windows
+        - Desktop — macOS
+        - Desktop — Linux
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release you downloaded (for example v1.0.0-beta.1), or the commit if running from source.
+      placeholder: v1.0.0-beta.1
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and OS version, or desktop OS and architecture.
+      placeholder: Windows 11 x64 · Chrome 140 / macOS 15 arm64
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, console errors or sample export
+      description: Optional. Avoid attaching personal data.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues to see if this was already reported.
+          required: true
+        - label: I removed personal photos, names and messages from anything attached.
+          required: true

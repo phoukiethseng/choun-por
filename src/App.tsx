@@ -2155,7 +2155,7 @@ export default function App() {
                             rows={2}
                             value={poster.name}
                             onChange={(event) => setTextField('name', event.target.value)}
-                            placeholder="សុខ ចន្ទរស្មី…"
+                            placeholder="ឈ្មោះអ្នកទទួល…"
                           />
                         </Field>
 
@@ -2170,7 +2170,7 @@ export default function App() {
                             rows={2}
                             value={poster.role}
                             onChange={(event) => setTextField('role', event.target.value)}
-                            placeholder="នាយកប្រតិបត្តិ នៃ…"
+                            placeholder="តួនាទី នៃអង្គភាព…"
                           />
                         </Field>
                       </>

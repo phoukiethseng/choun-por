@@ -365,7 +365,7 @@ export function BatchDialog({
                 setResult(null);
                 setError('');
               }}
-              placeholder={t('Sokha Chanthorn\nSeng Vanna\nSophea Sokha')}
+              placeholder={t('Recipient One\nRecipient Two\nRecipient Three')}
             />
             <div className="batch-input-actions">
               <input

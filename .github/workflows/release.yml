@@ -1,0 +1,228 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: "1.5.0"
+
+jobs:
+  meta:
+    name: Resolve release metadata
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      channel: ${{ steps.meta.outputs.channel }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      publish: ${{ steps.meta.outputs.publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Resolve tag, channel and version
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+            case "$tag" in
+              v*) ;;
+              *)
+                echo "Release tags must start with v (got $tag)." >&2
+                exit 1
+                ;;
+            esac
+            node scripts/version.mjs check --tag "$tag"
+            version="${tag#v}"
+            if [[ "$version" == *-* ]]; then
+              channel="canary"
+              prerelease="true"
+            else
+              channel="stable"
+              prerelease="false"
+            fi
+            publish="true"
+          else
+            tag=""
+            node scripts/version.mjs check
+            version="$(node scripts/version.mjs get)"
+            channel="stable"
+            prerelease="false"
+            publish="false"
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "channel=$channel"
+            echo "prerelease=$prerelease"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release metadata: tag='$tag' version='$version' channel='$channel' prerelease='$prerelease' publish='$publish'"
+
+  web:
+    name: Build web/PWA
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CHOUNPOR_SKIP_HUTCH: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build web app
+        run: bun run build
+
+      - name: Stamp service worker cache version
+        run: node scripts/stamp-sw.mjs "${{ needs.meta.outputs.version }}-${GITHUB_SHA::7}"
+
+      - name: Upload web bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: web-dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  desktop:
+    name: Desktop build (${{ matrix.platform }})
+    needs: meta
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+          - os: macos-latest
+            platform: macos
+          - os: ubuntu-latest
+            platform: linux
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache Hutch toolchain
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.hutch/releases
+            ~/.hutch/toolchains
+            ~/.hutch/bin
+          key: hutch-${{ runner.os }}-${{ hashFiles('hutch.config.ts') }}
+          restore-keys: |
+            hutch-${{ runner.os }}-
+
+      - name: Install dependencies and prepare Hutch
+        run: bun install --frozen-lockfile
+
+      - name: Build desktop app
+        id: build
+        shell: bash
+        env:
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = "canary" ]; then
+            bun run desktop:build:canary
+          else
+            bun run desktop:build
+          fi
+          shopt -s nullglob
+          dirs=(build/"$CHANNEL"-"$PLATFORM"-*)
+          if [ "${#dirs[@]}" -ne 1 ]; then
+            echo "Expected one build/$CHANNEL-$PLATFORM-* directory, found ${#dirs[@]}." >&2
+            ls -la build >&2 || true
+            exit 1
+          fi
+          dir="${dirs[0]}"
+          echo "name=$(basename "$dir")" >> "$GITHUB_OUTPUT"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "Desktop build output: $dir"
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: ${{ steps.build.outputs.dir }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    if: needs.meta.outputs.publish == 'true'
+    needs: [meta, web, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: artifacts
+
+      - name: Package release assets
+        shell: bash
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          (cd artifacts/web-dist && zip -qr "../../release-assets/chounpor-web-${VERSION}.zip" .)
+          shopt -s nullglob
+          desktop_dirs=(artifacts/stable-* artifacts/canary-*)
+          if [ "${#desktop_dirs[@]}" -eq 0 ]; then
+            echo "No desktop artifacts were downloaded." >&2
+            ls -la artifacts >&2 || true
+            exit 1
+          fi
+          for dir in "${desktop_dirs[@]}"; do
+            [ -d "$dir" ] || continue
+            name="$(basename "$dir")"
+            platform="${name#*-}"
+            (cd "$dir" && zip -qr "../../release-assets/chounpor-desktop-${VERSION}-${platform}.zip" .)
+          done
+          (cd release-assets && sha256sum chounpor-*.zip > SHA256SUMS.txt)
+          ls -lh release-assets
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            args=(--title "Choun Por $TAG" --generate-notes)
+            if [ "$PRERELEASE" = "true" ]; then
+              args+=(--prerelease)
+            fi
+            gh release create "$TAG" "${args[@]}" release-assets/*
+          fi
