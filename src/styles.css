@@ -2028,7 +2028,7 @@ input[type='checkbox']:disabled {
 }
 
 .font-preview__body {
-  font-family: var(--font-body), 'Noto Serif Khmer', serif;
+  font-family: var(--font-body), 'Kantumruy Pro', 'Noto Serif Khmer', serif;
   font-weight: 600;
   font-size: 0.9375rem;
   line-height: 1.7;
@@ -2689,6 +2689,7 @@ input[type='checkbox']:disabled {
   height: 1620px;
   transform-origin: top left;
   overflow: hidden;
+  contain: layout paint;
 }
 
 .stage__foot {
@@ -2831,7 +2832,10 @@ input[type='checkbox']:disabled {
   height: var(--poster-h, 1620px);
   overflow: hidden;
   isolation: isolate;
-  font-family: 'Noto Serif Khmer', 'Cormorant Garamond', serif;
+  /* Keep poster layout/paint work self-contained so editing the sidebar does
+     not invalidate layout outside the preview, and vice versa. */
+  contain: layout paint;
+  font-family: 'Kantumruy Pro', 'Noto Serif Khmer', serif;
   color: #ffffff;
   background: #0b2340;
   line-height: 1.5;
@@ -4545,7 +4549,7 @@ input[type='checkbox']:disabled {
   --lh-factor: 0.9;
   width: 100%;
   max-width: 100%;
-  font-family: var(--font-body), 'Noto Serif Khmer', serif;
+  font-family: var(--font-body), 'Kantumruy Pro', 'Noto Serif Khmer', serif;
   font-weight: 600;
   font-size: calc(var(--type-base, 30) * 1em * var(--type-mult, 1) * var(--text-size, 1) * var(--body-optical, 1));
   line-height: max(1.4, calc(var(--copy-line-height, 1.75) * var(--lh-factor)));
@@ -5215,6 +5219,9 @@ input[type='checkbox']:disabled {
   font-weight: 600;
   color: #2c3c36;
 }
+.order-item.is-hidden {
+  opacity: 0.5;
+}
 .order-item__actions {
   display: flex;
   gap: 4px;
@@ -5458,6 +5465,7 @@ input[type='checkbox']:disabled {
   aspect-ratio: 2 / 3;
   overflow: hidden;
   background: #0d1b26;
+  contain: layout paint;
 }
 
 .library-thumb__scale {
@@ -5468,6 +5476,7 @@ input[type='checkbox']:disabled {
   height: 1620px;
   transform-origin: top left;
   pointer-events: none;
+  contain: layout paint;
 }
 
 .poster-card__overlay {

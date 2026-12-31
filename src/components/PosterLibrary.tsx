@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -56,10 +56,33 @@ interface PosterLibraryProps {
 type SortId = 'current' | 'name-asc' | 'name-desc' | 'style' | 'format';
 type ViewMode = 'grid' | 'list';
 
-function PosterThumb({ poster }: { poster: PosterState }) {
+const PosterThumb = memo(function PosterThumb({ poster }: { poster: PosterState }) {
   const { ref, size } = useElementSize<HTMLDivElement>();
+  const [mounted, setMounted] = useState(false);
   const artboard = ARTBOARDS[poster.format] ?? ARTBOARDS.print;
   const scale = size.width > 0 ? size.width / artboard.width : 0;
+
+  // With up to 24 posters in a library, mounting every full 1080×1620 poster
+  // (with its SVG ornaments, patterns and fit measurement) on first paint is
+  // expensive. Mount a card's live preview only when it is near the viewport.
+  useEffect(() => {
+    if (mounted) return;
+    const node = ref.current;
+    if (!node) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setMounted(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setMounted(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '600px 0px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [mounted, ref]);
+
   return (
     <div
       className="library-thumb"
@@ -76,11 +99,11 @@ function PosterThumb({ poster }: { poster: PosterState }) {
         }}
         aria-hidden="true"
       >
-        <PosterRenderer poster={poster} logoUrl={poster.logo} />
+        {mounted ? <PosterRenderer poster={poster} logoUrl={poster.logo} deferFit /> : null}
       </div>
     </div>
   );
-}
+});
 
 export function PosterLibrary({
   instances,

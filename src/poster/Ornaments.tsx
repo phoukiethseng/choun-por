@@ -514,7 +514,7 @@ function WreathSide({ gold, gold2, shadow, highlight }: { gold: string; gold2: s
   );
 }
 
-export function EmeraldWreath({ className = '', tone = 'gold' }: { className?: string; tone?: OrnamentTone }) {
+export function EmeraldWreath({ className = '', tone = 'gold', circular = false }: { className?: string; tone?: OrnamentTone; circular?: boolean }) {
   const raw = useUid('wreath');
   const gold = `${raw}-gold`;
   const gold2 = `${raw}-gold2`;
@@ -522,6 +522,12 @@ export function EmeraldWreath({ className = '', tone = 'gold' }: { className?: s
   const blur = `${raw}-blur`;
   const palette = TONES[tone];
   const highlight = palette.highlight;
+  // The artwork is authored as an oval (rx 230 / ry 273). For circular
+  // portrait frames, widen it horizontally by ry/rx so the rings, beads and
+  // cardinal diamonds become true circles and hug the round frame.
+  const scaleX = circular ? 273 / 230 : 1;
+  const viewWidth = 560 * scaleX;
+  const groupTransform = circular ? `matrix(${scaleX} 0 0 1 0 10)` : undefined;
   const cx = 280;
   const cy = 300;
   const beads = Array.from({ length: 52 }, (_, index) => {
@@ -534,7 +540,7 @@ export function EmeraldWreath({ className = '', tone = 'gold' }: { className?: s
     };
   });
   return (
-    <svg viewBox="0 0 560 620" className={className} aria-hidden="true">
+    <svg viewBox={`0 0 ${viewWidth} 620`} className={className} aria-hidden="true">
       <defs>
         <GoldStops id={gold} stops={palette.stopsA} />
         <GoldStops id={gold2} stops={palette.stopsB} x1="0" y1="1" x2="1" y2="0" />
@@ -542,7 +548,7 @@ export function EmeraldWreath({ className = '', tone = 'gold' }: { className?: s
           <feDropShadow dx="0" dy="5" stdDeviation="5" floodColor={palette.drop} floodOpacity={tone === 'gold' ? 0.55 : 0.22} />
         </filter>
       </defs>
-      <g filter={`url(#${blur})`}>
+      <g filter={`url(#${blur})`} transform={groupTransform}>
         {/* side clusters */}
         <WreathSide gold={gold} gold2={gold2} shadow={shadow} highlight={highlight} />
         <g transform="translate(560 0) scale(-1 1)">
@@ -589,7 +595,7 @@ export function EmeraldWreath({ className = '', tone = 'gold' }: { className?: s
         </g>
 
         {/* bottom pendant */}
-        <g transform="translate(280 572)">
+        <g transform={`translate(280 ${circular ? 562 : 572})`}>
           <path d="M0 46 C16 30 18 12 0 -4 C-18 12 -16 30 0 46 Z" fill={`url(#${gold})`} stroke={shadow} strokeWidth="1.1" strokeOpacity="0.55" />
           <path d="M0 32 C7 22 8 12 0 4 C-8 12 -7 22 0 32 Z" fill={`url(#${gold2})`} />
           <path d="M-14 22 C-30 22 -42 32 -48 46 C-34 42 -22 38 -12 38 Z" fill={`url(#${gold2})`} stroke={shadow} strokeWidth="0.9" strokeOpacity="0.5" />

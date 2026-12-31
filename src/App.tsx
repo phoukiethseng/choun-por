@@ -98,6 +98,7 @@ import {
   type SignOff,
   type TemplateId,
   type TextOrderId,
+  type TextRole,
 } from './data/presets';
 import {
   MAX_INSTANCES,
@@ -311,8 +312,12 @@ function Section({
   hideHead?: boolean;
 }) {
   const { t, isKm } = useI18n();
+  // Hidden control groups are not mounted at all. Keeping every section in the
+  // DOM (even with `hidden`) made each keystroke reconcile hundreds of unused
+  // controls and inflated the tree to ~900 nodes.
+  if (hidden) return null;
   return (
-    <section className={`section ${className}`.trim()} hidden={hidden}>
+    <section className={`section ${className}`.trim()}>
       {!hideHead ? (
         <div className="section__head">
           <h2 className="section__title">
@@ -598,14 +603,25 @@ export default function App() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [exportMounted, setExportMounted] = useState(false);
+  const [pageVisible, setPageVisible] = useState(() => typeof document === 'undefined' || !document.hidden);
+
+  useEffect(() => {
+    const onVisibilityChange = () => setPageVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, []);
 
   const { ref: canvasRef, size: canvasSize } = useElementSize<HTMLDivElement>(view);
   const compactStage = useMediaQuery('(max-width: 980px)');
   const exportNodeRef = useRef<HTMLDivElement | null>(null);
+  const exportWaitersRef = useRef<Array<(node: HTMLDivElement) => void>>([]);
   const gifCancelRef = useRef<AbortController | null>(null);
   const zoomAnchorRef = useRef<{ rx: number; ry: number; offsetX?: number; offsetY?: number } | null>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  const posterRef = useRef(poster);
+  posterRef.current = poster;
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -617,6 +633,34 @@ export default function App() {
 
   const showToast = useCallback((message: string, kind: ToastKind = 'success') => {
     setToast({ id: Date.now(), message, kind });
+  }, []);
+
+  const setExportNode = useCallback((node: HTMLDivElement | null) => {
+    exportNodeRef.current = node;
+    if (!node) return;
+    const waiters = exportWaitersRef.current;
+    exportWaitersRef.current = [];
+    for (const resolve of waiters) resolve(node);
+  }, []);
+
+  // The export copy is a second full poster. Keep it unmounted until an export
+  // actually starts instead of rendering and fitting it on every edit.
+  const ensureExportNode = useCallback((): Promise<HTMLDivElement> => {
+    if (exportNodeRef.current) return Promise.resolve(exportNodeRef.current);
+    setExportMounted(true);
+    return new Promise<HTMLDivElement>((resolve, reject) => {
+      let timer = 0;
+      const waiterFn = (node: HTMLDivElement) => {
+        window.clearTimeout(timer);
+        resolve(node);
+      };
+      timer = window.setTimeout(() => {
+        exportWaitersRef.current = exportWaitersRef.current.filter((waiter) => waiter !== waiterFn);
+        if (exportNodeRef.current) resolve(exportNodeRef.current);
+        else reject(new Error('Poster is not ready yet.'));
+      }, 5000);
+      exportWaitersRef.current.push(waiterFn);
+    });
   }, []);
 
   // PWA install prompt (Chromium-based browsers). The button only appears when offered.
@@ -1026,6 +1070,14 @@ export default function App() {
     update({ textOrder: order }, 'text-order', false);
   };
 
+  const toggleTextRole = (role: TextRole) => {
+    const hidden = poster.hiddenTextRoles ?? [];
+    const hiddenTextRoles = hidden.includes(role)
+      ? hidden.filter((id) => id !== role)
+      : [...hidden, role];
+    update({ hiddenTextRoles }, `text-visibility-${role}`, false);
+  };
+
   const handleReset = () => {
     reset();
     zoomAnchorRef.current = null;
@@ -1147,8 +1199,9 @@ export default function App() {
 
   /* ----------------------------- photo drag ----------------------------- */
 
-  const handlePhotoPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (poster.photoZoom <= 1.01) {
+  const handlePhotoPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = posterRef.current;
+    if (current.photoZoom <= 1.01) {
       setTab('photo');
       setMobilePane('edit');
       showToast(t('Zoom the portrait in first, then drag it to fine-tune the crop.'), 'info');
@@ -1160,8 +1213,8 @@ export default function App() {
     const rect = target.getBoundingClientRect();
     const startX = event.clientX;
     const startY = event.clientY;
-    const originX = poster.photoX;
-    const originY = poster.photoY;
+    const originX = current.photoX;
+    const originY = current.photoY;
 
     const onMove = (moveEvent: PointerEvent) => {
       // Translate follows the pointer: dragging right/down moves the portrait right/down.
@@ -1181,7 +1234,7 @@ export default function App() {
     window.addEventListener('pointerup', cleanup);
     window.addEventListener('pointercancel', cleanup);
     dragCleanupRef.current = cleanup;
-  };
+  }, [showToast, t, update]);
 
   /* ------------------------------ uploads ------------------------------- */
 
@@ -1242,8 +1295,7 @@ export default function App() {
     setLastImageFormat(format);
     setExporting(true);
     try {
-      const node = exportNodeRef.current;
-      if (!node) throw new Error('Poster is not ready yet.');
+      const node = await ensureExportNode();
       const canvas = await renderPosterToCanvas(node, scale);
       const mime = format === 'png' ? 'image/png' : format === 'jpeg' ? 'image/jpeg' : 'image/webp';
       const blob = await canvasToBlob(canvas, mime, format === 'png' ? undefined : 0.92);
@@ -1274,6 +1326,7 @@ export default function App() {
       console.error('Export failed', error);
       showToast(t('Export failed. Please try a lower resolution or a smaller photo.'), 'error');
     } finally {
+      setExportMounted(false);
       setExporting(false);
     }
   };
@@ -1292,8 +1345,7 @@ export default function App() {
     const controller = new AbortController();
     gifCancelRef.current = controller;
     try {
-      const node = exportNodeRef.current;
-      if (!node) throw new Error('Poster is not ready yet.');
+      const node = await ensureExportNode();
       const blob = await renderPosterToGif(node, gifSpec, {
         signal: controller.signal,
         onProgress: (current, total) => setGifProgress({ current, total }),
@@ -1332,6 +1384,7 @@ export default function App() {
     } finally {
       gifCancelRef.current = null;
       setGifProgress(null);
+      setExportMounted(false);
       setExporting(false);
     }
   };
@@ -1342,8 +1395,7 @@ export default function App() {
     setExportFormat('pdf');
     setExporting(true);
     try {
-      const node = exportNodeRef.current;
-      if (!node) throw new Error('Poster is not ready yet.');
+      const node = await ensureExportNode();
       const { blob, size, bleedMm } = await renderPosterToPdf(
         node,
         { sizeId: pdfSizeId, bleedMm: pdfBleed, cropMarks: pdfCropMarks },
@@ -1375,6 +1427,7 @@ export default function App() {
       console.error('PDF export failed', error);
       showToast(t('Export failed. Please try a lower resolution or a smaller photo.'), 'error');
     } finally {
+      setExportMounted(false);
       setExporting(false);
     }
   };
@@ -2537,6 +2590,34 @@ export default function App() {
                   })}
                 </Section>
 
+                <Section
+                  title="Text parts"
+                  khmer="ផ្នែកអត្ថបទ"
+                  hint={t('Turn any text part on or off for this poster. Hidden parts are left out of previews and exports.')}
+                  hidden={styleGroup !== 'layout'}
+                >
+                  <div className="order-list">
+                    {TEXT_ROLE_OPTIONS.map((role) => {
+                      const visible = !poster.hiddenTextRoles.includes(role.id);
+                      const label = isKm ? role.khmer : role.label;
+                      return (
+                        <div className={`order-item ${visible ? '' : 'is-hidden'}`.trim()} key={role.id}>
+                          <span>{label}</span>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={visible}
+                            aria-label={t('Show {label}', { label })}
+                            title={t(role.hint)}
+                            className={`switch ${visible ? 'is-on' : ''}`}
+                            onClick={() => toggleTextRole(role.id)}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Section>
+
                 <Section title="Depth & shadow" khmer="ស្រមោល" hidden={styleGroup !== 'decoration'}>
                   <div className="slider-row">
                     <input
@@ -3121,7 +3202,7 @@ export default function App() {
                     logoUrl={poster.logo}
                     interactive
                     animated={poster.motion !== 'none'}
-                    paused={!motionPlaying}
+                    paused={!motionPlaying || !pageVisible || quickStartOpen || batchOpen || signOffOpen}
                     onPhotoPointerDown={handlePhotoPointerDown}
                   />
                 </div>
@@ -3215,16 +3296,19 @@ export default function App() {
         onChange={(event) => void handleImportProjectFile(event.target.files?.[0])}
       />
 
-      {/* Full-size, unscaled copy used for image and PDF export */}
-      <div className="export-holder" aria-hidden="true">
-        <div
-          className="export-poster"
-          ref={exportNodeRef}
-          style={{ width: `${artboard.width}px`, height: `${artboard.height}px` }}
-        >
-          <PosterRenderer poster={poster} logoUrl={poster.logo} />
+      {/* Full-size, unscaled copy used for image and PDF export. Mounted only
+          while an export is running so editing never renders two posters. */}
+      {exportMounted ? (
+        <div className="export-holder" aria-hidden="true">
+          <div
+            className="export-poster"
+            ref={setExportNode}
+            style={{ width: `${artboard.width}px`, height: `${artboard.height}px` }}
+          >
+            <PosterRenderer poster={poster} logoUrl={poster.logo} deferFit />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <QuickStartDialog
         open={quickStartOpen}

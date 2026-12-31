@@ -241,6 +241,10 @@ const KM: Record<string, string> = {
   'Remove logo': 'លុបឡូហ្គោ',
   'Show seal or logo': 'បង្ហាញត្រា ឬឡូហ្គោ',
   'Turn off for a clean sign-off.': 'បិទដើម្បីឱ្យសារបញ្ចប់ស្អាត។',
+  'Text parts': 'ផ្នែកអត្ថបទ',
+  'Turn any text part on or off for this poster. Hidden parts are left out of previews and exports.':
+    'បើក ឬបិទផ្នែកអត្ថបទណាមួយសម្រាប់ផ្ទាំងរូបភាពនេះ។ ផ្នែកដែលបានបិទនឹងមិនបង្ហាញនៅក្នុងការមើលជាមុន ឬការនាំចេញទេ។',
+  'Show {label}': 'បង្ហាញ {label}',
   'Your portrait, logo and text stay in this browser. Nothing is uploaded to a server, and your work is saved automatically on this device.':
     'រូបថត ឡូហ្គោ និងអត្ថបទរបស់អ្នកនៅក្នុងកម្មវិធីរុករកនេះ។ គ្មានអ្វីត្រូវបានបញ្ជូនទៅម៉ាស៊ីនមេទេ ហើយការងាររបស់អ្នកត្រូវបានរក្សាទុកដោយស្វ័យប្រវត្តិនៅលើឧបករណ៍នេះ។',
 

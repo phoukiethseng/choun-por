@@ -242,6 +242,20 @@ function deriveRecipientsFromRawInstances(rawInstances: unknown[]): Recipient[] 
   return recipients;
 }
 
+function sanitizeHiddenTextRoles(raw: unknown, legacyShowMessage?: unknown): TextRole[] {
+  const hidden = new Set<TextRole>();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && (ROLE_IDS as string[]).includes(item)) {
+        hidden.add(item as TextRole);
+      }
+    }
+  } else if (legacyShowMessage === false) {
+    hidden.add('message');
+  }
+  return ROLE_IDS.filter((role) => hidden.has(role));
+}
+
 function sanitizePoster(raw: unknown): PosterState {
   if (!raw || typeof raw !== 'object') return DEFAULT_STATE;
   const value = { ...(raw as Partial<PosterState>) } as Partial<PosterState> & {
@@ -249,6 +263,8 @@ function sanitizePoster(raw: unknown): PosterState {
     theme?: unknown;
     /** Earlier refactor draft used `blockScale` before the semantic `textSizes` model. */
     blockScale?: Record<string, unknown>;
+    /** Legacy single message visibility flag, migrated into `hiddenTextRoles`. */
+    showMessage?: unknown;
   };
   const templateId = typeof value.template === 'string' && Object.hasOwn(TEMPLATES, value.template)
     ? value.template
@@ -262,7 +278,7 @@ function sanitizePoster(raw: unknown): PosterState {
     : 'moul';
   const bodyFont = BODY_FONTS.some((font) => font.id === value.bodyFont)
     ? (value.bodyFont as PosterState['bodyFont'])
-    : 'noto-serif';
+    : 'kantumruy';
   const photoZoom = clampNumber(value.photoZoom, 1, 2.4, 1.08);
   const maxPan = Math.max(0, (photoZoom - 1) * 45);
   const rawSizes: Partial<Record<TextRole, unknown>> =
@@ -351,6 +367,7 @@ function sanitizePoster(raw: unknown): PosterState {
     photoY: clampNumber(value.photoY, -maxPan, maxPan, 0),
     logo: typeof value.logo === 'string' && value.logo ? value.logo : null,
     showLogo: typeof value.showLogo === 'boolean' ? value.showLogo : true,
+    hiddenTextRoles: sanitizeHiddenTextRoles(value.hiddenTextRoles, value.showMessage),
     textScale: clampNumber(value.textScale, 0.88, 1.14, 1),
     textSizes,
     textOrder: sanitizeTextOrder(value.textOrder),
@@ -1188,10 +1205,11 @@ export function useAutoSave(
       firstRun.current = false;
       return;
     }
-    setSaveError(false);
-    setSaving(true);
     let cancelled = false;
     const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      setSaveError(false);
+      setSaving(true);
       void (async () => {
         const savedAt = Date.now();
         const payload = { version: BACKUP_VERSION, activeId, instances, signoffs, recipients, savedAt };

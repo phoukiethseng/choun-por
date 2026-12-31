@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import {
   ARTBOARDS,
@@ -91,6 +92,8 @@ interface TemplateProps {
   /** Preview-only motion. Exports and library thumbnails omit this. */
   animated?: boolean;
   paused?: boolean;
+  /** Defer the first fit measurement to the next frame (thumbnails/exports). */
+  deferFit?: boolean;
 }
 
 function layoutStyle(poster: PosterState): CSSProperties {
@@ -401,7 +404,7 @@ function PosterFrame({ poster }: { poster: PosterState }) {
   );
 }
 
-function Background({ poster }: { poster: PosterState }) {
+function BackgroundImpl({ poster }: { poster: PosterState }) {
   const { layout, template } = poster;
   const family = layout === 'arch' ? 'az' : layout === 'editorial' ? 'iv' : layout === 'circle' ? 'bl' : 'court';
   const tone = template === 'ivory' || template === 'coral' ? 'bronze' : 'gold';
@@ -446,7 +449,36 @@ function Background({ poster }: { poster: PosterState }) {
   );
 }
 
-function Portrait({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
+/**
+ * The decorative layers only depend on palette, pattern, frame and ornament
+ * settings. Text/portrait edits change the poster object on every keystroke,
+ * so compare those decoration fields instead of the object identity to avoid
+ * re-rendering the (large) SVG/pattern tree while typing.
+ */
+const Background = memo(BackgroundImpl, (prev, next) => {
+  const a = prev.poster;
+  const b = next.poster;
+  return a.layout === b.layout &&
+    a.template === b.template &&
+    a.pattern === b.pattern &&
+    a.patternStrength === b.patternStrength &&
+    a.border === b.border &&
+    a.borderWidth === b.borderWidth &&
+    a.borderInset === b.borderInset &&
+    a.borderInsetX === b.borderInsetX &&
+    a.borderInsetY === b.borderInsetY &&
+    a.borderGap === b.borderGap &&
+    a.borderOpacity === b.borderOpacity &&
+    a.ornament === b.ornament &&
+    a.ornamentSize === b.ornamentSize &&
+    a.ornamentOpacity === b.ornamentOpacity &&
+    a.ornamentPlacement === b.ornamentPlacement &&
+    a.ornamentMargin === b.ornamentMargin &&
+    a.ornamentMarginX === b.ornamentMarginX &&
+    a.ornamentMarginY === b.ornamentMarginY;
+});
+
+function PortraitImpl({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
   const image = (
     <div className="poster-photo-motion">
       <img
@@ -482,7 +514,7 @@ function Portrait({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
           <div className={`portrait-decor-layer portrait-decor-layer--${decor}`}>
             {decor === 'sunburst' ? <PortraitSunburst tone={tone} className="portrait-decor" /> : null}
             {decor === 'pedestal' ? <LotusPedestal className="portrait-decor" /> : null}
-            {decor === 'wreath' ? <EmeraldWreath tone={tone} className="portrait-decor" /> : null}
+            {decor === 'wreath' ? <EmeraldWreath tone={tone} className="portrait-decor" circular={shape === 'circle'} /> : null}
             {decor === 'laurel' ? <PortraitLaurel tone={tone} className="portrait-decor" /> : null}
             {decor === 'crown' ? <PortraitCrown tone={tone} className="portrait-decor" /> : null}
           </div>
@@ -492,20 +524,35 @@ function Portrait({ poster, interactive, onPhotoPointerDown }: TemplateProps) {
   );
 }
 
+const Portrait = memo(PortraitImpl, (prev, next) => {
+  const a = prev.poster;
+  const b = next.poster;
+  return a.photo === b.photo &&
+    a.photoX === b.photoX &&
+    a.photoY === b.photoY &&
+    a.photoZoom === b.photoZoom &&
+    a.portraitShape === b.portraitShape &&
+    a.portraitDecor === b.portraitDecor &&
+    a.template === b.template &&
+    prev.interactive === next.interactive &&
+    prev.onPhotoPointerDown === next.onPhotoPointerDown;
+});
+
 function Text({ role, children }: { role: TextRoleId; children: string }) {
   if (!children.trim()) return null;
   return <div className={`composition-text composition-text--${role}`} data-text-role={role}>{children}</div>;
 }
 
-function Signature({ poster, logoUrl }: TemplateProps) {
-  if (!poster.footer.trim() && !poster.showLogo) return null;
+function SignatureImpl({ poster, logoUrl }: TemplateProps) {
+  const showFooter = !poster.hiddenTextRoles.includes('footer');
+  if ((!poster.footer.trim() || !showFooter) && !poster.showLogo) return null;
   const variant = poster.template === 'ivory' || poster.template === 'emerald-blessing' || poster.template === 'coral'
     ? 'emerald'
     : poster.template === 'mekong' ? 'midnight' : poster.template;
   return (
     <div className="composition-signature-motion">
       <div className="composition-signature">
-        <Text role="footer">{poster.footer}</Text>
+        {showFooter ? <Text role="footer">{poster.footer}</Text> : null}
         {poster.showLogo ? (
           logoUrl
             ? <div className="poster-logo composition-seal"><img src={logoUrl} alt="" draggable={false} /></div>
@@ -516,7 +563,15 @@ function Signature({ poster, logoUrl }: TemplateProps) {
   );
 }
 
-export function PosterRenderer(props: TemplateProps) {
+const Signature = memo(SignatureImpl, (prev, next) => (
+  prev.poster.footer === next.poster.footer &&
+  prev.poster.showLogo === next.poster.showLogo &&
+  prev.poster.hiddenTextRoles.includes('footer') === next.poster.hiddenTextRoles.includes('footer') &&
+  prev.poster.template === next.poster.template &&
+  prev.logoUrl === next.logoUrl
+));
+
+function PosterRendererImpl(props: TemplateProps) {
   const { poster } = props;
   const { layout, template, format } = poster;
   const artboard = artboardFor(poster);
@@ -528,12 +583,13 @@ export function PosterRenderer(props: TemplateProps) {
     poster.message, poster.footer, poster.textScale, poster.displayFont,
     poster.bodyFont, poster.portraitSize, poster.portraitShape, poster.portraitDecor,
     poster.portraitDecorSize, poster.portraitDecorX, poster.portraitDecorY, poster.portraitDecorOpacity,
-    poster.showLogo, layout, template, format,
+    poster.showLogo, poster.hiddenTextRoles, layout, template, format,
     poster.textSizes, poster.textOrder, poster.blockGap, poster.recipientGap, poster.lineHeight,
     poster.contentPaddingX, poster.contentPaddingY,
     poster.border, poster.ornament, poster.borderInset, poster.borderInsetX, poster.borderInsetY,
+    poster.borderWidth, poster.borderGap,
     poster.ornamentMargin, poster.ornamentMarginX, poster.ornamentMarginY,
-  ], 0.45, format === 'story' ? 1.1 : format === 'print' ? 1 : format === 'feed' ? 0.98 : 0.92);
+  ], 0.45, format === 'story' ? 1.1 : format === 'print' ? 1 : format === 'feed' ? 0.98 : 0.92, Boolean(props.deferFit));
   const family = layout === 'arch' ? (template === 'midnight' ? 'midnight' : 'azure')
     : layout === 'editorial' ? 'ivory'
       : layout === 'circle' ? 'emerald-blessing'
@@ -542,11 +598,15 @@ export function PosterRenderer(props: TemplateProps) {
     ? poster.portraitDecor
     : defaultPortraitDecorForShape(poster.portraitShape);
 
-  const text = (role: TextRoleId) => (
-    <Text key={role} role={role}>
-      {role === 'name' ? honoreeName : poster[TEXT_ROLE_FIELDS[role]]}
-    </Text>
-  );
+  const hiddenRoles = poster.hiddenTextRoles ?? [];
+  const text = (role: TextRoleId) => {
+    if (hiddenRoles.includes(role)) return null;
+    return (
+      <Text key={role} role={role}>
+        {role === 'name' ? honoreeName : poster[TEXT_ROLE_FIELDS[role]]}
+      </Text>
+    );
+  };
 
   const headerOrder: TextRoleId[] = ['opening', 'headline'];
   const honoreeOrder: TextRoleId[] = layout === 'oval' ? ['address', 'name'] : ['address', 'name', 'role'];
@@ -611,3 +671,5 @@ export function PosterRenderer(props: TemplateProps) {
     </div>
   );
 }
+
+export const PosterRenderer = memo(PosterRendererImpl);

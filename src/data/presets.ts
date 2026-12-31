@@ -330,17 +330,30 @@ export const TYPE_BASE_EM = 30;
  * Modular type scale: every role sits on a whole-number step above or below the
  * base size, so sizes grow by one constant ratio instead of arbitrary per-role
  * pixel values. `base * ratio^step` gives the size; the returned multipliers
- * are relative to the shared base. Seven roles map onto five sizes:
- * sign-off (-1), opening/address/message (0), role (+1), headline (+2) and
- * name (+4). Opening and address stay at body size so they never recede.
+ * are relative to the shared base.
+ *
+ * The calibrated role scale (opening 130%, address 115%, sign-off 95%, others
+ * 100%) is baked into the base multipliers so every per-role slider defaults
+ * to 100% while rendering at those sizes.
  */
 export function modularTypeScale(steps: TypeSteps, ratio: number): TypeScale {
   const scale = {} as TypeScale;
   for (const role of Object.keys(steps) as TextRole[]) {
-    scale[role] = ratio ** steps[role];
+    scale[role] = ratio ** steps[role] * BASE_ROLE_SCALE[role];
   }
   return scale;
 }
+
+/** Calibrated base role offsets (applied on top of the modular step ramp). */
+export const BASE_ROLE_SCALE: TypeScale = {
+  opening: 1.3,
+  headline: 1,
+  address: 1.15,
+  name: 1,
+  role: 1,
+  message: 1,
+  footer: 0.95,
+};
 
 export const DEFAULT_TYPE_STEPS: TypeSteps = {
   opening: 0,
@@ -662,6 +675,7 @@ export const BORDER_IDS: BorderId[] = [
   'frame', 'triple', 'dashed', 'dotted', 'corners', 'none',
 ];
 
+/** Per-role relative sizes default to 100% of the calibrated base ramp. */
 export const DEFAULT_TEXT_SIZES: TextSizes = {
   opening: 1,
   headline: 1,
@@ -783,6 +797,8 @@ export interface PosterState extends DecorationSettings {
   photoY: number;
   logo: string | null;
   showLogo: boolean;
+  /** Text roles hidden on this poster (opening, address, message, etc.). */
+  hiddenTextRoles: TextRole[];
   textScale: number;
   /** Relative size per semantic role; 1 keeps the designed type hierarchy. */
   textSizes: TextSizes;
@@ -1093,7 +1109,7 @@ export const DEFAULT_STATE: PosterState = {
   patternStrength: 1,
   border: 'kbach',
   displayFont: 'moul',
-  bodyFont: 'noto-serif',
+  bodyFont: 'kantumruy',
   ...SAMPLE_CONTENT[0].content,
   photo: SAMPLE_PHOTO,
   portraitSize: 1,
@@ -1106,6 +1122,7 @@ export const DEFAULT_STATE: PosterState = {
   photoY: 0,
   logo: null,
   showLogo: true,
+  hiddenTextRoles: [],
   textScale: 1,
   textSizes: { ...DEFAULT_TEXT_SIZES },
   textOrder: [...DEFAULT_TEXT_ORDER],
@@ -1307,7 +1324,7 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
   }
 > = {
   azure: {
-    ornament: 'kbach', displayFont: 'moul', bodyFont: 'noto-serif',
+    ornament: 'kbach', displayFont: 'moul', bodyFont: 'kantumruy',
     portraitShape: 'arch', portraitDecor: 'pedestal', patternStrength: 1,
   },
   emerald: {
@@ -1315,7 +1332,7 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
     portraitShape: 'oval', portraitDecor: 'laurel', patternStrength: 1,
   },
   'emerald-blessing': {
-    ornament: 'kbach', displayFont: 'moul', bodyFont: 'noto-serif',
+    ornament: 'kbach', displayFont: 'moul', bodyFont: 'kantumruy',
     portraitShape: 'circle', portraitDecor: 'wreath', patternStrength: 1,
   },
   ruby: {
@@ -1323,7 +1340,7 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
     portraitShape: 'oval', portraitDecor: 'crown', patternStrength: 1,
   },
   midnight: {
-    ornament: 'kbach', displayFont: 'moul', bodyFont: 'noto-serif',
+    ornament: 'kbach', displayFont: 'moul', bodyFont: 'kantumruy',
     portraitShape: 'arch', portraitDecor: 'pedestal', patternStrength: 1,
   },
   plum: {
@@ -1347,7 +1364,7 @@ export const DECORATIVE_STYLE_DEFAULTS: Record<
     portraitShape: 'arch', portraitDecor: 'crown', patternStrength: 1,
   },
   mekong: {
-    ornament: 'river-scroll', displayFont: 'moul', bodyFont: 'noto-serif',
+    ornament: 'river-scroll', displayFont: 'moul', bodyFont: 'kantumruy',
     portraitShape: 'circle', portraitDecor: 'sunburst', patternStrength: 1,
   },
   coral: {

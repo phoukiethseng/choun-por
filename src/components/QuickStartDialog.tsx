@@ -46,6 +46,7 @@ function recipePoster(sample: SampleContent, recipe: Recipe, format: ArtboardFor
     photoY: 0,
     logo: null,
     showLogo: true,
+    hiddenTextRoles: [],
     textScale: 1,
     textSizes: { opening: 1, headline: 1, address: 1, name: 1, role: 1, message: 1, footer: 1 },
     textOrder: ['opening', 'headline', 'address', 'name', 'role', 'message', 'footer'],
@@ -185,28 +186,16 @@ export function QuickStartDialog({ open, onClose, mode, format, onApply }: Quick
                           <ArrowRight size={13} />
                         </button>
                         {mode === 'editor' ? (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn--soft btn--sm"
-                              onClick={() => {
-                                onApply(selected, recipe, 'current', true);
-                                onClose();
-                              }}
-                            >
-                              {t('Style only')}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn--ghost btn--sm"
-                              onClick={() => {
-                                onApply(selected, recipe, 'new', false);
-                                onClose();
-                              }}
-                            >
-                              {t('New poster')}
-                            </button>
-                          </>
+                          <button
+                            type="button"
+                            className="btn btn--soft btn--sm"
+                            onClick={() => {
+                              onApply(selected, recipe, 'current', true);
+                              onClose();
+                            }}
+                          >
+                            {t('Style only')}
+                          </button>
                         ) : null}
                       </div>
                     </div>
