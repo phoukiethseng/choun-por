@@ -42,6 +42,7 @@ export function AppSettingsPage({ section, onSectionChange, updates }: Props) {
     ready: t('Version {version} is ready to install.', { version: state.version ?? '' }),
     applying: t('Restarting…'),
     'up-to-date': t('You’re up to date.'),
+    'not-published': t('No Android release has been published yet.'),
     error: t('Update failed. Check again to retry.'),
     unsupported: isDesktop || isAndroid
       ? t('Updates are unavailable in this build.')
