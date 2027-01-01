@@ -19,13 +19,45 @@ env:
   BUN_VERSION: "1.5.0"
 
 jobs:
+  gate:
+    name: Check Pages deploy gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+      - name: Checkout landing source (main)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Skip main pushes for untagged stable versions
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          deploy="true"
+          if [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            version="$(node -p "require('./package.json').version")"
+            if [[ "$version" != *-* ]] && ! git tag --list "v$version" | grep -q .; then
+              deploy="false"
+              echo "Skipping Pages deploy: main is at untagged stable version $version. Pushing v$version will deploy this commit."
+            fi
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build Pages site + PWA
     # The landing page deploys from main on every push; the PWA under /app/
     # is built from the latest stable release tag. Prerelease tags
     # (v1.0.0-beta.1, v1.0.0-rc.1) skip Pages so beta builds never replace
-    # the public web/PWA.
-    if: ${{ github.ref_type == 'branch' || !contains(github.ref_name, '-') }}
+    # the public web/PWA. Main pushes at a stable version whose tag is not
+    # pushed yet are skipped too (see gate) so the tag push gets a fresh
+    # commit SHA for the Pages deployment instead of reusing the SHA a main
+    # push already deployed with the previous PWA.
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' && (github.ref_type == 'branch' || !contains(github.ref_name, '-')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
