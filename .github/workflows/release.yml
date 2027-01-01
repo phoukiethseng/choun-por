@@ -242,13 +242,13 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    if: needs.meta.outputs.publish == 'true'
-    needs: [meta, desktop]
+    if: ${{ needs.meta.outputs.publish == 'true' && needs.desktop.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
+    needs: [meta, desktop, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:
-      group: desktop-feed-${{ needs.meta.outputs.channel }}
+      group: release-feed-${{ needs.meta.outputs.channel }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -263,18 +263,43 @@ jobs:
         env:
           VERSION: ${{ needs.meta.outputs.version }}
           CHANNEL: ${{ needs.meta.outputs.channel }}
+          ANDROID_SIGNED: ${{ needs.android.outputs.signed }}
         run: |
           set -euo pipefail
           mkdir -p release-assets update-payloads update-manifests
           shopt -s nullglob
           update_dirs=(artifacts/update-*)
-          win_dirs=(artifacts/stable-win-* artifacts/canary-win-*)
-          if [ "${#win_dirs[@]}" -ne 1 ]; then
-            echo "Expected one Windows desktop build directory, found ${#win_dirs[@]}." >&2
-            ls -la artifacts >&2 || true
-            exit 1
+          for entry in "win:x64" "macos:arm64" "linux:x64"; do
+            os="${entry%%:*}"
+            arch="${entry##*:}"
+            dirs=(artifacts/"$CHANNEL-$os-$arch")
+            update_dir="artifacts/update-$CHANNEL-$os-$arch"
+            if [ "${#dirs[@]}" -ne 1 ] || [ ! -d "$update_dir" ]; then
+              echo "Expected one $CHANNEL $os $arch desktop build and update folder, found ${#dirs[@]}." >&2
+              ls -la artifacts >&2 || true
+              exit 1
+            fi
+            if [ "$os" = win ]; then
+              node scripts/make-windows-sfx.mjs "${dirs[0]}" "release-assets/chounpor-desktop-${VERSION}-${os}-${arch}-setup.exe"
+            elif [ "$os" = macos ]; then
+              images=("$update_dir"/*.dmg)
+              if [ "${#images[@]}" -ne 1 ]; then
+                echo "Expected one macOS disk image in $update_dir, found ${#images[@]}." >&2
+                exit 1
+              fi
+              cp "${images[0]}" "release-assets/chounpor-desktop-${VERSION}-${os}-${arch}.dmg"
+            else
+              archives=("$update_dir"/*Setup*.tar.gz)
+              if [ "${#archives[@]}" -ne 1 ]; then
+                echo "Expected one Linux setup archive in $update_dir, found ${#archives[@]}." >&2
+                exit 1
+              fi
+              cp "${archives[0]}" "release-assets/chounpor-desktop-${VERSION}-${os}-${arch}-setup.tar.gz"
+            fi
+          done
+          if [ "$ANDROID_SIGNED" = true ]; then
+            cp artifacts/android-apk/chounpor-android.apk "release-assets/chounpor-android-${VERSION}.apk"
           fi
-          node scripts/make-windows-sfx.mjs "${win_dirs[0]}" "release-assets/chounpor-desktop-${VERSION}-win-x64-setup.exe"
           if [ "${#update_dirs[@]}" -eq 0 ]; then
             echo "No desktop update artifacts were downloaded." >&2
             ls -la artifacts >&2 || true
@@ -306,23 +331,23 @@ jobs:
               exit 1
             fi
           done
-          (cd release-assets && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS.txt)
           echo "Release assets:"
           ls -lh release-assets
           echo "Update payloads:"
           ls -lh update-payloads
           echo "Update manifests:"
           ls -lh update-manifests
+          (cd release-assets && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS.txt)
 
-      - name: Create or update GitHub Release
+      - name: Publish installers and checksums
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.meta.outputs.tag }}
           PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+          VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             args=(--title "Choun Por $TAG" --generate-notes)
             if [ "$PRERELEASE" = "true" ]; then
@@ -330,14 +355,10 @@ jobs:
             fi
             gh release create "$TAG" "${args[@]}"
           fi
-          # Versioned releases only carry the user-facing installer and its checksum.
-          installers=(release-assets/*.exe)
-          if [ "${#installers[@]}" -eq 0 ]; then
-            echo "No installer assets were packaged." >&2
-            exit 1
-          fi
-          gh release upload "$TAG" "${installers[@]}" --clobber
-          gh release upload "$TAG" release-assets/SHA256SUMS.txt --clobber
+          test -s "release-assets/chounpor-desktop-${VERSION}-win-x64-setup.exe"
+          test -s "release-assets/chounpor-desktop-${VERSION}-macos-arm64.dmg"
+          test -s "release-assets/chounpor-desktop-${VERSION}-linux-x64-setup.tar.gz"
+          gh release upload "$TAG" release-assets/* --clobber
 
       - name: Update rolling update feed
         shell: bash
@@ -394,11 +415,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.meta.outputs.tag }}
+          VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" android-apk/chounpor-android.apk --clobber
+          apk="chounpor-android-${VERSION}.apk"
+          cp android-apk/chounpor-android.apk "$apk"
+          gh release upload "$TAG" "$apk" --clobber
+          # Older installed builds still request the unversioned filename for OTA.
+          gh release upload "$TAG" "android-apk/chounpor-android.apk" --clobber
           if ! current="$(gh release view android --json body --jq '.body | gsub("\\s"; "")')"; then
-            gh release create android --title 'Choun Por Android update feed' --prerelease --notes "$TAG"
+            gh release create android --title 'Choun Por Android update feed' --prerelease --notes "$apk"
           elif [[ "$(printf '%s\n' "$current" "$TAG" | sort -V | tail -n 1)" == "$TAG" ]]; then
-            gh release edit android --notes "$TAG"
+            gh release edit android --notes "$apk"
           fi

@@ -39,7 +39,7 @@ More previews and detailed explanations live in the [user guide](docs/user-guide
 
 ### Android
 
-Download `chounpor-android.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest) when available. Open the APK on Android 7.0 or later and approve installation. When a newer signed build is available, **Install update** inside the app downloads it and opens Android’s installer.
+Download `chounpor-android-<version>.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest) when available. Open the APK on Android 7.0 or later and approve installation. When a newer signed build is available, **Install update** inside the app downloads it and opens Android’s installer.
 
 Moving from the [original web app](https://phoukiethseng.github.io/choun-por/app/)? Open it in the same browser profile you used before. In the library, use **Export project**, then use **Import project** in the Android app.
 
@@ -48,7 +48,8 @@ Moving from the [original web app](https://phoukiethseng.github.io/choun-por/app
 Download from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases):
 
 - **Windows x64** — download `chounpor-desktop-<version>-win-x64-setup.exe` and run it directly. No ZIP extraction is needed.
-- **macOS / Linux** — desktop builds are produced by CI, but the GitHub Release currently carries only the Windows installer and checksum. Build from source for those platforms (see [Run from source](#run-from-source)).
+- **macOS arm64** — download `chounpor-desktop-<version>-macos-arm64.dmg` and drag Choun Por to Applications. The build is unsigned; approve it in **System Settings → Privacy & Security** if Gatekeeper blocks it.
+- **Linux x64** — download `chounpor-desktop-<version>-linux-x64-setup.tar.gz`, extract it, and run the setup installer.
 
 Pre-release builds (`-beta.N`, `-rc.N`) are published as GitHub pre-releases and may use a separate desktop data folder — use **Export project** before switching to a stable build. Desktop installers are currently unsigned, so Windows SmartScreen or macOS Gatekeeper may warn you. Installed desktop builds check GitHub Releases for updates automatically and show an **Update ready** button in the top bar when a new version is prepared.
 
@@ -126,7 +127,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#project-structure) for the file-by-file ma
 
 - **CI** (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: version sync check, web/PWA build and desktop builds on Windows, macOS and Linux.
 - **Landing deploy** (`.github/workflows/deploy-landing.yml`) publishes the project page to GitHub Pages when landing files change on `main`, or when run manually.
-- **Release** (`.github/workflows/release.yml`) publishes the Windows installer and maintains the desktop `stable` and `canary` update feeds. Stable tags also build Android; when signing is configured, the workflow publishes the signed APK and updates the Android feed.
+- **Release** (`.github/workflows/release.yml`) publishes the Windows installer, macOS DMG, Linux setup archive, signed Android APK, and `SHA256SUMS.txt`, and maintains the desktop and Android update feeds. Tags containing `-` (for example `v1.0.0-beta.1`) build the desktop canary channel and publish a pre-release.
 
 ```bash
 node scripts/version.mjs check        # package.json and electrobun.config.ts must agree

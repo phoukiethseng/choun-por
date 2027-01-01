@@ -3,7 +3,7 @@
 The project ships two products from one codebase:
 
 - **Android app (Capacitor)** — a signed APK published to GitHub Releases. The separate project landing page in `site/` deploys to GitHub Pages.
-- **Desktop app (Electrobun)** — native installers built on each target OS with Hutch; the standalone Windows installer is published to GitHub Releases.
+- **Desktop app (Electrobun)** — native installers built on each target OS with Hutch; Windows, macOS and Linux installers are published to GitHub Releases.
 
 Both are automated in `.github/workflows/`:
 
@@ -11,7 +11,7 @@ Both are automated in `.github/workflows/`:
 | --- | --- | --- |
 | `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
 | `deploy-landing.yml` | Landing source and asset changes on `main`; manual from `main` | Builds the landing page and publishes `_site/` to GitHub Pages. During migration, it also stages the frozen `v0.1.1` PWA at the original `/app/` for project backups. |
-| `release.yml` | Tags matching `v*.*.*`, manual | Builds all desktop targets, publishes the Windows installer and desktop update feeds, and publishes the APK and Android update feed for signed stable builds. A manual run on a branch is a build-only dry run. |
+| `release.yml` | Tags matching `v*.*.*`, manual | Builds all desktop targets and the Android APK, publishes every installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the desktop and Android feeds. A manual run on a branch is a build-only dry run. |
 
 All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml` updates them monthly.
 
@@ -38,7 +38,7 @@ All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml`
    | `ANDROID_CLASSICAL_LINEAGE_BASE64` | Base64 of `classical-lineage.bin` |
    | `ANDROID_PQC_LINEAGE_BASE64` | Base64 of `pqc-lineage.bin` |
 
-3. Publish a new stable tag after the workflows are merged. The Android job builds the unsigned APK with JDK 21, then signs with JDK 25 and Android Build Tools 37.0.0 using `scripts/sign-android.mjs`. The job requires a verified v3.2 signature before handing the APK to the publish job. That job uploads `chounpor-android.apk` before advertising its tag in the rolling `android` prerelease. Branch dry runs or stable builds without signing use a separate debug package ID and only upload a workflow artifact.
+3. Publish a new stable tag after the workflows are merged. The Android job builds the unsigned APK with JDK 21, then signs with JDK 25 and Android Build Tools 37.0.0 using `scripts/sign-android.mjs`. The job requires a verified v3.2 signature. The publish job waits for all desktop targets and Android, then uploads every installer, `SHA256SUMS.txt` and the update feed artifacts to the versioned release. The Android feed advertises the versioned APK filename, and the APK job updates the rolling `android` prerelease after uploading that file. It also keeps the unversioned `chounpor-android.apk` alias for older installed builds whose OTA URL predates versioned filenames. Branch dry runs or stable builds without signing use a separate debug package ID and only upload a workflow artifact.
 4. Install the first public APK on a device, then verify an upgrade to a newer signed build. The app checks the `android` feed on launch and periodically, and **Install update** opens Android’s installer. On Android 8+, if Android first opens **Install unknown apps**, allow Choun Por, return, then tap **Install update** again. Android verifies the new APK against the installed app’s signer and preserves app data on upgrade.
 5. Keep the original `/app/` available during migration. Existing users use **Export project** there and **Import project** in Android. Set the repository variable `KEEP_LEGACY_PWA` to `false` and rerun **Deploy landing** from `main` when the backup window ends.
 
@@ -115,12 +115,14 @@ The pipeline is ready for public beta testing without further workflow changes:
 
 5. **Watch `Release`** for the tag. Check `meta`, all three desktop jobs, and `publish`. For stable tags with Android signing configured, also check `Android APK` and `Publish Android APK and update feed`.
 6. **Verify the GitHub Release** has:
-   - `chounpor-desktop-1.1.0-win-x64-setup.exe` (single-file Windows installer)
-    - `SHA256SUMS.txt` (checksum for the installer)
-    - `chounpor-android.apk` on signed stable releases
+   - `chounpor-desktop-<version>-win-x64-setup.exe` (single-file Windows installer)
+   - `chounpor-desktop-<version>-macos-arm64.dmg` (unsigned macOS disk image)
+   - `chounpor-desktop-<version>-linux-x64-setup.tar.gz` (Linux setup archive)
+   - `chounpor-android-<version>.apk` (signed Android package on stable releases)
+   - `SHA256SUMS.txt` (checksums for the release installers)
    - for the active channel, the rolling `canary` or `stable` pre-release contains the matching update artifacts (`*-update.json`, `*-checksum.json`, `.tar.zst`, and patches when a previous release was reachable)
 7. **Smoke-test the built artifacts** (see checklist below).
-8. **Announce** with the release link. Windows users download and run the standalone `.exe`; the checksum is attached beside it.
+8. **Announce** with the release link. Windows users download and run the standalone `.exe`; macOS users download the `.dmg`; Linux users extract and run the setup archive. `SHA256SUMS.txt` is attached beside them.
 
 ### Dry run
 
@@ -146,7 +148,7 @@ There is no automated test suite yet, so the release sign-off is manual. Check a
 - **Android** — test offline launch, photo picker, PNG and PDF saves, project import/export, and upgrade from the previous signed APK with workspace data preserved.
 - **Desktop (each platform)** — installer launches the app, window controls and drag region work, export writes to the chosen folder, workspace persists across restart (SQLite), existing workspace migration path still works if the storage schema changed.
 - **Version display** — the tag, `package.json`, `electrobun.config.ts` and release title all show the same version.
-- **Artifact integrity** — `SHA256SUMS.txt` matches the attached Windows installer (`sha256sum -c SHA256SUMS.txt`).
+- **Artifact integrity** — `SHA256SUMS.txt` matches every published installer (`sha256sum -c SHA256SUMS.txt`).
 
 ## Hotfixes and rollbacks
 
@@ -161,7 +163,7 @@ Automatic updates are enabled through Electrobun's built-in updater and GitHub R
 
 - **Stable builds** embed `https://github.com/phoukiethseng/choun-por/releases/download/stable` as `release.baseUrl`. The `release.yml` publish job creates/updates a rolling `stable` pre-release containing the flat update artifacts (`stable-<os>-<arch>-update.json`, checksum sidecar, `.tar.zst`, patches).
 - **Canary builds** (pre-release tags such as `v1.0.0-beta.1`) embed `https://github.com/phoukiethseng/choun-por/releases/download/canary`. The publish job creates/updates a rolling `canary` pre-release with the matching `canary-*` update artifacts.
-- **Release artifacts** — the versioned GitHub Release carries the Windows installer and checksum, plus the signed APK for stable Android releases. Desktop update payloads stay on the rolling channel feeds. The publish job uploads payloads and checksums before the `*-update.json` manifests and prevents older release runs from replacing a newer feed. When the previous release is reachable, Hutch can generate a delta `.patch`; otherwise the updater uses the full archive.
+- **Release artifacts** — the versioned GitHub Release carries the Windows, macOS and Linux desktop installers, the signed Android APK, and `SHA256SUMS.txt`. Desktop update payloads stay on the rolling channel feeds. The publish job uploads payloads and checksums before the `*-update.json` manifests and prevents older release runs from replacing a newer feed. When the previous release is reachable, Hutch can generate a delta `.patch`; otherwise the updater uses the full archive.
 - **App behaviour** — `desktop/main.ts` checks for updates shortly after launch (and every 6 hours while the app stays open), downloads a newer release in the background, and exposes the state over RPC. When the update is prepared, the desktop top bar shows an **Update ready** pill; clicking it asks the updater to restart into the new version. Errors are silent and retried on the next check. Development builds (`dev` channel) skip automatic updates.
 - **Local testing** — set `CHOUNPOR_UPDATE_BASE_URL` before `bun run desktop:build` to point the embedded base URL at another HTTPS host (or a loopback HTTP host for packaged update tests).
 
