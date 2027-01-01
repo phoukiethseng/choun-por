@@ -553,11 +553,8 @@ const KM: Record<string, string> = {
     'អ្នកអាចរក្សាកំណែសារបញ្ចប់បានរហូតដល់ {max}។ សូមលុបកំណែដែលមិនប្រើជាមុនសិន។',
   'Version name': 'ឈ្មោះកំណែ',
   'Optional · used in export file names': 'ស្រេចចិត្ត · ប្រើក្នុងឈ្មោះឯកសារនាំចេញ',
-  'Optional · shown in the recipient picker': 'ស្រេចចិត្ត · បង្ហាញនៅពេលជ្រើសអ្នកទទួល',
   'Shown at the foot of the poster': 'បង្ហាញនៅផ្នែកខាងក្រោមនៃផ្ទាំងរូបភាព',
   'e.g. Organising committee': 'ឧ. គណៈកម្មាធិការរៀបចំពិធី',
-  'e.g. Sample Organisation': 'ឧ. អង្គភាពគំរូ',
-  'Profile name': 'ឈ្មោះប្រវត្តិរូប',
   'Uploading…': 'កំពុងបញ្ចូល…',
   'Export sign-off versions…': 'នាំចេញកំណែសារបញ្ចប់…',
   'One poster, {count} sign-off versions': 'ផ្ទាំងរូបភាពមួយ កំណែសារបញ្ចប់ {count}',
@@ -614,6 +611,8 @@ const KM: Record<string, string> = {
   'Manage sign-off messages and recipients once, then use them on any poster.':
     'គ្រប់គ្រងសារបញ្ចប់ និងអ្នកទទួលតែម្តង បន្ទាប់មកប្រើលើគ្រប់ផ្ទាំងរូបភាព។',
   'Info sections': 'ផ្នែកព័ត៌មាន',
+  'Sign-off details': 'ព័ត៌មានសារបញ្ចប់',
+  'Recipient details': 'ព័ត៌មានអ្នកទទួល',
   'Closing lines for the foot of a poster': 'បន្ទាត់បញ្ចប់នៅផ្នែកខាងក្រោមផ្ទាំងរូបភាព',
   'Address line, honoree name and title': 'បន្ទាត់អាសយដ្ឋាន ឈ្មោះបុគ្គលគោរព និងតំណែង',
   'Title, honoree name and position': 'គោរមងារ ឈ្មោះបុគ្គលគោរព និងតំណែង',
@@ -624,8 +623,6 @@ const KM: Record<string, string> = {
   'Add recipient': 'បន្ថែមអ្នកទទួល',
   'Recipient {n}': 'អ្នកទទួល {n}',
   'Name (optional)': 'ឈ្មោះ (ស្រេចចិត្ត)',
-  'Profile name (optional)': 'ឈ្មោះប្រវត្តិរូប (ស្រេចចិត្ត)',
-  'Profile name for recipient {n}': 'ឈ្មោះប្រវត្តិរូបសម្រាប់អ្នកទទួល {n}',
   'Addressed to for recipient {n}': 'ជូនចំពោះសម្រាប់អ្នកទទួល {n}',
   'Portrait for recipient {n}': 'រូបថតសម្រាប់អ្នកទទួល {n}',
   'Choose photo': 'ជ្រើសរូបថត',
@@ -646,6 +643,8 @@ const KM: Record<string, string> = {
   'Apply a saved recipient': 'អនុវត្តអ្នកទទួលដែលបានរក្សាទុក',
   'Custom recipient': 'អ្នកទទួលផ្ទាល់ខ្លួន',
   'No saved recipients yet.': 'មិនទាន់មានអ្នកទទួលដែលបានរក្សាទុកទេ។',
+  'Add one to reuse the portrait, title, name and position on any poster.':
+    'បន្ថែមមួយដើម្បីប្រើរូបថត គោរមងារ ឈ្មោះ និងតំណែងឡើងវិញលើគ្រប់ផ្ទាំងរូបភាព។',
   'No saved recipients yet. Add one to reuse the address line, name and title on any poster.':
     'មិនទាន់មានអ្នកទទួលដែលបានរក្សាទុកទេ។ បន្ថែមមួយដើម្បីប្រើអាសយដ្ឋាន ឈ្មោះ និងតំណែងឡើងវិញលើគ្រប់ផ្ទាំងរូបភាព។',
   'No saved recipients yet. Add one to reuse the portrait, title, name and position on any poster.':

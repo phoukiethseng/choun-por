@@ -62,7 +62,7 @@ Use the top-bar **Posters / Info** switch (or the brand mark) to move between pa
 The **Info** page is a dedicated workspace-level library for the reusable details posters share. Open it from the top bar, from **Info** on the poster library, or from **Manage** beside the saved pickers in the Content panel. It has two tabs:
 
 - **Sign-off messages** — closing lines for the foot of a poster. Add, name, edit or delete up to 24 messages. Names are optional and are used in export file names.
-- **Recipients** — reusable recipient blocks, each with an address line (`ជូនចំពោះ`), honorific title, honoree name and position, plus an optional profile name. Add, edit or delete up to 24 recipients.
+- **Recipients** — reusable recipient blocks with a portrait, honorific title, honoree name and position. The honoree name identifies the recipient in the list and poster editor. Add, edit or delete up to 24 recipients.
 
 Both libraries are shared across every poster, saved with the workspace (SQLite on desktop, IndexedDB in the browser) and included in project backups. Existing poster footers and recipient blocks are migrated into the libraries on first load. Editing or deleting a saved entry does not rewrite posters that already use its old text; re-apply it from the picker in the editor to update a poster.
 
