@@ -707,7 +707,7 @@ export const MAX_SIGNOFFS = 24;
 
 export interface Recipient {
   id: string;
-  /** Optional profile name used in the picker and management page. */
+  /** Legacy profile name displayed when the honoree name is blank. */
   label: string;
   /** Optional portrait applied to the poster when this recipient is chosen. */
   photo: string | null;
@@ -752,6 +752,11 @@ export function formatHonoreeName(title: string | null | undefined, name: string
     .map((part) => (typeof part === 'string' ? part.trim() : ''))
     .filter(Boolean)
     .join(' ');
+}
+
+export function formatRecipientName(recipient: Recipient): string {
+  const name = recipient.name.split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+  return name ? formatHonoreeName(recipient.title, name) : recipient.label.trim() || recipient.title.trim();
 }
 
 export const MAX_RECIPIENTS = 24;

@@ -10,10 +10,12 @@ interface TitleSelectProps {
   onChange: (value: string) => void;
   ariaLabel: string;
   size?: 'sm' | 'md';
+  focusCustomOnMount?: boolean;
 }
 
-export function TitleSelect({ value, onChange, ariaLabel, size = 'md' }: TitleSelectProps) {
+export function TitleSelect({ value, onChange, ariaLabel, size = 'md', focusCustomOnMount = true }: TitleSelectProps) {
   const { t } = useI18n();
+  const [focusCustom, setFocusCustom] = useState(focusCustomOnMount);
   const [customMode, setCustomMode] = useState(
     () => Boolean(value) && !HONORIFIC_TITLES.includes(value),
   );
@@ -39,6 +41,7 @@ export function TitleSelect({ value, onChange, ariaLabel, size = 'md' }: TitleSe
         onChange={(next) => {
           if (next === CUSTOM_VALUE) {
             setCustomMode(true);
+            setFocusCustom(true);
             return;
           }
           setCustomMode(false);
@@ -54,7 +57,7 @@ export function TitleSelect({ value, onChange, ariaLabel, size = 'md' }: TitleSe
           aria-label={t('Custom title')}
           placeholder={t('Enter a custom title')}
           onChange={(event) => onChange(event.target.value)}
-          autoFocus
+          autoFocus={focusCustom}
         />
       ) : null}
     </div>

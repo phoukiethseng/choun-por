@@ -120,6 +120,26 @@ The template system is registry-driven so new looks can be added without touchin
 
 See [docs/ui-design-rules.md](docs/ui-design-rules.md). In short: **a button, tab, toggle, badge slot, or container that encloses a hidden/shown or switchable element must not resize when the state, label, badge, or language changes.** Size the container for the largest variant it can ever show, keep typography metrics constant across active states, and reserve space for counters and dynamic labels.
 
+### Design reviews with Impeccable
+
+[Impeccable](https://github.com/pbakaus/impeccable) is an optional, project-local design tool. Install the pinned OpenCode skill once per checkout:
+
+```bash
+npx --yes impeccable@4.13.22 install --providers=opencode --scope=project
+```
+
+If the installer cannot download the bundle, extract `.opencode/skills/impeccable/` and `.opencode/commands/impeccable.md` from the [same release's `universal.zip`](https://github.com/pbakaus/impeccable/releases/download/skill-v4.13.22/universal.zip) into the repository root. OpenCode discovers the command and skill from those paths; use `/reload` if they do not appear immediately.
+
+Start with `/impeccable critique Info Management` for a design review or `/impeccable audit Info Management` for accessibility and responsive behavior. The tool reads [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) for project context. Review the UI with sample data only; project-level Impeccable telemetry is disabled.
+
+To run the detector without OpenCode:
+
+```bash
+npx --yes impeccable@4.13.22 detect src/components/InfoManagementPage.tsx
+```
+
+This source scan is a quick check. For contrast, focus, and touch targets, review the rendered screen at desktop and mobile widths. The detector reports findings with exit code `2`; it is not a CI gate.
+
 ## Pull requests
 
 1. Fork the repository and create a branch from `main`.

@@ -7,3 +7,11 @@ tsconfig.tsbuildinfo
 build/
 artifacts/
 _site/
+
+# Project-local Impeccable installation and disposable review output.
+/.opencode/skills/impeccable/
+/.opencode/commands/impeccable.md
+/.impeccable/config.local.json
+/.impeccable/*.png
+/.impeccable/mocks/decision/
+/.impeccable/review/
