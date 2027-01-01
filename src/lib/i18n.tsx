@@ -20,6 +20,8 @@ const LANG_KEY = 'chounpor-wishing-studio:lang';
 const KM: Record<string, string> = {
   // Brand and top bar
   'Khmer Wishing Studio': 'ស្ទូឌីយោសារជូនពរខ្មែរ',
+  Version: 'កំណែ',
+  'Choun Por version {version}': 'Choun Por កំណែ {version}',
   'Back to poster library': 'ត្រឡប់ទៅបញ្ជីផ្ទាំងរូបភាព',
   Pages: 'ទំព័រ',
   Posters: 'ផ្ទាំងរូបភាព',
