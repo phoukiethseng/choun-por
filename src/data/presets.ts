@@ -250,7 +250,7 @@ export const ARTBOARDS: Record<ArtboardFormat, ArtboardDefinition> = {
   feed: {
     id: 'feed',
     label: '4:5 Feed',
-    khmerLabel: '4:5 ហ្វីត',
+    khmerLabel: '4:5 បណ្ដាញសង្គម',
     width: 1080,
     height: 1350,
     ratio: '4:5',
@@ -291,13 +291,13 @@ export const MOTIONS: Record<MotionId, MotionDefinition> = {
   none: {
     id: 'none',
     label: 'Still',
-    khmerLabel: 'គ្មានចលនា',
+    khmerLabel: 'នៅស្ងៀម',
     hint: 'No motion — a classic still poster.',
   },
   ceremonial: {
     id: 'ceremonial',
     label: 'Ceremonial',
-    khmerLabel: 'ពិធី',
+    khmerLabel: 'បែបពិធីការ',
     hint: 'Pattern, portrait and text pop in one after another, with a soft glow and sheen.',
   },
   gentle: {
@@ -309,7 +309,7 @@ export const MOTIONS: Record<MotionId, MotionDefinition> = {
   festive: {
     id: 'festive',
     label: 'Festive',
-    khmerLabel: 'បុណ្យ',
+    khmerLabel: 'អបអរ',
     hint: 'A faster pop-in reveal with a stronger sheen and sparkling kbach corners.',
   },
 };
@@ -687,13 +687,13 @@ export const DEFAULT_TEXT_SIZES: TextSizes = {
 };
 
 export const TEXT_ROLE_OPTIONS: Array<{ id: TextRole; label: string; khmer: string; hint: string }> = [
-  { id: 'opening', label: 'Opening', khmer: 'បន្ទាត់បើក', hint: 'Ceremonial opening' },
-  { id: 'headline', label: 'Occasion / headline', khmer: 'ចំណងជើម្បី', hint: 'Main heading' },
+  { id: 'opening', label: 'Opening', khmer: 'ពាក្យបើកក្បាល', hint: 'Ceremonial opening' },
+  { id: 'headline', label: 'Occasion / headline', khmer: 'ចំណងជើង', hint: 'Main heading' },
   { id: 'address', label: 'Addressed to', khmer: 'ជូនចំពោះ', hint: 'Recipient address' },
   { id: 'name', label: 'Honoree name', khmer: 'ឈ្មោះ', hint: 'Primary emphasis' },
   { id: 'role', label: 'Position', khmer: 'តំណែង', hint: 'Recipient position' },
   { id: 'message', label: 'Wishing message', khmer: 'សារជូនពរ', hint: 'Body copy' },
-  { id: 'footer', label: 'Sign-off', khmer: 'សារបញ្ចប់', hint: 'Closing line' },
+  { id: 'footer', label: 'Sign-off', khmer: 'ឃ្លាបញ្ចប់', hint: 'Closing line' },
 ];
 
 export interface SignOff {
@@ -1165,7 +1165,7 @@ export const TEMPLATES: Record<
 > = {
   azure: {
     name: 'Royal Azure',
-    khmerName: 'រាជខៀវសាមព្រៅ',
+    khmerName: 'ខៀវរាជវាំង',
     tagline: 'Ceremonial · Radiant',
     description: 'Radiant azure, luminous gold and bright white lettering.',
     swatches: ['#0C8FC8', '#0A6FA9', '#F5C95A', '#FFF4D2'],
@@ -1204,7 +1204,7 @@ export const TEMPLATES: Record<
   },
   ruby: {
     name: 'Ruby Crown',
-    khmerName: 'កុសុមក្រហមជ័យ',
+    khmerName: 'មកុដទទឹមជ័យ',
     tagline: 'Festive · Auspicious',
     description: 'Lacquer crimson with warm gold and cream lettering.',
     swatches: ['#8E162B', '#4F0A18', '#F2C868', '#FBEBD2'],
@@ -1217,7 +1217,7 @@ export const TEMPLATES: Record<
   },
   midnight: {
     name: 'Midnight Gold',
-    khmerName: 'ខ្មៅមាសប្រណីត',
+    khmerName: 'ខ្មៅមាសរាជ',
     tagline: 'Regal · Nocturnal',
     description: 'Obsidian charcoal with rich gold and warm ivory lettering.',
     swatches: ['#1C1F2A', '#0B0C12', '#E8BC62', '#F6E7C8'],
@@ -1256,7 +1256,7 @@ export const TEMPLATES: Record<
   },
   saffron: {
     name: 'Saffron Dawn',
-    khmerName: 'ស្នោរព្រិលពេលព្រឹក',
+    khmerName: 'អរុណរះលឿងទុំ',
     tagline: 'Radiant · Joyous',
     description: 'Glowing saffron with a marigold lattice, pale gold and warm ivory lettering.',
     swatches: ['#D98A24', '#6E2C0F', '#FFF0B0', '#FFF7E2'],
@@ -1269,7 +1269,7 @@ export const TEMPLATES: Record<
   },
   peacock: {
     name: 'Peacock Teal',
-    khmerName: 'មរកតកច្ឆក',
+    khmerName: 'ខៀវបៃតងក្ងោក',
     tagline: 'Elegant · Celestial',
     description: 'Deep peacock teal with a star-and-diamond motif, rose gold and soft cream lettering.',
     swatches: ['#0C6F73', '#032F3A', '#F2C3A0', '#F4F1DE'],
@@ -1282,7 +1282,7 @@ export const TEMPLATES: Record<
   },
   rose: {
     name: 'Rose Quartz',
-    khmerName: 'មរកតផ្កាកុំរ៉',
+    khmerName: 'ផ្កាថ្មកុលាប',
     tagline: 'Romantic · Refined',
     description: 'Dusky rose with delicate arch filigree, champagne gold and blush-white lettering.',
     swatches: ['#C9858D', '#5E263B', '#F6D9B0', '#FFF4EB'],
