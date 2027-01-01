@@ -10,7 +10,7 @@ Both are automated in `.github/workflows/`:
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
-| `deploy-web.yml` | Pushes to `main`; stable tags matching `v*.*.*` (no prerelease suffix) | Validates the tag against the app version, builds the landing page from `main` and the PWA from the latest stable tag, stamps a fresh service-worker cache version and deploys `_site/` to GitHub Pages. Prerelease tags skip this workflow. |
+| `deploy-web.yml` | Pushes to `main`; stable tags matching `v*.*.*` (no prerelease suffix) | Validates the tag against the app version, builds the landing page from `main` and the PWA from the latest stable tag, stamps a fresh service-worker cache version and deploys `_site/` to GitHub Pages. Prerelease tags skip this workflow. Main pushes whose `package.json` version is a stable version with no matching tag yet are skipped so the tag push deploys that commit with the new PWA. |
 | `release.yml` | Tags matching `v*.*.*`, manual | Validates the tag against the version, builds web + all desktop targets, attaches only the standalone Windows installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the rolling `canary` / `stable` update feeds (`*-update.json`, checksum sidecars, `.tar.zst`, patches). A manual run on a branch is a build-only dry run. |
 
 All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml` updates them monthly.
@@ -97,8 +97,9 @@ The pipeline is ready for public beta testing without further workflow changes:
    git push origin v1.1.0
    ```
 
-5. **Watch both workflows** for the tag. `Release` must pass `meta`, `web`, all three `desktop` jobs and `publish`. `Deploy web (GitHub Pages)` must pass its build and deploy jobs.
-   - If the tagged commit was already deployed by the `main` push Pages run, GitHub Pages can keep serving that earlier artifact for the same commit SHA even though the tag deployment succeeded. Confirm `/app/` reports the new version (for example in the top-bar version pill and `sw.js` cache token); if it still shows the old build, push a follow-up commit to `main` so `Deploy web` rebuilds the PWA from the latest stable tag under a fresh SHA.
+5. **Watch both workflows** for the tag. `Release` must pass `meta`, `web`, all three `desktop` jobs and `publish`. `Deploy web (GitHub Pages)` must pass its gate, build and deploy jobs.
+   - When the version bump merges to `main`, the Pages workflow skips that push because the stable version has no tag yet; the tag push then deploys the commit once with the new PWA. Confirm `/app/` reports the new version (for example in the top-bar version pill and `sw.js` cache token).
+   - GitHub Pages can keep serving an earlier artifact when two deployments share a commit SHA. If a tag is pushed manually onto a commit that was already deployed with a different PWA, push a follow-up commit to `main` so `Deploy web` rebuilds the PWA from the latest stable tag under a fresh SHA.
 6. **Verify the GitHub Release** has only:
    - `chounpor-desktop-1.1.0-win-x64-setup.exe` (single-file Windows installer)
    - `SHA256SUMS.txt` (checksum for the installer)
