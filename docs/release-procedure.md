@@ -2,7 +2,7 @@
 
 The project ships two products from one codebase:
 
-- **Web/PWA** — static landing page in `site/` plus the Vite app in `dist/`, assembled into `_site/` and deployed to GitHub Pages (landing page at the root, app at `/app/`).
+- **Android app (Capacitor)** — a signed APK published to GitHub Releases. The separate project landing page in `site/` deploys to GitHub Pages.
 - **Desktop app (Electrobun)** — native installers built on each target OS with Hutch; the standalone Windows installer is published to GitHub Releases.
 
 Both are automated in `.github/workflows/`:
@@ -10,21 +10,37 @@ Both are automated in `.github/workflows/`:
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
-| `deploy-web.yml` | Pushes to `main`; stable tags matching `v*.*.*` (no prerelease suffix) | Validates the tag against the app version, builds the landing page from `main` and the PWA from the latest stable tag, stamps a fresh service-worker cache version and deploys `_site/` to GitHub Pages. Prerelease tags skip this workflow. Main pushes whose `package.json` version is a stable version with no matching tag yet are skipped so the tag push deploys that commit with the new PWA. |
-| `release.yml` | Tags matching `v*.*.*`, manual | Validates the tag against the version, builds web + all desktop targets, attaches only the standalone Windows installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the rolling `canary` / `stable` update feeds (`*-update.json`, checksum sidecars, `.tar.zst`, patches). A manual run on a branch is a build-only dry run. |
+| `deploy-landing.yml` | Landing source and asset changes on `main`; manual from `main` | Builds the landing page and publishes `_site/` to GitHub Pages. During migration, it also stages the frozen `v0.1.1` PWA at the original `/app/` for project backups. |
+| `release.yml` | Tags matching `v*.*.*`, manual | Builds all desktop targets, publishes the Windows installer and desktop update feeds, and publishes the APK and Android update feed for signed stable builds. A manual run on a branch is a build-only dry run. |
 
 All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml` updates them monthly.
 
 ## One-time repository setup
 
 1. **Public repository** — open-sourcing unlocks GitHub Pages on the free plan, anonymous release downloads and GitHub Sponsors. The project is licensed under **AGPL-3.0-only** (`LICENSE`); keep the license and copyright notices intact in releases and in `public/THIRD_PARTY_NOTICES.txt`. Review `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` for anything you do not want public.
-2. **GitHub Pages** — Settings → Pages → Build and deployment → Source: **GitHub Actions**. Under Settings → Environments → `github-pages` → Deployment branches and tags, allow the `main` branch and tags matching `v*.*.*` (the branch rule must be a branch rule, the tag pattern a tag rule). The `deploy-web.yml` workflow uses `actions/configure-pages` so `scripts/build-pages.mjs` builds the PWA for the correct base path automatically (`/choun-por/app/` for a project site, `/app/` for a custom domain or user site) and puts the landing page at the root. Pages is available for public repositories on the free plan; private repositories need a plan that includes Pages.
+2. **GitHub Pages** — Settings → Pages → Build and deployment → Source: **GitHub Actions**. Under Settings → Environments → `github-pages` → Deployment branches and tags, allow `main`. Pages is available for public repositories on the free plan; private repositories need a plan that includes Pages.
 3. **GitHub Sponsors** — set up your Sponsors profile, then `.github/FUNDING.yml` (`github: phoukiethseng`) adds the Sponsor button to the repository. Sponsorship is optional; keep all features free and do not gate beta access on it.
 4. **Private vulnerability reporting** — Settings → Security → enable **Private vulnerability reporting** so `SECURITY.md` points to a working channel.
 5. **Discussions (optional)** — enable GitHub Discussions if you want a place for beta feedback beyond issues.
-6. **Actions permissions** — the workflows request the permissions they need (`contents: write` only in the release publish job, `pages: write` / `id-token: write` only in the deploy workflow). No repository secrets are required. All third-party actions are pinned to commit SHAs; `.github/dependabot.yml` keeps them updated monthly.
+6. **Actions permissions** — release publish jobs use `contents: write`; the landing deploy job uses `pages: write` and `id-token: write`. Android release signing uses the secrets below.
 7. **Branch protection (recommended)** — require the `CI` checks (`Web build`, `Desktop build (win)`, `Desktop build (macos)`, `Desktop build (linux)`) before merging to `main`, and restrict who can push tags.
 8. **Desktop auto-update** — configured for GitHub Releases; see [Desktop updates](#desktop-updates) below. The repository must be public for installed apps to read release assets anonymously.
+
+### Android signing and OTA updates
+
+1. Use the project’s permanent `chounpor-release-hybrid.p12` and retain a secure backup of it, its password, and both signing lineage files. The keystore contains `chounpor-legacy-ec` (ECDSA P-384 for Android 7–16), `chounpor-hybrid-ec` (a different ECDSA P-384 key), and `chounpor-hybrid-pqc` (ML-DSA-65). Android 17 and later verify both hybrid signatures under [APK Signature Scheme v3.2](https://source.android.com/docs/security/features/apksigning/v3-2). Older versions verify the compatibility ECDSA signature and don’t receive post-quantum verification.
+2. Add these repository secrets under GitHub **Settings → Secrets and variables → Actions**. Base64 is transport encoding; store the keystore and its password only in approved secret storage. PowerShell can encode a file with `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path '<file>').Path))`.
+
+   | Secret | Value |
+   | --- | --- |
+   | `ANDROID_KEYSTORE_BASE64` | Base64 of `chounpor-release-hybrid.p12` |
+   | `ANDROID_KEYSTORE_PASSWORD` | Shared PKCS#12 store and key password |
+   | `ANDROID_CLASSICAL_LINEAGE_BASE64` | Base64 of `classical-lineage.bin` |
+   | `ANDROID_PQC_LINEAGE_BASE64` | Base64 of `pqc-lineage.bin` |
+
+3. Publish a new stable tag after the workflows are merged. The Android job builds the unsigned APK with JDK 21, then signs with JDK 25 and Android Build Tools 37.0.0 using `scripts/sign-android.mjs`. The job requires a verified v3.2 signature before handing the APK to the publish job. That job uploads `chounpor-android.apk` before advertising its tag in the rolling `android` prerelease. Branch dry runs or stable builds without signing use a separate debug package ID and only upload a workflow artifact.
+4. Install the first public APK on a device, then verify an upgrade to a newer signed build. The app checks the `android` feed on launch and periodically, and **Install update** opens Android’s installer. On Android 8+, if Android first opens **Install unknown apps**, allow Choun Por, return, then tap **Install update** again. Android verifies the new APK against the installed app’s signer and preserves app data on upgrade.
+5. Keep the original `/app/` available during migration. Existing users use **Export project** there and **Import project** in Android. Set the repository variable `KEEP_LEGACY_PWA` to `false` and rerun **Deploy landing** from `main` when the backup window ends.
 
 ## Versioning
 
@@ -42,7 +58,7 @@ node scripts/version.mjs set 1.1.0       # bump all version fields
 node scripts/version.mjs set 1.2.0-rc.1  # prerelease version
 ```
 
-`ci.yml` runs `version.mjs check` on every run. The desktop release and Pages deploy workflows also check that the tag equals `v<version>`.
+`ci.yml` checks version sync on every run. The release workflow also checks that the tag equals `v<version>`. Android reads `versionName` from `package.json` and derives `versionCode` from the stable version’s numeric components.
 
 ### Tag conventions
 
@@ -68,7 +84,7 @@ The pipeline is ready for public beta testing without further workflow changes:
    git push origin v1.0.0-beta.1
    ```
 
-   `release.yml` builds the `canary` desktop channel and publishes a GitHub **pre-release**. Beta testers download the standalone Windows installer from the Releases page. The PWA on GitHub Pages is **not** updated by prerelease tags; it only deploys from stable releases. Pushes to `main` refresh the landing page but keep the PWA pinned to the latest stable tag.
+   `release.yml` builds the `canary` desktop channel and publishes a GitHub **pre-release**. Beta testers download the standalone Windows installer from the Releases page. The Android update channel follows signed stable releases.
 2. **Beta testers** report bugs and ideas through the issue templates (`bug_report.yml`, `feature_request.yml`) and any security concern privately via `SECURITY.md`. Remind testers not to attach personal photos, names or messages.
 3. **Promote to stable** — set the final version (for example `1.0.0`), merge, tag `v1.0.0`; the workflow publishes a normal release with the stable desktop channel.
 4. **Beta iterations** — increment the prerelease number (`-beta.2`, `-rc.1`) and tag again. Never move an existing tag.
@@ -97,19 +113,18 @@ The pipeline is ready for public beta testing without further workflow changes:
    git push origin v1.1.0
    ```
 
-5. **Watch both workflows** for the tag. `Release` must pass `meta`, `web`, all three `desktop` jobs and `publish`. `Deploy web (GitHub Pages)` must pass its gate, build and deploy jobs.
-   - When the version bump merges to `main`, the Pages workflow skips that push because the stable version has no tag yet; the tag push then deploys the commit once with the new PWA. Confirm `/app/` reports the new version (for example in the top-bar version pill and `sw.js` cache token).
-   - GitHub Pages can keep serving an earlier artifact when two deployments share a commit SHA. If a tag is pushed manually onto a commit that was already deployed with a different PWA, push a follow-up commit to `main` so `Deploy web` rebuilds the PWA from the latest stable tag under a fresh SHA.
-6. **Verify the GitHub Release** has only:
+5. **Watch `Release`** for the tag. Check `meta`, all three desktop jobs, and `publish`. For stable tags with Android signing configured, also check `Android APK` and `Publish Android APK and update feed`.
+6. **Verify the GitHub Release** has:
    - `chounpor-desktop-1.1.0-win-x64-setup.exe` (single-file Windows installer)
-   - `SHA256SUMS.txt` (checksum for the installer)
+    - `SHA256SUMS.txt` (checksum for the installer)
+    - `chounpor-android.apk` on signed stable releases
    - for the active channel, the rolling `canary` or `stable` pre-release contains the matching update artifacts (`*-update.json`, `*-checksum.json`, `.tar.zst`, and patches when a previous release was reachable)
-7. **Smoke-test the built artifacts** (see checklist below) and confirm the landing page loads at the Pages root and the PWA loads from `/app/`.
+7. **Smoke-test the built artifacts** (see checklist below).
 8. **Announce** with the release link. Windows users download and run the standalone `.exe`; the checksum is attached beside it.
 
 ### Dry run
 
-Run the `Release` workflow manually from a branch (`workflow_dispatch`) to build the web bundle and all three desktop targets without creating a release. The packaged build artifacts are available on the workflow run for 7 days. Running the workflow manually from a **tag** publishes, exactly like pushing that tag.
+Run `Release` manually from a branch to build all three desktop targets and a debug APK without creating a release. The build artifacts are available on the workflow run for 7 days. Running `Release` from a tag publishes, just like pushing the tag.
 
 ### Prerelease / canary
 
@@ -128,7 +143,7 @@ This builds with `--env=canary` and publishes a GitHub pre-release. Promote to s
 
 There is no automated test suite yet, so the release sign-off is manual. Check at least:
 
-- **Web/PWA** — library loads, create/edit/duplicate/delete poster, PNG + PDF export, backup export/import, offline reload after first load (service worker), Khmer/English toggle.
+- **Android** — test offline launch, photo picker, PNG and PDF saves, project import/export, and upgrade from the previous signed APK with workspace data preserved.
 - **Desktop (each platform)** — installer launches the app, window controls and drag region work, export writes to the chosen folder, workspace persists across restart (SQLite), existing workspace migration path still works if the storage schema changed.
 - **Version display** — the tag, `package.json`, `electrobun.config.ts` and release title all show the same version.
 - **Artifact integrity** — `SHA256SUMS.txt` matches the attached Windows installer (`sha256sum -c SHA256SUMS.txt`).
@@ -136,7 +151,7 @@ There is no automated test suite yet, so the release sign-off is manual. Check a
 ## Hotfixes and rollbacks
 
 - **Fix forward.** Never move or reuse a published tag; bump a patch version and publish a new release.
-- **Web rollback** — revert the offending change on `main`, bump the version, and push a new release tag to deploy the fix. Service-worker cache versions are stamped per build, so clients pick up the rollback on their next load.
+- **Android rollback** — publish the fix as a newer version signed by the same key. Android rejects in-place installs of older versions.
 - **Desktop rollback** — delete the bad GitHub Release (or mark it pre-release) and publish a fixed patch version. Installed copies do not downgrade automatically unless an update feed is configured.
 - **Pre-release cleanup** — an unused `-rc` tag/release may be deleted and re-tagged before promotion; never do this for a stable release that has been announced.
 
@@ -146,7 +161,7 @@ Automatic updates are enabled through Electrobun's built-in updater and GitHub R
 
 - **Stable builds** embed `https://github.com/phoukiethseng/choun-por/releases/download/stable` as `release.baseUrl`. The `release.yml` publish job creates/updates a rolling `stable` pre-release containing the flat update artifacts (`stable-<os>-<arch>-update.json`, checksum sidecar, `.tar.zst`, patches).
 - **Canary builds** (pre-release tags such as `v1.0.0-beta.1`) embed `https://github.com/phoukiethseng/choun-por/releases/download/canary`. The publish job creates/updates a rolling `canary` pre-release with the matching `canary-*` update artifacts.
-- **Release artifacts** — versioned GitHub Releases carry only the standalone Windows installer (`chounpor-desktop-<version>-win-x64-setup.exe`) and `SHA256SUMS.txt`; update plumbing stays on the rolling channel feeds. The publish job uploads payloads/checksums first and `*-update.json` manifests last, so updater clients never see a manifest before its archive and checksum are available. When the previous release is reachable, Hutch also generates a delta `.patch`; otherwise the updater falls back to the full archive.
+- **Release artifacts** — the versioned GitHub Release carries the Windows installer and checksum, plus the signed APK for stable Android releases. Desktop update payloads stay on the rolling channel feeds. The publish job uploads payloads and checksums before the `*-update.json` manifests and prevents older release runs from replacing a newer feed. When the previous release is reachable, Hutch can generate a delta `.patch`; otherwise the updater uses the full archive.
 - **App behaviour** — `desktop/main.ts` checks for updates shortly after launch (and every 6 hours while the app stays open), downloads a newer release in the background, and exposes the state over RPC. When the update is prepared, the desktop top bar shows an **Update ready** pill; clicking it asks the updater to restart into the new version. Errors are silent and retried on the next check. Development builds (`dev` channel) skip automatic updates.
 - **Local testing** — set `CHOUNPOR_UPDATE_BASE_URL` before `bun run desktop:build` to point the embedded base URL at another HTTPS host (or a loopback HTTP host for packaged update tests).
 
@@ -164,9 +179,15 @@ Still open for desktop distribution:
 CHOUNPOR_SKIP_HUTCH=1 bun install --frozen-lockfile
 bun run build
 
-# Full GitHub Pages site (landing page + app under /app/) in _site/
+# GitHub Pages landing page in _site/
 node scripts/build-pages.mjs
 # Preview locally, e.g. with: python -m http.server 4173 --directory _site
+
+# Android debug APK (Node 22+, JDK 21, Android SDK 36 and build-tools 36.0.0)
+bun run android:sync
+(cd android && ./gradlew :app:assembleDebug)
+# Windows: cd android, then .\gradlew.bat :app:assembleDebug
+# Output: android/app/build/outputs/apk/debug/app-debug.apk
 
 # Desktop build for the current OS
 bun install --frozen-lockfile

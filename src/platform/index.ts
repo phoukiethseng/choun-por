@@ -1,7 +1,8 @@
 /**
  * Platform boundary for saving exported files.
  *
- * - Web / PWA / mobile builds download through a temporary blob URL.
+ * - Browser builds download through a temporary blob URL.
+ * - Android builds save through the Android document picker.
  * - Desktop builds (Vite mode `desktop`) hand the file to the Electrobun main
  *   process, which writes it into a folder the user picked once per session.
  *
@@ -9,6 +10,7 @@
  * in the Electrobun bridge.
  */
 export const isDesktop = import.meta.env.VITE_PLATFORM === 'desktop';
+export const isAndroid = import.meta.env.MODE === 'android';
 
 export interface SaveResult {
   filename: string;
@@ -36,6 +38,10 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveResult
   if (isDesktop) {
     const { saveBlobDesktop } = await import('./desktop');
     return saveBlobDesktop(blob, filename);
+  }
+  if (isAndroid) {
+    const { saveBlobAndroid } = await import('./android');
+    return saveBlobAndroid(blob, filename);
   }
   downloadInBrowser(blob, filename);
   return { filename };

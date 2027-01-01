@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { BrowserView, BrowserWindow, Updater, Utils, type RPCSchema } from 'electrobun/main';
+import { ABOUT_LINKS, AUTO_UPDATE_SETTING } from '../src/shared/desktop-rpc';
 import type {
   DesktopPlatform,
   DesktopRPC,
@@ -166,7 +167,6 @@ Updater.onStatusChange((entry) => {
     return;
   }
   if (
-    entry.status === 'update-available' ||
     entry.status === 'download-starting' ||
     entry.status === 'downloading' ||
     entry.status === 'download-progress' ||
@@ -189,8 +189,17 @@ Updater.onStatusChange((entry) => {
   }
 });
 
-async function checkForUpdates(): Promise<void> {
+async function downloadUpdate(version: string | undefined): Promise<void> {
+  setUpdateState({ phase: 'downloading', version });
+  await Updater.downloadUpdate();
+  const ready = Updater.updateInfo();
+  if (!ready.updateReady) throw new Error(ready.error || 'Update download did not complete.');
+  setUpdateState({ phase: 'ready', version: ready.version || version, error: undefined });
+}
+
+async function checkForUpdates(download: boolean): Promise<void> {
   if (updateCheckPromise) return updateCheckPromise;
+  if (['ready', 'downloading', 'applying'].includes(updateState.phase)) return;
   updateCheckPromise = (async () => {
     try {
       const local = await Updater.getLocalInfo();
@@ -209,24 +218,15 @@ async function checkForUpdates(): Promise<void> {
       }
       setUpdateState({ phase: 'checking' });
       const info = await Updater.checkForUpdate();
+      if (info.error) throw new Error(info.error);
       if (!info.updateAvailable) {
         setUpdateState({ phase: 'up-to-date', version: info.version || updateState.version });
         return;
       }
-      setUpdateState({ phase: 'downloading', version: info.version });
-      await Updater.downloadUpdate();
-      const ready = Updater.updateInfo();
-      if (ready.updateReady) {
-        setUpdateState({
-          phase: 'ready',
-          version: ready.version || info.version,
-          error: undefined,
-        });
+      if (download) {
+        await downloadUpdate(info.version);
       } else {
-        setUpdateState({
-          phase: 'error',
-          error: ready.error || 'Update download did not complete.',
-        });
+        setUpdateState({ phase: 'available', version: info.version });
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -239,11 +239,12 @@ async function checkForUpdates(): Promise<void> {
 }
 
 async function applyUpdate(): Promise<UpdateActionResult> {
-  if (updateState.phase !== 'ready') {
-    return { ok: false, error: 'No update is ready to install.' };
+  if (updateState.phase !== 'ready' && updateState.phase !== 'available') {
+    return { ok: false, error: 'No update is available to install.' };
   }
-  setUpdateState({ phase: 'applying', error: undefined });
   try {
+    if (updateState.phase === 'available') await downloadUpdate(updateState.version);
+    setUpdateState({ phase: 'applying', error: undefined });
     await Updater.applyUpdate();
     return { ok: true };
   } catch (error) {
@@ -287,9 +288,12 @@ const rpc = BrowserView.defineRPC<{
         mainWindow?.close();
         return { ok: true };
       },
+      openAboutLink: ({ link }): OkResult => ({
+        ok: Object.hasOwn(ABOUT_LINKS, link) && Utils.openExternal(ABOUT_LINKS[link]),
+      }),
       getUpdateState: () => updateState,
       checkForUpdate: async () => {
-        await checkForUpdates();
+        await checkForUpdates(false);
         return updateState;
       },
       applyUpdate: () => applyUpdate(),
@@ -330,13 +334,16 @@ console.log(
 
 // Check for a newer packaged release shortly after launch; download it in the
 // background and leave the final restart decision to the user.
-setTimeout(() => {
-  void checkForUpdates();
-}, 2500);
-
-const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-setInterval(() => {
-  if (updateState.phase === 'up-to-date' || updateState.phase === 'error') {
-    void checkForUpdates();
+function checkAutomatically(): void {
+  try {
+    ensureWorkspaceDatabase();
+    if (getSetting(AUTO_UPDATE_SETTING) === 'false') return;
+    void checkForUpdates(true);
+  } catch (error) {
+    console.warn('Could not read the automatic update preference.', error);
   }
-}, UPDATE_CHECK_INTERVAL_MS);
+}
+
+setTimeout(checkAutomatically, 2500);
+const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+setInterval(checkAutomatically, UPDATE_CHECK_INTERVAL_MS);

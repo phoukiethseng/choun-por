@@ -1,0 +1,86 @@
+name: Deploy landing (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/previews/**'
+      - 'public/favicon.svg'
+      - 'public/icons/**'
+      - 'public/fonts/**'
+      - 'scripts/build-pages.mjs'
+      - '.github/workflows/deploy-landing.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pages: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KEEP_LEGACY_PWA: ${{ vars.KEEP_LEGACY_PWA != 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Build landing page
+        run: node scripts/build-pages.mjs
+
+      # Keep the last GitHub Pages PWA on its original origin for project backup.
+      - name: Check out frozen legacy PWA (v0.1.1)
+        if: env.KEEP_LEGACY_PWA == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: e7d3f1e0a8b27cd25e3c9a2582ad749cfcf815ad
+          path: .legacy-pwa
+
+      - if: env.KEEP_LEGACY_PWA == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.5.0'
+
+      - name: Stage legacy PWA at /app/
+        if: env.KEEP_LEGACY_PWA == 'true'
+        shell: bash
+        working-directory: .legacy-pwa
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          CHOUNPOR_SKIP_HUTCH: '1'
+        run: |
+          set -euo pipefail
+          base="${PAGES_BASE_PATH%/}"
+          bun install --frozen-lockfile
+          VITE_BASE="$base/app/" bun run build
+          node scripts/stamp-sw.mjs "0.1.1-$(git rev-parse --short=7 HEAD)"
+          cp -R dist ../_site/app
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

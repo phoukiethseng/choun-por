@@ -7,7 +7,7 @@
 
 Choun Por (ជូនពរ, “to offer wishes and blessings”) is a local-first builder for Khmer wishing, congratulation and ceremonial posters. Create a library of posters, write each one in Khmer (or any language), add a portrait and logo, choose a decorative style and Khmer typefaces, then export print-ready PNG, JPG, WebP, PDF or GIF files.
 
-Everything runs on your device: there is no backend, account or upload step. One codebase ships as an installable offline **web/PWA** and a native **desktop app** built with [Electrobun](https://electrobun.dev) and Bun.
+Everything runs on your device: there is no backend, account or upload step. The same studio runs offline as an **Android app** built with [Capacitor](https://capacitorjs.com/) and a **desktop app** built with [Electrobun](https://electrobun.dev) and Bun.
 
 > **Project status: beta.** Expect rough edges and occasional storage or file-format changes between pre-releases. Use **Export project** in the library to back up your posters before upgrading.
 
@@ -37,9 +37,11 @@ More previews and detailed explanations live in the [user guide](docs/user-guide
 
 ## Download and install
 
-### Web / PWA
+### Android
 
-Visit the project page at **<https://phoukiethseng.github.io/choun-por/>** or open the web app directly at **<https://phoukiethseng.github.io/choun-por/app/>** in a current Chromium-based browser, then install it as an app from the browser's install prompt. After the first load it works offline.
+Download `chounpor-android.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest) when available. Open the APK on Android 7.0 or later and approve installation. When a newer signed build is available, **Install update** inside the app downloads it and opens Android’s installer.
+
+Moving from the [original web app](https://phoukiethseng.github.io/choun-por/app/)? Open it in the same browser profile you used before. In the library, use **Export project**, then use **Import project** in the Android app.
 
 ### Desktop
 
@@ -85,7 +87,7 @@ The [user guide](docs/user-guide.md) covers every panel, style preset, typeface,
 
 ## Tech stack
 
-- **Web/PWA** — React 19, TypeScript, Vite 6, custom service worker and PWA manifest, self-hosted Khmer/Latin WOFF2 fonts.
+- **Android** — Capacitor bundles the React, TypeScript and Vite app, including its Khmer and Latin fonts, in an offline APK.
 - **Desktop** — Electrobun 2 on Bun, `bun:sqlite` workspace storage, Hutch build pipeline, native installers per OS.
 - **Exports** — `html-to-image` canvas rendering, `jsPDF` print PDF, `gifenc` GIF encoding, dependency-free ZIP writer.
 
@@ -123,8 +125,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#project-structure) for the file-by-file ma
 ## CI/CD and releases
 
 - **CI** (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: version sync check, web/PWA build and desktop builds on Windows, macOS and Linux.
-- **Web deploy** (`.github/workflows/deploy-web.yml`) publishes the project landing page at the Pages root and the PWA under `/app/` in one deployment. The landing page is rebuilt from `main` on every push, while the PWA is built from the latest stable version tag (`v*.*.*` without a prerelease suffix) so it only updates on stable releases. Prerelease tags skip Pages entirely; before the first stable tag the PWA falls back to the latest tag so `/app/` exists.
-- **Release** (`.github/workflows/release.yml`) triggers on `v*.*.*` tags, builds web + all desktop targets, attaches only the standalone Windows installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the rolling `canary` / `stable` auto-update feeds. Tags containing `-` (for example `v1.0.0-beta.1`) build the canary channel and publish a pre-release.
+- **Landing deploy** (`.github/workflows/deploy-landing.yml`) publishes the project page to GitHub Pages when landing files change on `main`, or when run manually.
+- **Release** (`.github/workflows/release.yml`) publishes the Windows installer and maintains the desktop `stable` and `canary` update feeds. Stable tags also build Android; when signing is configured, the workflow publishes the signed APK and updates the Android feed.
 
 ```bash
 node scripts/version.mjs check        # package.json and electrobun.config.ts must agree

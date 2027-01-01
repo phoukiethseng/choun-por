@@ -70,29 +70,6 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Release metadata: tag='$tag' version='$version' channel='$channel' prerelease='$prerelease' publish='$publish'"
 
-  web:
-    name: Build web/PWA
-    needs: meta
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      CHOUNPOR_SKIP_HUTCH: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build web app
-        run: bun run build
-
-      - name: Stamp service worker cache version
-        run: node scripts/stamp-sw.mjs "${{ needs.meta.outputs.version }}-${GITHUB_SHA::7}"
-
   desktop:
     name: Desktop build (${{ matrix.platform }})
     needs: meta
@@ -170,13 +147,107 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  android:
+    name: Android APK
+    needs: meta
+    if: needs.meta.outputs.channel == 'stable'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      signed: ${{ steps.signing.outputs.enabled }}
+    env:
+      CHOUNPOR_SKIP_HUTCH: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;37.0.0'
+
+      - name: Prepare Android assets
+        run: |
+          bun install --frozen-lockfile
+          bun run android:sync
+
+      - name: Build release or debug APK
+        id: apk
+        shell: bash
+        env:
+          PUBLISH: ${{ needs.meta.outputs.publish }}
+          HAS_SIGNING_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/android-apk"
+          if [[ "$PUBLISH" != true || "$HAS_SIGNING_KEY" != true ]]; then
+            bash android/gradlew -p android :app:assembleDebug
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/android-apk/chounpor-android-debug.apk"
+          else
+            bash android/gradlew -p android :app:assembleRelease
+            echo 'release=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        if: steps.apk.outputs.release == 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Sign and verify hybrid release APK
+        id: signing
+        if: steps.apk.outputs.release == 'true'
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_CLASSICAL_LINEAGE_BASE64: ${{ secrets.ANDROID_CLASSICAL_LINEAGE_BASE64 }}
+          ANDROID_PQC_LINEAGE_BASE64: ${{ secrets.ANDROID_PQC_LINEAGE_BASE64 }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing keystore password}"
+          : "${ANDROID_CLASSICAL_LINEAGE_BASE64:?Missing ECDSA signer lineage}"
+          : "${ANDROID_PQC_LINEAGE_BASE64:?Missing ML-DSA signer lineage}"
+          umask 077
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/android-signing.XXXXXX")"
+          trap 'rm -rf "$signing_dir"' EXIT
+          export ANDROID_KEYSTORE_PATH="$signing_dir/chounpor-release-hybrid.p12"
+          export ANDROID_CLASSICAL_LINEAGE_PATH="$signing_dir/classical-lineage.bin"
+          export ANDROID_PQC_LINEAGE_PATH="$signing_dir/pqc-lineage.bin"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          printf '%s' "$ANDROID_CLASSICAL_LINEAGE_BASE64" | base64 --decode > "$ANDROID_CLASSICAL_LINEAGE_PATH"
+          printf '%s' "$ANDROID_PQC_LINEAGE_BASE64" | base64 --decode > "$ANDROID_PQC_LINEAGE_PATH"
+          node scripts/sign-android.mjs \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            "$RUNNER_TEMP/android-apk/chounpor-android.apk"
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/android-apk/
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Publish GitHub Release
     if: needs.meta.outputs.publish == 'true'
-    needs: [meta, web, desktop]
+    needs: [meta, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency:
+      group: desktop-feed-${{ needs.meta.outputs.channel }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -189,6 +260,7 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.meta.outputs.version }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
         run: |
           set -euo pipefail
           mkdir -p release-assets update-payloads update-manifests
@@ -216,6 +288,21 @@ jobs:
                 *-checksum.json|*.tar.zst|*.patch) cp "$file" "update-payloads/$base" ;;
               esac
             done
+          done
+          for platform in win macos linux; do
+            manifests=(update-manifests/"$CHANNEL-$platform"-*-update.json)
+            if [[ "${#manifests[@]}" -ne 1 ]]; then
+              echo "Expected one $CHANNEL $platform update manifest." >&2
+              exit 1
+            fi
+            manifest="${manifests[0]}"
+            payload="$(jq -er --arg version "$VERSION" --arg channel "$CHANNEL" \
+              'select(.version == $version and .channel == $channel) | .artifact.file' "$manifest")"
+            checksum="$(basename "$manifest" -update.json)-checksum.json"
+            if [[ ! -s "update-payloads/$payload" || ! -s "update-payloads/$checksum" ]]; then
+              echo "Missing archive or checksum for $manifest." >&2
+              exit 1
+            fi
           done
           (cd release-assets && find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS.txt)
           echo "Release assets:"
@@ -255,6 +342,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHANNEL: ${{ needs.meta.outputs.channel }}
+          VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
           feed="$CHANNEL"
@@ -263,6 +351,13 @@ jobs:
               --title "Choun Por $feed (rolling)" \
               --prerelease \
               --notes "Rolling $feed update feed. Versioned releases contain the installer and checksum."
+          fi
+          if gh release view "$feed" --json assets --jq '.assets[].name' | grep -Fx "${feed}-win-x64-update.json" >/dev/null; then
+            current="$(gh release download "$feed" -p "${feed}-win-x64-update.json" -O - | jq -er .version)"
+            if [[ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]]; then
+              echo "Keeping the newer $CHANNEL desktop feed at $current."
+              exit 0
+            fi
           fi
           shopt -s nullglob
           payloads=(update-payloads/*.tar.zst update-payloads/*-checksum.json update-payloads/*.patch)
@@ -274,3 +369,34 @@ jobs:
           fi
           gh release upload "$feed" "${payloads[@]}" --clobber
           gh release upload "$feed" "${manifests[@]}" --clobber
+
+  publish-android:
+    name: Publish Android APK and update feed
+    needs: [meta, android, publish]
+    if: needs.android.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: android-update-feed
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-apk
+          path: android-apk
+
+      - name: Publish signed APK and advertise its tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" android-apk/chounpor-android.apk --clobber
+          if ! current="$(gh release view android --json body --jq '.body | gsub("\\s"; "")')"; then
+            gh release create android --title 'Choun Por Android update feed' --prerelease --notes "$TAG"
+          elif [[ "$(printf '%s\n' "$current" "$TAG" | sort -V | tail -n 1)" == "$TAG" ]]; then
+            gh release edit android --notes "$TAG"
+          fi

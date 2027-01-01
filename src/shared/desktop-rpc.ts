@@ -45,9 +45,18 @@ export interface SettingValue {
   value: string | null;
 }
 
+export const AUTO_UPDATE_SETTING = 'check-updates-automatically';
+
+export const ABOUT_LINKS = {
+  source: 'https://github.com/phoukiethseng/choun-por',
+  license: 'https://github.com/phoukiethseng/choun-por/blob/main/LICENSE',
+  notices: 'https://github.com/phoukiethseng/choun-por/blob/main/public/THIRD_PARTY_NOTICES.txt',
+} as const;
+
 export type UpdatePhase =
   | 'idle'
   | 'checking'
+  | 'available'
   | 'downloading'
   | 'ready'
   | 'applying'
@@ -79,6 +88,7 @@ export type DesktopRPC = {
       minimizeWindow: { params: {}; response: OkResult };
       toggleMaximizeWindow: { params: {}; response: WindowState };
       closeWindow: { params: {}; response: OkResult };
+      openAboutLink: { params: { link: keyof typeof ABOUT_LINKS }; response: OkResult };
       getUpdateState: { params: {}; response: UpdateState };
       checkForUpdate: { params: {}; response: UpdateState };
       applyUpdate: { params: {}; response: UpdateActionResult };

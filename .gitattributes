@@ -1,2 +1,3 @@
 .githooks/* text eol=lf
 scripts/check-web.sh text eol=lf
+android/gradlew text eol=lf
