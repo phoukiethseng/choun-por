@@ -116,6 +116,7 @@ import {
 } from './lib/exportPoster';
 import { saveBlob, isDesktop, toggleDesktopMaximize } from './platform';
 import { WindowControls } from './components/WindowControls';
+import { AppVersion } from './components/AppVersion';
 import { UpdateIndicator } from './components/UpdateIndicator';
 import { getGifExportSpec, renderPosterToGif } from './lib/exportGif';
 import {
@@ -1970,7 +1971,7 @@ export default function App() {
   return (
     <div className="app">
       <header
-        className={`topbar${view === 'editor' ? ' topbar--editor' : ''}${isDesktop ? ' electrobun-webkit-app-region-drag' : ''}`}
+        className={`topbar topbar--${view}${isDesktop ? ' electrobun-webkit-app-region-drag' : ''}`}
         onDoubleClick={handleTopbarDoubleClick}
       >
         {view === 'editor' && compactStage ? (
@@ -2018,6 +2019,7 @@ export default function App() {
         ) : null}
 
         <div className={`topbar__actions${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
+          <AppVersion />
           <UpdateIndicator />
           <button
             type="button"

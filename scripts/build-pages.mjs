@@ -87,8 +87,10 @@ for (const file of fontFiles) {
 }
 
 // Stamp the service worker with a unique cache token for this deployment.
-const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
-const sha = (process.env.GITHUB_SHA || 'local').slice(0, 7);
+// APP_VERSION / APP_SHA let the workflow stamp the PWA's own release tag when
+// the landing page is built from main.
+const version = process.env.APP_VERSION || JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+const sha = (process.env.APP_SHA || process.env.GITHUB_SHA || 'local').slice(0, 7);
 execFileSync(process.execPath, [join(ROOT, 'scripts', 'stamp-sw.mjs'), `${version}-${sha}`, join(OUT_DIR, 'app', 'sw.js')], {
   stdio: 'inherit',
 });

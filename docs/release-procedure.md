@@ -10,7 +10,7 @@ Both are automated in `.github/workflows/`:
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
-| `deploy-web.yml` | Tags matching `v*.*.*` | Validates the tag against the app version, builds the PWA and landing page from that tag, stamps a fresh service-worker cache version and deploys `_site/` to GitHub Pages. |
+| `deploy-web.yml` | Pushes to `main`; stable tags matching `v*.*.*` (no prerelease suffix) | Validates the tag against the app version, builds the landing page from `main` and the PWA from the latest stable tag, stamps a fresh service-worker cache version and deploys `_site/` to GitHub Pages. Prerelease tags skip this workflow. |
 | `release.yml` | Tags matching `v*.*.*`, manual | Validates the tag against the version, builds web + all desktop targets, attaches only the standalone Windows installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the rolling `canary` / `stable` update feeds (`*-update.json`, checksum sidecars, `.tar.zst`, patches). A manual run on a branch is a build-only dry run. |
 
 All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml` updates them monthly.
@@ -18,7 +18,7 @@ All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml`
 ## One-time repository setup
 
 1. **Public repository** — open-sourcing unlocks GitHub Pages on the free plan, anonymous release downloads and GitHub Sponsors. The project is licensed under **AGPL-3.0-only** (`LICENSE`); keep the license and copyright notices intact in releases and in `public/THIRD_PARTY_NOTICES.txt`. Review `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` for anything you do not want public.
-2. **GitHub Pages** — Settings → Pages → Build and deployment → Source: **GitHub Actions**. If the `github-pages` environment restricts deployment refs, allow tags matching `v*.*.*` under Settings → Environments → `github-pages` → Deployment branches and tags. The `deploy-web.yml` workflow uses `actions/configure-pages` so `scripts/build-pages.mjs` builds the PWA for the correct base path automatically (`/choun-por/app/` for a project site, `/app/` for a custom domain or user site) and puts the landing page at the root. Pages is available for public repositories on the free plan; private repositories need a plan that includes Pages.
+2. **GitHub Pages** — Settings → Pages → Build and deployment → Source: **GitHub Actions**. Under Settings → Environments → `github-pages` → Deployment branches and tags, allow the `main` branch and tags matching `v*.*.*` (the branch rule must be a branch rule, the tag pattern a tag rule). The `deploy-web.yml` workflow uses `actions/configure-pages` so `scripts/build-pages.mjs` builds the PWA for the correct base path automatically (`/choun-por/app/` for a project site, `/app/` for a custom domain or user site) and puts the landing page at the root. Pages is available for public repositories on the free plan; private repositories need a plan that includes Pages.
 3. **GitHub Sponsors** — set up your Sponsors profile, then `.github/FUNDING.yml` (`github: phoukiethseng`) adds the Sponsor button to the repository. Sponsorship is optional; keep all features free and do not gate beta access on it.
 4. **Private vulnerability reporting** — Settings → Security → enable **Private vulnerability reporting** so `SECURITY.md` points to a working channel.
 5. **Discussions (optional)** — enable GitHub Discussions if you want a place for beta feedback beyond issues.
@@ -68,7 +68,7 @@ The pipeline is ready for public beta testing without further workflow changes:
    git push origin v1.0.0-beta.1
    ```
 
-   `release.yml` builds the `canary` desktop channel and publishes a GitHub **pre-release**. Beta testers download the standalone Windows installer from the Releases page. The same tag updates the PWA on GitHub Pages.
+   `release.yml` builds the `canary` desktop channel and publishes a GitHub **pre-release**. Beta testers download the standalone Windows installer from the Releases page. The PWA on GitHub Pages is **not** updated by prerelease tags; it only deploys from stable releases. Pushes to `main` refresh the landing page but keep the PWA pinned to the latest stable tag.
 2. **Beta testers** report bugs and ideas through the issue templates (`bug_report.yml`, `feature_request.yml`) and any security concern privately via `SECURITY.md`. Remind testers not to attach personal photos, names or messages.
 3. **Promote to stable** — set the final version (for example `1.0.0`), merge, tag `v1.0.0`; the workflow publishes a normal release with the stable desktop channel.
 4. **Beta iterations** — increment the prerelease number (`-beta.2`, `-rc.1`) and tag again. Never move an existing tag.
