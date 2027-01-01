@@ -98,6 +98,7 @@ The pipeline is ready for public beta testing without further workflow changes:
    ```
 
 5. **Watch both workflows** for the tag. `Release` must pass `meta`, `web`, all three `desktop` jobs and `publish`. `Deploy web (GitHub Pages)` must pass its build and deploy jobs.
+   - If the tagged commit was already deployed by the `main` push Pages run, GitHub Pages can keep serving that earlier artifact for the same commit SHA even though the tag deployment succeeded. Confirm `/app/` reports the new version (for example in the top-bar version pill and `sw.js` cache token); if it still shows the old build, push a follow-up commit to `main` so `Deploy web` rebuilds the PWA from the latest stable tag under a fresh SHA.
 6. **Verify the GitHub Release** has only:
    - `chounpor-desktop-1.1.0-win-x64-setup.exe` (single-file Windows installer)
    - `SHA256SUMS.txt` (checksum for the installer)
