@@ -81,6 +81,7 @@ import {
   TEMPLATES,
   TEXT_ROLE_OPTIONS,
   formatHonoreeName,
+  formatRecipientName,
   orderBlocks,
   type ArtboardFormat,
   type BodyFontId,
@@ -1155,10 +1156,8 @@ export default function App() {
 
   const signoffDisplayName = (item: SignOff, index: number) =>
     item.label.trim() || t('Sign-off {n}', { n: index + 1 });
-  const recipientDisplayName = (item: Recipient, index: number) => {
-    const firstLine = item.name.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
-    return item.label.trim() || formatHonoreeName(item.title, firstLine) || t('Recipient {n}', { n: index + 1 });
-  };
+  const recipientDisplayName = (item: Recipient, index: number) =>
+    formatRecipientName(item) || t('Recipient {n}', { n: index + 1 });
 
   const confirmPendingDelete = () => {
     const pending = pendingDelete;
@@ -2241,20 +2240,13 @@ export default function App() {
                                 ...(activeSavedRecipient
                                   ? []
                                   : [{ value: '', label: t('Custom recipient') }]),
-                                ...recipients.map((item, index) => {
-                                  const firstLine =
-                                    item.name.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
-                                  return {
-                                    value: item.id,
-                                    label:
-                                      item.label.trim() ||
-                                      formatHonoreeName(item.title, firstLine) ||
-                                      t('Recipient {n}', { n: index + 1 }),
-                                    title: [formatHonoreeName(item.title, item.name), item.role]
-                                      .filter((part) => part.trim())
-                                      .join('\n'),
-                                  };
-                                }),
+                                 ...recipients.map((item, index) => ({
+                                   value: item.id,
+                                   label: recipientDisplayName(item, index),
+                                   title: [formatHonoreeName(item.title, item.name), item.role]
+                                     .filter((part) => part.trim())
+                                     .join('\n'),
+                                 })),
                               ]}
                             />
                           ) : (
