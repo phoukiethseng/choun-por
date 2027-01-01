@@ -63,12 +63,7 @@ export function useAppUpdates() {
         if (next) setState(next);
       } else {
         const { checkAndroidUpdate } = await import('../platform/android');
-        const tag = await checkAndroidUpdate(APP_VERSION);
-        if (tag === 'unsupported') {
-          setState({ phase: 'unsupported', currentVersion: APP_VERSION });
-        } else {
-          setState({ phase: tag ? 'available' : 'up-to-date', currentVersion: APP_VERSION, version: tag?.slice(1) });
-        }
+        setState(await checkAndroidUpdate(APP_VERSION));
       }
     } catch {
       if (manual) setNotice('check-error');

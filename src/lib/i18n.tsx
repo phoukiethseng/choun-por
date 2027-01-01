@@ -720,6 +720,7 @@ const KM: Record<string, string> = {
   'Version {version} is available.': 'មានកំណែ {version}។',
   'Version {version} is ready to install.': 'កំណែ {version} ត្រៀមរួចសម្រាប់ដំឡើង។',
   'You’re up to date.': 'អ្នកកំពុងប្រើកំណែថ្មីបំផុត។',
+  'No Android release has been published yet.': 'មិនទាន់មានកំណែ Android ដែលបានចេញផ្សាយនៅឡើយទេ។',
   'Update failed. Check again to retry.': 'ការធ្វើបច្ចុប្បន្នភាពបរាជ័យ។ សូមពិនិត្យម្តងទៀត។',
   'Updates are unavailable in this build.': 'កំណែនេះមិនអាចធ្វើបច្ចុប្បន្នភាពបានទេ។',
   'In-app updates are available on Android and desktop.': 'ការធ្វើបច្ចុប្បន្នភាពក្នុងកម្មវិធីអាចប្រើបានលើ Android និងកុំព្យូទ័រ។',

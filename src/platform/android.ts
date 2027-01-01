@@ -1,4 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
+import type { UpdateState } from '../shared/desktop-rpc';
 import type { SaveResult } from './index';
 
 const DocumentExport = registerPlugin<{
@@ -19,18 +20,21 @@ function versionCode(tag: string) {
   return Number(major) * 1000000 + Number(minor) * 1000 + Number(patch) + 1;
 }
 
-export async function checkAndroidUpdate(currentVersion: string): Promise<string | null | 'unsupported'> {
+export async function checkAndroidUpdate(currentVersion: string): Promise<UpdateState> {
   const { supported } = await AppUpdate.isSupported();
-  if (!supported) return 'unsupported';
+  if (!supported) return { phase: 'unsupported', currentVersion };
 
   const response = await fetch(UPDATE_FEED, { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+  if (response.status === 404) return { phase: 'not-published', currentVersion };
   if (!response.ok) throw new Error(`Update feed returned ${response.status}.`);
   const release = (await response.json()) as { body?: string };
   const tag = release.body?.trim() ?? '';
   const latest = versionCode(tag);
   const current = versionCode(`v${currentVersion.split(/[-+]/, 1)[0]}`);
   if (latest === null || current === null) throw new Error('Invalid update version.');
-  return latest > current ? tag : null;
+  return latest > current
+    ? { phase: 'available', currentVersion, version: tag.slice(1) }
+    : { phase: 'up-to-date', currentVersion };
 }
 
 export function installAndroidUpdate(tag: string): Promise<{ needsPermission: boolean }> {

@@ -61,6 +61,7 @@ export type UpdatePhase =
   | 'ready'
   | 'applying'
   | 'up-to-date'
+  | 'not-published'
   | 'error'
   | 'unsupported';
 
