@@ -80,10 +80,10 @@ This applies when:
 | Export option list (`.export-option`) | Radio selected state | Fixed-width menu; active state changes colour/radio only | Compliant |
 | Template / layout / pattern / border cards | Selected state | Active state changes border/background/shadow only | Compliant |
 | Sample message chips | Selected state | Active state changes colour only | Compliant |
-| Info tabs (`.info-tabs` / `.info-tab`) | Sign-off messages / Recipients, EN + KM, active state, counts | Fixed 2-column grid (`width: min(640px, 100%)`), equal `flex` tracks, constant `font-weight: 600`, fixed-size count slots | Compliant |
-| Info panel counter (`.info-panel__count`) | `1 / 24` … `24 / 24` | `min-width: 4rem`, `flex: none`, tabular numerals | Compliant |
-| Info add button (`.info-panel__head .btn`) | `Add sign-off` ↔ `Add recipient`, EN + KM | `min-width: 10.5rem`; full-width ≤560 | Compliant |
-| Recipient portrait action (`.info-portrait__upload`) | Choose photo / Change photo / Uploading… | Full-width label with fixed `height: 36px` | Compliant |
+| Info tabs (`.info-tabs` / `.info-tab`) | Sign-off messages / Recipients, EN + KM, active state | Equal grid tracks, 44px height, constant font weight | Compliant |
+| Info directory counter (`.info-directory__count`) | `1 / 24` … `24 / 24` | Minimum width with tabular numerals | Compliant |
+| Info add button (`.info-toolbar .btn`) | `Add sign-off` ↔ `Add recipient`, EN + KM | Reserved 10.5rem desktop and 8.5rem phone tracks, 44px height | Compliant |
+| Info search (`.info-search`) | Tab-specific placeholder and optional clear button | Fixed grid track and an inset slot for the clear button | Compliant |
 
 ### Anti-patterns
 

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ChevronRight, ImagePlus, Loader2, PenLine, Plus, Trash2, UserRound, X } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { ArrowLeft, ChevronRight, ImagePlus, Loader2, PenLine, Plus, Search, Trash2, UserRound, X } from 'lucide-react';
 import {
   MAX_RECIPIENTS,
   MAX_SIGNOFFS,
@@ -35,6 +35,10 @@ function firstLine(value: string) {
   return value.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
 }
 
+function searchable(value: string) {
+  return value.normalize('NFC').toLowerCase();
+}
+
 export function InfoManagementPage({
   signoffs,
   recipients,
@@ -48,59 +52,56 @@ export function InfoManagementPage({
   onDeleteRecipient,
 }: InfoManagementPageProps) {
   const { t } = useI18n();
-  const [selection, setSelection] = useState<Partial<Record<InfoSection, string>>>({});
-  const [focusId, setFocusId] = useState<string | null>(null);
+  const [queries, setQueries] = useState<Record<InfoSection, string>>({ signoffs: '', recipients: '' });
+  const [editor, setEditor] = useState<{ id: string; isNew: boolean } | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<{ id: string; message: string } | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const pageRef = useRef<HTMLElement>(null);
+  const gridRef = useRef<HTMLUListElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const editorTitleRef = useRef<HTMLHeadingElement>(null);
+  const newRecordFieldRef = useRef<HTMLTextAreaElement>(null);
+  const previousRecordRef = useRef<string | null>(null);
+  const directoryScroll = useRef({ page: 0, window: 0 });
   const tabRefs = useRef<Record<InfoSection, HTMLButtonElement | null>>({ signoffs: null, recipients: null });
 
   const isSignoffs = section === 'signoffs';
   const records = isSignoffs ? signoffs : recipients;
   const count = records.length;
   const limit = isSignoffs ? MAX_SIGNOFFS : MAX_RECIPIENTS;
-  const selectedIndex = Math.max(0, records.findIndex((item) => item.id === selection[section]));
+  const selectedIndex = records.findIndex((item) => item.id === editor?.id);
   const activeId = records[selectedIndex]?.id;
   const signoff = isSignoffs ? signoffs[selectedIndex] : undefined;
   const recipient = isSignoffs ? undefined : recipients[selectedIndex];
   const n = selectedIndex + 1;
 
-  useEffect(() => {
-    const list = listRef.current;
-    const row = list?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!list || !row) return;
-    const revealRecord = () => {
-      const listRect = list.getBoundingClientRect();
-      const rowRect = row.getBoundingClientRect();
-      if (rowRect.bottom > listRect.top + list.clientHeight || rowRect.top < listRect.top) {
-        list.scrollTop += rowRect.top - listRect.top;
-      }
-      if (rowRect.right > listRect.left + list.clientWidth || rowRect.left < listRect.left) {
-        list.scrollLeft += rowRect.left - listRect.left;
-      }
-    };
-    revealRecord();
-    const observer = new ResizeObserver(revealRecord);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [section, activeId]);
+  useLayoutEffect(() => {
+    const previousId = previousRecordRef.current;
+    previousRecordRef.current = activeId ?? null;
+    if (activeId) {
+      pageRef.current?.scrollTo(0, 0);
+      window.scrollTo(0, 0);
+      const target = editor?.isNew ? newRecordFieldRef.current : editorTitleRef.current;
+      target?.focus({ preventScroll: true });
+    } else if (previousId) {
+      const cards = Array.from(gridRef.current?.querySelectorAll<HTMLButtonElement>('[data-record-id]') ?? []);
+      const previousCard = cards.find((card) => card.dataset.recordId === previousId);
+      const fallback = searchRef.current?.disabled ? addRef.current : searchRef.current;
+      (previousCard ?? fallback)?.focus({ preventScroll: true });
+      pageRef.current?.scrollTo(0, directoryScroll.current.page);
+      window.scrollTo(0, directoryScroll.current.window);
+    }
+  }, [activeId, editor?.isNew]);
 
-  const selectRecord = (id: string) => {
-    setSelection((current) => ({ ...current, [section]: id }));
-    setFocusId(null);
+  const openRecord = (id: string, isNew = false) => {
+    directoryScroll.current = { page: pageRef.current?.scrollTop ?? 0, window: window.scrollY };
+    setEditor({ id, isNew });
   };
 
   const handleAdd = () => {
     const created = isSignoffs ? onAddSignoff() : onAddRecipient();
-    if (!created) return;
-    selectRecord(created.id);
-    setFocusId(created.id);
-  };
-
-  const changeSection = (next: InfoSection) => {
-    if (next === section) return;
-    setFocusId(null);
-    onSectionChange(next);
+    if (created) openRecord(created.id, true);
   };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -113,20 +114,12 @@ export function InfoManagementPage({
     else return;
     event.preventDefault();
     const nextSection = SECTION_ORDER[nextIndex];
-    changeSection(nextSection);
+    onSectionChange(nextSection);
     tabRefs.current[nextSection]?.focus();
   };
 
-  const handleRecordKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    let nextIndex = selectedIndex;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') nextIndex = Math.min(count - 1, selectedIndex + 1);
-    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') nextIndex = Math.max(0, selectedIndex - 1);
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = count - 1;
-    else return;
-    event.preventDefault();
-    selectRecord(records[nextIndex].id);
-    listRef.current?.querySelectorAll('button')[nextIndex]?.focus();
+  const updateQuery = (value: string) => {
+    setQueries((current) => ({ ...current, [section]: value }));
   };
 
   const handlePhotoFile = async (id: string, file: File | undefined) => {
@@ -147,131 +140,175 @@ export function InfoManagementPage({
     ? signoffs.map((item, index) => ({
         id: item.id,
         name: item.label.trim() || t('Sign-off {n}', { n: index + 1 }),
-        preview: firstLine(item.text) || t('(empty sign-off)'),
+        preview: item.text.trim() || t('(empty sign-off)'),
         photo: null,
+        searchableDetails: item.text,
       }))
     : recipients.map((item, index) => ({
         id: item.id,
         name: formatRecipientName(item) || t('Recipient {n}', { n: index + 1 }),
         preview: firstLine(item.role),
         photo: item.photo,
+        searchableDetails: [item.name, item.title, item.role, item.label].join(' '),
       }));
   const activeName = listItems[selectedIndex]?.name;
+  const query = queries[section];
+  const needle = searchable(query.trim());
+  const visibleItems = listItems.filter((item) => searchable(`${item.name} ${item.searchableDetails}`).includes(needle));
   const SectionIcon = isSignoffs ? PenLine : UserRound;
   const listTitle = isSignoffs ? t('Saved sign-offs') : t('Saved recipients');
+  const searchLabel = isSignoffs ? t('Search sign-off messages') : t('Search recipients');
 
   return (
-    <main className="info-page">
+    <main className="info-page" ref={pageRef}>
       <div className="info-page__inner">
-        <header className="info-hero">
-          <p className="info-kicker">{t('Reusable details')}</p>
-          <h1 className="info-title">{t('Info management')}</h1>
-          <p className="info-sub">
-            {t('Manage sign-off messages and recipients once, then use them on any poster.')}
-          </p>
-        </header>
+        {!activeId && (
+          <>
+            <header className="info-hero">
+              <h1 className="info-title">{t('Info management')}</h1>
+              <p className="info-sub">
+                {t('Manage sign-off messages and recipients once, then use them on any poster.')}
+              </p>
+            </header>
 
-        <div className="info-toolbar">
-          <div className="info-tabs" role="tablist" aria-label={t('Info sections')}>
-            {SECTION_ORDER.map((tab) => {
-              const Icon = tab === 'signoffs' ? PenLine : UserRound;
-              return (
+            <div className="info-toolbar">
+              <div className="info-tabs" role="tablist" aria-label={t('Info sections')}>
+                {SECTION_ORDER.map((tab) => {
+                  const Icon = tab === 'signoffs' ? PenLine : UserRound;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      id={`info-tab-${tab}`}
+                      aria-selected={section === tab}
+                      aria-controls="info-panel"
+                      tabIndex={section === tab ? 0 : -1}
+                      ref={(node) => {
+                        tabRefs.current[tab] = node;
+                      }}
+                      className="info-tab"
+                      onClick={() => onSectionChange(tab)}
+                      onKeyDown={handleTabKeyDown}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                      {tab === 'signoffs' ? t('Sign-off messages') : t('Recipients')}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="info-search" role="search" aria-label={searchLabel}>
+                <Search size={17} aria-hidden="true" />
+                <input
+                  className="input"
+                  ref={searchRef}
+                  type="search"
+                  aria-label={searchLabel}
+                  placeholder={searchLabel}
+                  value={query}
+                  disabled={count === 0}
+                  onChange={(event) => updateQuery(event.target.value)}
+                />
                 <button
-                  key={tab}
                   type="button"
-                  role="tab"
-                  id={`info-tab-${tab}`}
-                  aria-selected={section === tab}
-                  aria-controls="info-panel"
-                  tabIndex={section === tab ? 0 : -1}
-                  ref={(node) => {
-                    tabRefs.current[tab] = node;
+                  className="icon-btn info-search__clear"
+                  aria-label={t('Clear search')}
+                  hidden={!query || count === 0}
+                  onClick={() => {
+                    updateQuery('');
+                    searchRef.current?.focus();
                   }}
-                  className="info-tab"
-                  onClick={() => changeSection(tab)}
-                  onKeyDown={handleTabKeyDown}
                 >
-                  <Icon size={16} aria-hidden="true" />
-                  {tab === 'signoffs' ? t('Sign-off messages') : t('Recipients')}
+                  <X size={16} aria-hidden="true" />
                 </button>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            className="btn btn--primary"
-            onClick={handleAdd}
-            disabled={count >= limit}
-            title={
-              count >= limit
-                ? isSignoffs
-                  ? t('You can keep up to {max} sign-off messages. Delete an unused message first.', { max: MAX_SIGNOFFS })
-                  : t('You can keep up to {max} saved recipients. Delete an unused recipient first.', { max: MAX_RECIPIENTS })
-                : undefined
-            }
-          >
-            <Plus size={16} aria-hidden="true" />
-            {isSignoffs ? t('Add sign-off') : t('Add recipient')}
-          </button>
-        </div>
-
-        <section
-          className={`info-panel ${count ? 'info-panel--split' : ''}`}
-          role="tabpanel"
-          id="info-panel"
-          aria-labelledby={`info-tab-${section}`}
-        >
-          {count === 0 ? (
-            <div className="info-empty">
-              <span className="info-empty__icon"><SectionIcon size={22} aria-hidden="true" /></span>
-              <h2>{isSignoffs ? t('No saved sign-offs yet.') : t('No saved recipients yet.')}</h2>
-              <p>{isSignoffs
-                ? t('Add one to reuse it across posters and export versions.')
-                : t('Add one to reuse the portrait, title, name and position on any poster.')}</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn--primary"
+                ref={addRef}
+                onClick={handleAdd}
+                disabled={count >= limit}
+                title={
+                  count >= limit
+                    ? isSignoffs
+                      ? t('You can keep up to {max} sign-off messages. Delete an unused message first.', { max: MAX_SIGNOFFS })
+                      : t('You can keep up to {max} saved recipients. Delete an unused recipient first.', { max: MAX_RECIPIENTS })
+                    : undefined
+                }
+              >
+                <Plus size={16} aria-hidden="true" />
+                {isSignoffs ? t('Add sign-off') : t('Add recipient')}
+              </button>
             </div>
-          ) : (
-            <>
-              <aside className="info-sidebar" aria-labelledby="info-list-title">
-                <div className="info-sidebar__head">
-                  <h2 id="info-list-title">{listTitle}</h2>
-                  <span className="info-sidebar__count" aria-hidden="true">{count} / {limit}</span>
-                  <span className="visually-hidden">{t('Showing {count} of {total}', { count, total: limit })}</span>
+
+            <section role="tabpanel" id="info-panel" aria-labelledby={`info-tab-${section}`}>
+              <div className="info-directory__head">
+                <h2>{listTitle}</h2>
+                <span className="info-directory__count" aria-hidden="true">{count} / {limit}</span>
+                <span className="visually-hidden">{t('Showing {count} of {total}', { count, total: limit })}</span>
+                <p className="info-directory__results" role="status">
+                  {needle && count > 0 && t('Showing {count} of {total}', { count: visibleItems.length, total: count })}
+                </p>
+              </div>
+              {count === 0 ? (
+                <div className="info-empty">
+                  <span className="info-empty__icon"><SectionIcon size={22} aria-hidden="true" /></span>
+                  <h3>{isSignoffs ? t('No saved sign-offs yet.') : t('No saved recipients yet.')}</h3>
+                  <p>{isSignoffs
+                    ? t('Add one to reuse it across posters and export versions.')
+                    : t('Add one to reuse the portrait, title, name and position on any poster.')}</p>
                 </div>
-                <ul className="info-list" role="list" ref={listRef}>
-                  {listItems.map((item) => (
+              ) : visibleItems.length === 0 ? (
+                <div className="info-empty">
+                  <span className="info-empty__icon"><Search size={22} aria-hidden="true" /></span>
+                  <h3>{t('No matching records')}</h3>
+                  <p>{t('Try a different search or clear the filter.')}</p>
+                </div>
+              ) : (
+                <ul className="info-grid" role="list" ref={gridRef}>
+                  {visibleItems.map((item) => (
                     <li key={item.id}>
                       <button
                         type="button"
-                        className="info-record"
-                        aria-current={activeId === item.id || undefined}
-                        aria-controls="info-record-editor"
-                        tabIndex={activeId === item.id ? 0 : -1}
+                        className={`info-record ${isSignoffs ? 'info-record--signoff' : 'info-record--recipient'}`}
+                        data-record-id={item.id}
+                        aria-label={t('Edit {name}', { name: item.name })}
                         title={item.name}
-                        onClick={() => selectRecord(item.id)}
-                        onKeyDown={handleRecordKeyDown}
+                        onClick={() => openRecord(item.id)}
                       >
-                        <span className="info-record__icon" aria-hidden="true">
-                          {item.photo
-                            ? <img src={item.photo} alt="" draggable={false} loading="lazy" />
-                            : <SectionIcon size={16} />}
-                        </span>
+                        {!isSignoffs ? (
+                          <span className="info-record__portrait" aria-hidden="true">
+                            {item.photo
+                              ? <img src={item.photo} alt="" draggable={false} loading="lazy" />
+                              : <UserRound size={30} />}
+                          </span>
+                        ) : null}
                         <span className="info-record__copy">
                           <strong>{item.name}</strong>
-                          {item.preview ? <small>{item.preview}</small> : null}
+                          {item.preview ? <span>{item.preview}</span> : null}
                         </span>
-                        <ChevronRight className="info-record__arrow" size={14} aria-hidden="true" />
+                        <span className="info-record__action">
+                          {t('Edit')}
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </span>
                       </button>
                     </li>
                   ))}
                 </ul>
-              </aside>
+              )}
+            </section>
+          </>
+        )}
+        {activeId && (
+          <div className="info-detail">
+            <button type="button" className="info-detail__back" onClick={() => setEditor(null)}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {isSignoffs ? t('Back to sign-off messages') : t('Back to recipients')}
+            </button>
 
               <section className="info-editor" id="info-record-editor" aria-labelledby="info-editor-title" key={activeId}>
                 <header className="info-editor__head">
-                  <div className="info-editor__heading">
-                    <p>{isSignoffs ? t('Sign-off details') : t('Recipient details')}</p>
-                    <h2 id="info-editor-title">{activeName}</h2>
-                  </div>
+                  <h1 ref={editorTitleRef} tabIndex={-1} id="info-editor-title">{activeName}</h1>
                   <button
                     type="button"
                     className="icon-btn info-editor__delete"
@@ -314,7 +351,7 @@ export function InfoManagementPage({
                         placeholder={t('Sign-off message')}
                         aria-label={t('Sign-off message {n}', { n })}
                         aria-describedby="info-message-hint"
-                        autoFocus={signoff.id === focusId}
+                        ref={newRecordFieldRef}
                         onChange={(event) => onUpdateSignoff(signoff.id, { text: event.target.value })}
                       />
                       <span className="info-field__hint" id="info-message-hint">{t('Shown at the foot of the poster')}</span>
@@ -339,7 +376,7 @@ export function InfoManagementPage({
                           lang="km"
                           rows={1}
                           value={recipient.name}
-                          autoFocus={recipient.id === focusId}
+                          ref={newRecordFieldRef}
                           placeholder="ឈ្មោះអ្នកទទួល…"
                           aria-label={t('Honoree name for recipient {n}', { n })}
                           onChange={(event) => onUpdateRecipient(recipient.id, { name: event.target.value })}
@@ -408,9 +445,8 @@ export function InfoManagementPage({
                   </p>
                 ) : null}
               </section>
-            </>
-          )}
-        </section>
+          </div>
+        )}
       </div>
     </main>
   );
