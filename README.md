@@ -123,7 +123,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#project-structure) for the file-by-file ma
 ## CI/CD and releases
 
 - **CI** (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: version sync check, web/PWA build and desktop builds on Windows, macOS and Linux.
-- **Web deploy** (`.github/workflows/deploy-web.yml`) publishes the project landing page at the Pages root and the PWA under `/app/` from `main`.
+- **Web deploy** (`.github/workflows/deploy-web.yml`) publishes the project landing page at the Pages root and the PWA under `/app/` from the same version tags (`v*.*.*`) that trigger desktop releases.
 - **Release** (`.github/workflows/release.yml`) triggers on `v*.*.*` tags, builds web + all desktop targets, attaches only the standalone Windows installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the rolling `canary` / `stable` auto-update feeds. Tags containing `-` (for example `v1.0.0-beta.1`) build the canary channel and publish a pre-release.
 
 ```bash

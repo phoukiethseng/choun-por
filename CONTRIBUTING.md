@@ -29,6 +29,31 @@ bun run desktop:build   # build/<channel>-<os>-<arch>/
 
 On Windows, if `hutch electrobun prepare` fails with `AccessDenied`, stop any running Vite dev server and retry (see the [desktop troubleshooting notes](docs/user-guide.md#desktop-app-electrobun)).
 
+### Local checks before committing
+
+Enable the pre-commit hook once per clone:
+
+```bash
+git config --local core.hooksPath .githooks
+```
+
+The hook runs `bash scripts/check-web.sh` (use Git Bash on Windows). This is
+the same check used by the GitHub web CI job: it checks version sync, installs
+from the frozen lockfile without Hutch, typechecks, builds the PWA, and verifies
+the build output. It checks the working tree, so unstaged edits can affect
+the result. You can also run the script directly or skip the hook for a WIP
+commit with `git commit --no-verify`.
+
+To also run the native desktop build on every commit in this clone, enable it
+with `git config --local chounpor.checkDesktop true`. This uses Hutch and
+builds only for your current OS. You can run it on demand with
+`bun run desktop:build`.
+
+GitHub runs the full CI matrix when a pull request is opened or reopened, when
+new commits are pushed to it, after merges and other pushes to `main`, and on
+manual runs. Pushing a feature branch without an open pull request does not
+trigger CI. Deployments and releases run on GitHub.
+
 ## Project structure
 
 ```text

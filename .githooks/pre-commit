@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+
+bash scripts/check-web.sh
+
+check_desktop=$(git config --type=bool --default=false --get chounpor.checkDesktop)
+if [ "$check_desktop" = true ]; then
+  bun run desktop:build
+fi
