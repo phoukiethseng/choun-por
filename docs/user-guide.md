@@ -368,7 +368,7 @@ Troubleshooting:
 
 ## Android, offline and mobile
 
-- Install `chounpor-android.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest). The APK bundles the app, images and fonts, so it can start offline on the first launch.
+- Install `chounpor-android-<version>.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest). The APK bundles the app, images and fonts, so it can start offline on the first launch.
 - Exports open the Android file picker. Use **Export project** on the old web app and **Import project** on Android to bring over your posters.
 - Open the version badge and choose **Updates → Check now**. **Install update** downloads a newer signed APK and opens Android’s installer. If Android asks you to allow installation from Choun Por, allow it and tap **Install update** again after returning.
 - On screens up to 980 px the live preview stays on screen and the control panel overlays it as a bottom sheet. Drag the handle (or tap it) to move between collapsed, half-height and full-height positions; the poster and floating zoom controls stay clear of the sheet. Tapping a tab while collapsed opens the sheet, and opening a poster starts at half height on phones (collapsed on short landscape screens).

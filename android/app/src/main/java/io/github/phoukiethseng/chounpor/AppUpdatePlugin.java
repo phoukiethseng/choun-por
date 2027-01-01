@@ -92,7 +92,7 @@ public class AppUpdatePlugin extends Plugin {
 
     private void download(String tag, File apk) throws IOException {
         HttpsURLConnection connection = (HttpsURLConnection)
-            new URL(DOWNLOAD_ROOT + tag + "/chounpor-android.apk").openConnection();
+            new URL(DOWNLOAD_ROOT + tag + "/chounpor-android-" + tag.substring(1) + ".apk").openConnection();
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(30000);
         File temporary = File.createTempFile("download-", ".part", apk.getParentFile());
