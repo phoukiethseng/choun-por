@@ -114,10 +114,11 @@ import {
   canvasToBlob,
   renderPosterToCanvas,
 } from './lib/exportPoster';
-import { saveBlob, isDesktop, toggleDesktopMaximize } from './platform';
+import { saveBlob, isAndroid, isDesktop, toggleDesktopMaximize } from './platform';
 import { WindowControls } from './components/WindowControls';
 import { AppVersion } from './components/AppVersion';
-import { UpdateIndicator } from './components/UpdateIndicator';
+import { AppSettingsPage, type AppSettingsSection } from './components/AppSettingsPage';
+import { useAppUpdates } from './hooks/useAppUpdates';
 import { getGifExportSpec, renderPosterToGif } from './lib/exportGif';
 import {
   BLEED_OPTIONS,
@@ -154,7 +155,7 @@ type TabId = 'content' | 'style' | 'photo';
 type ContentGroupId = 'occasion' | 'recipient' | 'message';
 type StyleGroupId = 'canvas' | 'layout' | 'decoration' | 'typography';
 type PortraitGroupId = 'photo' | 'logo';
-type ViewId = 'library' | 'editor' | 'info';
+type ViewId = 'library' | 'editor' | 'info' | 'settings';
 type ToastKind = 'success' | 'error' | 'info';
 type PendingDelete =
   | { kind: 'signoff'; item: SignOff; index: number }
@@ -571,6 +572,9 @@ export default function App() {
   const { savedAt, saveError, saving } = useAutoSave(instances, activeId, signoffs, recipients, hydrated);
 
   const [view, setView] = useState<ViewId>('library');
+  const [settingsSection, setSettingsSection] = useState<AppSettingsSection>('about');
+  const previousView = useRef<Exclude<ViewId, 'settings'>>('library');
+  const updates = useAppUpdates();
   const [tab, setTab] = useState<TabId>('content');
   const [contentGroup, setContentGroup] = useState<ContentGroupId>('occasion');
   const [styleGroup, setStyleGroup] = useState<StyleGroupId>('canvas');
@@ -789,6 +793,7 @@ export default function App() {
 
   // PWA install prompt (Chromium-based browsers). The button only appears when offered.
   useEffect(() => {
+    if (isAndroid || isDesktop) return;
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as BeforeInstallPromptEvent);
@@ -1250,6 +1255,14 @@ export default function App() {
     setExportOpen(false);
     if (section) setInfoSection(section);
     setView('info');
+  };
+
+  const goSettings = (section: AppSettingsSection) => {
+    if (view !== 'settings') previousView.current = view;
+    if (renamingId) commitRename();
+    setExportOpen(false);
+    setSettingsSection(section);
+    setView('settings');
   };
 
   const startRename = (id: string) => {
@@ -2007,20 +2020,31 @@ export default function App() {
               </span>
             </span>
           </button>
-        ) : view === 'info' || (view === 'editor' && !compactStage) ? (
+        ) : view === 'info' || view === 'settings' || (view === 'editor' && !compactStage) ? (
           <button
             type="button"
             className={`back-link topbar__back${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
-            onClick={goLibrary}
+            onClick={view === 'settings' ? () => setView(previousView.current) : goLibrary}
           >
             <ArrowLeft size={14} />
-            {t('All posters')}
+            {view === 'settings' ? t('Back') : t('All posters')}
           </button>
         ) : null}
 
         <div className={`topbar__actions${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
-          <AppVersion />
-          <UpdateIndicator />
+          {view !== 'settings' ? <AppVersion onOpen={() => goSettings('about')} /> : null}
+          {view !== 'settings' && (updates.state.phase === 'ready' || updates.state.phase === 'available') ? (
+            <button
+              type="button"
+              className="update-pill update-pill--ready"
+              onClick={() => goSettings('updates')}
+              aria-label={t('Update available')}
+              title={t('Update available')}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>{t('Update available')}</span>
+            </button>
+          ) : null}
           <button
             type="button"
             className="lang-toggle"
@@ -2052,9 +2076,9 @@ export default function App() {
                 {exportControl}
               </>
             ) : null
-          ) : (
+          ) : view !== 'settings' ? (
             librarySaveState
-          )}
+          ) : null}
         </div>
         <WindowControls />
       </header>
@@ -2092,6 +2116,8 @@ export default function App() {
           onUpdateRecipient={updateRecipient}
           onDeleteRecipient={handleDeleteRecipient}
         />
+      ) : view === 'settings' ? (
+        <AppSettingsPage section={settingsSection} onSectionChange={setSettingsSection} updates={updates} />
       ) : (
       <div
         ref={workspaceRef}

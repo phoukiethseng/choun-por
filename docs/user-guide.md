@@ -24,7 +24,7 @@ Choun Por (ជូនពរ) means “to offer wishes and blessings”. It is a l
 - **Khmer / English UI toggle** for the whole interface, remembered on the device.
 - **Project backup** — export every poster (text, styles, fonts, portraits, logos) as a JSON file and import it on another device.
 - **SQLite storage on desktop** (with IndexedDB in the browser) for large portraits and automatic migration of older saves; the browser keeps a localStorage fallback, while desktop never writes workspaces to localStorage.
-- **Installable PWA** with an offline app shell and a mobile slide-up control sheet.
+- **Android APK** with bundled offline assets and a mobile slide-up control sheet.
 - **Autosave** in the browser, with undo/redo per poster.
 - **Responsive** desktop and mobile layouts.
 
@@ -345,8 +345,7 @@ The desktop shell lives in `desktop/main.ts` and runs on Bun as the Electrobun m
 - **Fonts and sample images** — `public/fonts/fonts.css` uses relative `url('./…')` references and `SAMPLE_PHOTO` is relative so the same files load from `/` (web) and `views://mainview/` (desktop). `electrobun.config.ts` copies `dist/index.html`, `assets`, `fonts`, `images`, `icons` and `favicon.svg` into the bundle.
 - **App icon** — `desktop/assets/` holds the native icons derived from `public/icons/icon-512.png`: `icon.ico` (Windows, 16–256 px PNG entries), `icon.iconset/` (macOS, 16–1024 px) and `icon.png` (Linux, 1024 px), wired through `build.win.icon`, `build.mac.icons` and `build.linux.icon`. Replace the PNGs there (or regenerate from a new 1024 px source) to rebrand the installer, taskbar and dock icon.
 - **No permission prompts** — the desktop build skips `navigator.storage.persist()`. Electrobun's WebView2 wrapper turns WebView2's `PersistentStorage` permission into a native “Permission Request — This page wants to access additional permissions” dialog, and its `autoGrantPermissions` option only covers camera, microphone, geolocation and notifications. The app requests none of those; the desktop workspace lives in SQLite under the app's own user-data folder, so it is not evicted like a browser origin.
-- **Mobile** — Electrobun does not officially support mobile targets yet. The mobile version remains the installable PWA above; if App Store / Play Store builds are needed later, wrap the same `dist/` output with Capacitor.
-- **Automatic updates** — packaged stable and canary desktop builds check GitHub Releases shortly after launch, download any newer release in the background, and show an **Update ready** pill in the top bar when it is prepared. Clicking it restarts the app into the new version. Development builds skip update checks.
+- **Updates** — click the version badge and open **Updates**. **Check now** looks for a release without installing it. Click **Install update** or **Restart to update** when available. Stable and canary builds also check and download in the background when automatic checks are enabled. Development builds do not use OTA updates.
 
 ```bash
 # `bun install` also installs Hutch if it is missing and runs `hutch electrobun prepare`
@@ -367,10 +366,11 @@ Troubleshooting:
 - `hutch.config.ts` sets `packageManager: "bun"`, so desktop tasks call `bun x vite …` directly; `hutch pm exec` is avoided because Bun 1.4.4's `bun exec` does not resolve project-local binaries.
 - `hutch` tasks need `hutch` on `PATH` (`~/.hutch/bin` on Windows).
 
-## PWA, offline and mobile
+## Android, offline and mobile
 
-- `public/manifest.webmanifest` and the icons in `public/icons/` make the studio installable. Chromium browsers offer an install button in the top bar of the library when available; iOS uses the standard **Add to Home Screen** action and the supplied Apple touch icon.
-- `public/sw.js` is registered only in production builds. It precaches the app shell, serves navigations network-first with a cached fallback, and serves static assets (scripts, styles, fonts, images) cache-first with a background refresh. After the first successful load the studio opens and works offline.
+- Install `chounpor-android.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest). The APK bundles the app, images and fonts, so it can start offline on the first launch.
+- Exports open the Android file picker. Use **Export project** on the old web app and **Import project** on Android to bring over your posters.
+- Open the version badge and choose **Updates → Check now**. **Install update** downloads a newer signed APK and opens Android’s installer. If Android asks you to allow installation from Choun Por, allow it and tap **Install update** again after returning.
 - On screens up to 980 px the live preview stays on screen and the control panel overlays it as a bottom sheet. Drag the handle (or tap it) to move between collapsed, half-height and full-height positions; the poster and floating zoom controls stay clear of the sheet. Tapping a tab while collapsed opens the sheet, and opening a poster starts at half height on phones (collapsed on short landscape screens).
 - Safe-area padding is applied for notched devices, and the export menu becomes a full-width sheet on small screens.
 

@@ -7,13 +7,13 @@ const KM = {
   Screenshots: 'រូបភាពអេក្រង់',
   Download: 'ទាញយក',
   'Open source': 'កូដបើកចំហ',
-  'Open app': 'បើកកម្មវិធី',
+  'Get the app': 'ទាញយកកម្មវិធី',
   'Open source · Free forever · AGPL-3.0': 'កូដបើកចំហ · ឥតគិតថ្លៃជារៀងរហូត · AGPL-3.0',
   'Beautiful Khmer wishing posters,': 'ផ្ទាំងរូបភាពសារជូនពរខ្មែរ',
   'made in minutes.': 'ស្រស់ស្អាតក្នុងរយៈពេលប៉ុន្មាននាទី។',
   'hero-lead':
     'Choun Por (<span lang="km">ជូនពរ</span>) ជួយអ្នករចនាផ្ទាំងរូបភាពសារជូនពរសម្រាប់ឱកាសចូលឆ្នាំថ្មី ពិធីមង្គលការ ការជូនពរ និងឱកាសផ្សេងៗ — ជាមួយពុម្ពអក្សរខ្មែរ រចនាបថលម្អដ៏សម្បូរបែប និងការនាំចេញដែលត្រៀមសម្រាប់បោះពុម្ព។ អ្វីៗទាំងអស់នៅលើឧបករណ៍របស់អ្នក។',
-  'Open the web app': 'បើកកម្មវិធីវែប',
+  'Download for Android': 'ទាញយកសម្រាប់ Android',
   'Download desktop': 'ទាញយកកម្មវិធីកុំព្យូទ័រ',
   'Works offline': 'ដំណើរការដោយគ្មានអ៊ីនធឺណិត',
   'No account needed': 'មិនត្រូវការគណនីទេ',
@@ -25,7 +25,6 @@ const KM = {
   'Photos and words never leave your device.': 'រូបថត និងសារមិនចាកចេញពីឧបករណ៍របស់អ្នកឡើយ។',
   'Khmer-first': 'ផ្តោតលើភាសាខ្មែរ',
   '16 display faces × 9 reading faces, self-hosted.': 'ពុម្ពអក្សរបង្ហាញ 16 × ពុម្ពអក្សរអាន 9 ដែលដំណើរការក្នុងកម្មវិធី។',
-  'Offline PWA': 'PWA ក្រៅបណ្តាញ',
   'Install on phone or computer and keep creating.': 'ដំឡើងលើទូរស័ព្ទ ឬកុំព្យូទ័រ ហើយបន្តបង្កើតបាន។',
   'Free & open': 'ឥតគិតថ្លៃ និងបើកចំហ',
   'AGPL-3.0-only. Improvements stay open.': 'AGPL-3.0-only។ ការកែលម្អនៅតែបើកចំហ។',
@@ -68,15 +67,13 @@ const KM = {
   '— display and reading faces with a live type preview.':
     '— ពុម្ពអក្សរបង្ហាញ និងអាន ជាមួយការបង្ហាញអក្សរផ្ទាល់។',
   'Get started': 'ចាប់ផ្តើម',
-  'Use it on the web or install the desktop app.': 'ប្រើនៅលើវែប ឬដំឡើងកម្មវិធីកុំព្យូទ័រ។',
+  'Install on Android or desktop.': 'ដំឡើងលើ Android ឬកុំព្យូទ័រ។',
   'Same posters, same library — pick whichever fits how you work.':
     'ផ្ទាំងរូបភាពដូចគ្នា បណ្ណាល័យដូចគ្នា — ជ្រើសរើសតាមរបៀបដែលអ្នកធ្វើការ។',
-  'Web / PWA': 'វែប / PWA',
-  'Open in your browser': 'បើកក្នុងកម្មវិធីរុករករបស់អ្នក',
-  'Install it like an app on your phone or computer. It works offline after the first load — nothing to download or set up.':
-    'ដំឡើងវាដូចកម្មវិធីលើទូរស័ព្ទ ឬកុំព្យូទ័ររបស់អ្នក។ វាដំណើរការក្រៅបណ្តាញបន្ទាប់ពីបើកលើកដំបូង — មិនចាំបាច់ទាញយក ឬរៀបចំអ្វីទេ។',
-  'Works in current Chromium browsers and installs on mobile.':
-    'ដំណើរការក្នុងកម្មវិធីរុករក Chromium ថ្មីៗ និងដំឡើងបានលើទូរស័ព្ទ។',
+  'Install the Android APK': 'ដំឡើងកម្មវិធី Android ជា APK',
+  'Download the APK from GitHub Releases. Your posters and fonts are available offline.':
+    'ទាញយក APK ពី GitHub Releases។ អ្នកអាចប្រើផ្ទាំងរូបភាព និងពុម្ពអក្សរដោយគ្មានអ៊ីនធឺណិត។',
+  'Requires Android 7.0 or later.': 'តម្រូវឱ្យមាន Android 7.0 ឬថ្មីជាងនេះ។',
   Desktop: 'កុំព្យូទ័រ',
   'Install for Windows, macOS or Linux': 'ដំឡើងសម្រាប់ Windows macOS ឬ Linux',
   'Native installers with folder-picker exports, SQLite storage and automatic updates.':
@@ -109,7 +106,6 @@ const KM = {
   'Report a vulnerability privately →': 'រាយការណ៍អំពីចន្លោះប្រហោងដោយឯកជន →',
   'Made for Khmer typography and ceremonial design. Free and open source under AGPL-3.0-only.':
     'បង្កើតសម្រាប់អក្សរខ្មែរ និងការរចនាពិធីបុណ្យ។ ឥតគិតថ្លៃ និងកូដបើកចំហក្រោម AGPL-3.0-only។',
-  'Web app': 'កម្មវិធីវែប',
   Releases: 'ការចេញផ្សាយ',
   License: 'អាជ្ញាបណ្ណ',
   Sponsor: 'ឧបត្ថម្ភ',

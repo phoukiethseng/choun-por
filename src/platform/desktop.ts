@@ -6,6 +6,7 @@ import type {
   UpdateActionResult,
   UpdateState,
   WindowState,
+  ABOUT_LINKS,
 } from '../shared/desktop-rpc';
 import type { SaveResult } from './index';
 import type {
@@ -24,6 +25,7 @@ interface DesktopRpcClient {
     minimizeWindow: (params: Record<string, never>) => Promise<OkResult>;
     toggleMaximizeWindow: (params: Record<string, never>) => Promise<WindowState>;
     closeWindow: (params: Record<string, never>) => Promise<OkResult>;
+    openAboutLink: (params: { link: keyof typeof ABOUT_LINKS }) => Promise<OkResult>;
     getUpdateState: (params: Record<string, never>) => Promise<UpdateState>;
     checkForUpdate: (params: Record<string, never>) => Promise<UpdateState>;
     applyUpdate: (params: Record<string, never>) => Promise<UpdateActionResult>;
@@ -58,6 +60,10 @@ export function toggleMaximizeWindow(): Promise<WindowState> {
 
 export function closeWindow(): Promise<OkResult> {
   return desktopRpc().request.closeWindow({});
+}
+
+export function openAboutLink(link: keyof typeof ABOUT_LINKS): Promise<OkResult> {
+  return desktopRpc().request.openAboutLink({ link });
 }
 
 export function getUpdateState(): Promise<UpdateState> {

@@ -5,7 +5,7 @@ Thanks for your interest in Choun Por. The project is heading into public beta, 
 ## Ground rules
 
 - Be respectful and constructive — see [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-- For bugs and feature ideas, open an issue using the templates. Include your platform (web/PWA or desktop OS) and app version.
+- For bugs and feature ideas, open an issue using the templates. Include your platform (Android, desktop OS, or browser) and app version.
 - Report security issues privately — see [SECURITY.md](SECURITY.md). Do not open a public issue for them.
 - Please remove personal photos, names and messages from screenshots, logs and sample files before posting.
 - No CLA is required. By submitting a pull request you agree that your contribution is licensed under the project license, **AGPL-3.0-only** (see [LICENSE](LICENSE)).
@@ -116,7 +116,7 @@ docs/release-procedure.md CI/CD workflows, versioning, release checklist and rol
 LICENSE                   GNU Affero General Public License v3.0 (AGPL-3.0-only)
 site/                     GitHub Pages landing page (HTML/CSS, copied to _site/ by build-pages.mjs)
 scripts/hutch.mjs         Hutch install/prepare helper used by postinstall and desktop scripts
-scripts/build-pages.mjs   builds the landing page + PWA into _site/ for GitHub Pages
+scripts/build-pages.mjs   builds the landing page into _site/ for GitHub Pages
 scripts/version.mjs       version sync / tag check / bump helper
 scripts/stamp-sw.mjs      stamps the built service-worker cache version per deploy/release
 scripts/make-windows-sfx.mjs  builds a single-file Windows installer from a Windows desktop build
