@@ -940,8 +940,9 @@
 }
 
 .m-range input[type='range'] {
-  width: 100%;
+  width: calc(100% - 32px);
   min-height: 32px;
+  margin-inline: 16px;
   accent-color: var(--tomato);
   touch-action: pan-y;
 }
