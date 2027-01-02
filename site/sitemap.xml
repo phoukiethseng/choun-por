@@ -4,16 +4,16 @@
   xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
 >
   <url>
-    <loc>https://phoukiethseng.github.io/choun-por/</loc>
+    <loc>https://chounpor.kiethseng.dev/</loc>
     <lastmod>2027-01-01</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://phoukiethseng.github.io/choun-por/assets/library.jpg</image:loc>
+      <image:loc>https://chounpor.kiethseng.dev/assets/library.jpg</image:loc>
       <image:title>Choun Por poster library</image:title>
     </image:image>
     <image:image>
-      <image:loc>https://phoukiethseng.github.io/choun-por/assets/editor.jpg</image:loc>
+      <image:loc>https://chounpor.kiethseng.dev/assets/editor.jpg</image:loc>
       <image:title>Choun Por poster editor</image:title>
     </image:image>
   </url>

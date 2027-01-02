@@ -41,8 +41,6 @@ More previews and detailed explanations live in the [user guide](docs/user-guide
 
 Download `chounpor-android-<version>.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest) when available. Open the APK on Android 7.0 or later and approve installation. When a newer signed build is available, **Install update** inside the app downloads it and opens Android’s installer.
 
-Moving from the [original web app](https://phoukiethseng.github.io/choun-por/app/)? Open it in the same browser profile you used before. In the library, use **Export project**, then use **Import project** in the Android app.
-
 ### Desktop
 
 Download from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases):

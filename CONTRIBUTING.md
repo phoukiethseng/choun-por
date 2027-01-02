@@ -118,7 +118,6 @@ site/                     GitHub Pages landing page (HTML/CSS, copied to _site/ 
 scripts/hutch.mjs         Hutch install/prepare helper used by postinstall and desktop scripts
 scripts/build-pages.mjs   builds the landing page into _site/ for GitHub Pages
 scripts/version.mjs       version sync / tag check / bump helper
-scripts/stamp-sw.mjs      stamps the built service-worker cache version per deploy/release
 scripts/make-windows-sfx.mjs  builds a single-file Windows installer from a Windows desktop build
 ```
 
