@@ -26,6 +26,7 @@ import {
   usePosterWorkspace,
 } from '../../hooks/usePosterWorkspace';
 import { useAppUpdates } from '../../hooks/useAppUpdates';
+import { useBackHandler } from '../../lib/backButton';
 import { useI18n } from '../../lib/i18n';
 import { readPlayMotionPreference, savePlayMotionPreference } from '../../lib/playMotion';
 import { saveBlob } from '../../platform';
@@ -80,6 +81,7 @@ export function MobileStudio() {
   const updates = useAppUpdates();
 
   const [view, setView] = useState<MobileView>('home');
+  const [viewHistory, setViewHistory] = useState<MobileView[]>([]);
   const [infoSection, setInfoSection] = useState<InfoSection>('signoffs');
   const [settingsSection, setSettingsSection] = useState<AppSettingsSection>('general');
   const [quickStartOpen, setQuickStartOpen] = useState(false);
@@ -104,9 +106,30 @@ export function MobileStudio() {
 
   /* --------------------------- poster instances -------------------------- */
 
+  const navigate = (next: MobileView) => {
+    if (next === view) return;
+    setViewHistory((history) => [...history.slice(-19), view]);
+    setView(next);
+  };
+
+  const resetView = (next: MobileView) => {
+    setViewHistory([]);
+    setView(next);
+  };
+
+  const goBack = () => {
+    if (viewHistory.length > 0) {
+      const previous = viewHistory[viewHistory.length - 1];
+      setViewHistory(viewHistory.slice(0, -1));
+      setView(previous);
+      return;
+    }
+    if (view !== 'home') setView('home');
+  };
+
   const openPoster = (id: string) => {
     switchInstance(id);
-    setView('editor');
+    navigate('editor');
   };
 
   const handleNewPoster = () => {
@@ -135,7 +158,7 @@ export function MobileStudio() {
         return;
       }
       setQuickStartOpen(false);
-      setView('editor');
+      navigate('editor');
       showToast(
         t('Created “{name}” from the “{recipe}” recipe.', {
           name: created.name,
@@ -183,7 +206,7 @@ export function MobileStudio() {
       return;
     }
     deleteInstances([id]);
-    if (view === 'editor' && id === activeId) setView('home');
+    if (view === 'editor' && id === activeId) resetView('home');
     showToast(t('Deleted “{name}”.', { name: target.name }), 'info');
   };
 
@@ -235,7 +258,7 @@ export function MobileStudio() {
       } else {
         showToast(t('Imported {count} poster(s) from the backup.', { count: result.added }), 'success');
       }
-      setView('home');
+      resetView('home');
     } catch (error) {
       console.error('Project import failed', error);
       showToast(t('Could not read that backup file.'), 'error');
@@ -281,8 +304,22 @@ export function MobileStudio() {
 
   const goInfo = (section?: InfoSection) => {
     if (section) setInfoSection(section);
-    setView('info');
+    navigate('info');
   };
+
+  /* ------------------------- Android back button ------------------------- */
+
+  useBackHandler(() => {
+    if (!quickStartOpen) return false;
+    setQuickStartOpen(false);
+    return true;
+  }, quickStartOpen, 20);
+
+  useBackHandler(() => {
+    if (view === 'home') return false;
+    goBack();
+    return true;
+  }, true, 0);
 
   return (
     <div className={`m-shell m-shell--${view}`}>
@@ -313,7 +350,7 @@ export function MobileStudio() {
             canRedo={canRedo}
             signoffs={signoffs}
             recipients={recipients}
-            onBack={() => setView('home')}
+            onBack={goBack}
             onDuplicate={() => handleDuplicate(activeId)}
             onDelete={() => handleDeletePoster(activeId)}
             onOpenInfo={(section) => goInfo(section)}
@@ -328,7 +365,7 @@ export function MobileStudio() {
         {view === 'info' ? (
           <div className="m-page">
             <header className="m-page__head">
-              <button type="button" className="m-icon-btn" onClick={() => setView('home')} aria-label={t('Back')}>
+              <button type="button" className="m-icon-btn" onClick={goBack} aria-label={t('Back')}>
                 <LayoutGrid size={19} aria-hidden="true" />
               </button>
               <strong>{t('Info management')}</strong>
@@ -363,7 +400,7 @@ export function MobileStudio() {
         {view === 'settings' ? (
           <div className="m-page">
             <header className="m-page__head">
-              <button type="button" className="m-icon-btn" onClick={() => setView('home')} aria-label={t('Back')}>
+              <button type="button" className="m-icon-btn" onClick={goBack} aria-label={t('Back')}>
                 <LayoutGrid size={19} aria-hidden="true" />
               </button>
               <strong>{t('Settings')}</strong>
@@ -387,7 +424,7 @@ export function MobileStudio() {
           <button
             type="button"
             className={`m-tabbar__item${view === 'home' ? ' is-active' : ''}`}
-            onClick={() => setView('home')}
+            onClick={() => resetView('home')}
             aria-current={view === 'home' ? 'page' : undefined}
           >
             <LayoutGrid size={21} aria-hidden="true" />
@@ -405,7 +442,7 @@ export function MobileStudio() {
           <button
             type="button"
             className={`m-tabbar__item${view === 'settings' ? ' is-active' : ''}`}
-            onClick={() => setView('settings')}
+            onClick={() => navigate('settings')}
             aria-current={view === 'settings' ? 'page' : undefined}
           >
             <Settings size={21} aria-hidden="true" />

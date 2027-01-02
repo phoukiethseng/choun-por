@@ -10,7 +10,9 @@
  * in the Electrobun bridge.
  */
 export const isDesktop = import.meta.env.VITE_PLATFORM === 'desktop';
-export const isAndroid = import.meta.env.MODE === 'android';
+export const isAndroid = import.meta.env.MODE === 'android' || import.meta.env.MODE === 'android-dev';
+/** Android dev builds install side-by-side with production and skip OTA updates. */
+export const isAndroidDevBuild = import.meta.env.MODE === 'android-dev';
 
 /**
  * Which UI shell to render. Platform decides the shell, not the window width:

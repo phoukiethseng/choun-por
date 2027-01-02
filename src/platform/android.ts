@@ -37,27 +37,89 @@ export async function shareBlobAndroid(blob: Blob, filename: string): Promise<'s
 
 const UPDATE_FEED = 'https://api.github.com/repos/phoukiethseng/choun-por/releases/tags/android';
 
-function versionCode(tag: string) {
-  const version = /^v(\d{1,4})\.(\d{1,3})\.(\d{1,3})$/.exec(tag);
-  if (!version) return null;
-  const [, major, minor, patch] = version;
-  return Number(major) * 1000000 + Number(minor) * 1000 + Number(patch) + 1;
+type ParsedVersion = { version: string; code: number };
+
+const VERSION_TOKEN = /\bv?(\d{1,4})\.(\d{1,3})\.(\d{1,3})\b/;
+
+function parseVersion(value: string): ParsedVersion | null {
+  const match = /^v?(\d{1,4})\.(\d{1,3})\.(\d{1,3})$/.exec(value.trim());
+  if (!match) return null;
+  const [, major, minor, patch] = match;
+  return {
+    version: `${Number(major)}.${Number(minor)}.${Number(patch)}`,
+    code: Number(major) * 1000000 + Number(minor) * 1000 + Number(patch) + 1,
+  };
+}
+
+function versionFromText(value: unknown): ParsedVersion | null {
+  if (typeof value !== 'string') return null;
+  const exact = parseVersion(value);
+  if (exact) return exact;
+  // Older feeds wrote the versioned APK filename or plain text instead of a tag.
+  const token = VERSION_TOKEN.exec(value);
+  return token ? parseVersion(token[0]) : null;
+}
+
+function feedVersion(release: unknown): ParsedVersion | null {
+  if (!release || typeof release !== 'object') return null;
+  const { body, tag_name: tagName, assets } = release as {
+    body?: unknown;
+    tag_name?: unknown;
+    assets?: unknown;
+  };
+  const direct = versionFromText(body) ?? versionFromText(tagName);
+  if (direct) return direct;
+  if (Array.isArray(assets)) {
+    for (const asset of assets) {
+      const name = asset && typeof asset === 'object' ? (asset as { name?: unknown }).name : null;
+      if (typeof name === 'string' && /^chounpor-android-.*\.apk$/i.test(name)) {
+        const parsed = versionFromText(name);
+        if (parsed) return parsed;
+      }
+    }
+  }
+  return null;
+}
+
+async function fetchUpdateFeed(): Promise<Response> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(UPDATE_FEED, {
+        cache: 'no-cache',
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (response.ok || response.status === 404 || response.status === 403 || response.status === 429 || attempt === 1) {
+        return response;
+      }
+    } catch (error) {
+      lastError = error;
+      if (attempt === 1) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw lastError instanceof Error ? lastError : new Error('Update feed request failed.');
 }
 
 export async function checkAndroidUpdate(currentVersion: string): Promise<UpdateState> {
   const { supported } = await AppUpdate.isSupported();
   if (!supported) return { phase: 'unsupported', currentVersion };
 
-  const response = await fetch(UPDATE_FEED, { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+  const response = await fetchUpdateFeed();
   if (response.status === 404) return { phase: 'not-published', currentVersion };
   if (!response.ok) throw new Error(`Update feed returned ${response.status}.`);
-  const release = (await response.json()) as { body?: string };
-  const tag = release.body?.trim() ?? '';
-  const latest = versionCode(tag);
-  const current = versionCode(`v${currentVersion.split(/[-+]/, 1)[0]}`);
-  if (latest === null || current === null) throw new Error('Invalid update version.');
-  return latest > current
-    ? { phase: 'available', currentVersion, version: tag.slice(1) }
+  let release: unknown;
+  try {
+    release = await response.json();
+  } catch {
+    throw new Error('Update feed returned invalid JSON.');
+  }
+  const latest = feedVersion(release);
+  const current = parseVersion(currentVersion.split(/[-+]/, 1)[0]);
+  if (!latest || !current) throw new Error('Invalid update version.');
+  return latest.code > current.code
+    ? { phase: 'available', currentVersion, version: latest.version }
     : { phase: 'up-to-date', currentVersion };
 }
 

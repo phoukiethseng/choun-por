@@ -71,6 +71,11 @@ bun run desktop:dev        # rebuild view bundle, launch and relaunch on changes
 bun run desktop:dev:hmr    # Vite HMR against the running desktop window
 bun run desktop:build      # stable installer/update bundle in build/stable-<os>-<arch>/
 bun run desktop:build:canary
+
+# Android app (JDK 21 + Android SDK)
+bun run android:dev          # dev APK: separate package/label, no OTA, side-by-side with production
+bun run android:dev:install  # build the dev APK and install it via adb
+bun run android:prod         # unsigned production release APK
 ```
 
 Set `CHOUNPOR_SKIP_HUTCH=1` during `bun install` to skip the Electrobun/Hutch toolchain for a web-only checkout. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full project structure, conventions and extension notes.

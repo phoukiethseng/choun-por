@@ -11,6 +11,10 @@
     "preview": "vite preview",
     "pages:build": "node scripts/build-pages.mjs",
     "android:sync": "tsc -b && vite build --mode android --base / && cap sync android",
+    "android:sync:dev": "tsc -b && vite build --mode android-dev --base / && cap sync android",
+    "android:dev": "node scripts/android-build.mjs dev",
+    "android:dev:install": "node scripts/android-build.mjs dev --install",
+    "android:prod": "node scripts/android-build.mjs prod",
     "desktop:prepare": "bun scripts/hutch.mjs ensure",
     "desktop:dev": "bun scripts/hutch.mjs run desktop:dev",
     "desktop:dev:hmr": "bun scripts/hutch.mjs run desktop:dev:hmr",
@@ -19,6 +23,7 @@
   },
   "dependencies": {
     "@capacitor/android": "8.7.2",
+    "@capacitor/app": "8.1.3",
     "@capacitor/core": "8.7.2",
     "gifenc": "^1.0.3",
     "html-to-image": "^1.11.13",

@@ -24,7 +24,10 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix '.debug'
+            // Dev builds install alongside production with their own data and
+            // never receive production OTA updates.
+            applicationIdSuffix '.dev'
+            versionNameSuffix '-dev'
         }
         release {
             minifyEnabled false

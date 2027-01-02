@@ -7,6 +7,7 @@ import {
   type Recipient,
   type SignOff,
 } from '../data/presets';
+import { useBackHandler } from '../lib/backButton';
 import { preparePortrait } from '../lib/images';
 import { useI18n } from '../lib/i18n';
 import { TitleSelect } from './TitleSelect';
@@ -98,6 +99,12 @@ export function InfoManagementPage({
     directoryScroll.current = { page: pageRef.current?.scrollTop ?? 0, window: window.scrollY };
     setEditor({ id, isNew });
   };
+
+  useBackHandler(() => {
+    if (!editor) return false;
+    setEditor(null);
+    return true;
+  }, editor !== null);
 
   const handleAdd = () => {
     const created = isSignoffs ? onAddSignoff() : onAddRecipient();

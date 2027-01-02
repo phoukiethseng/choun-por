@@ -369,6 +369,7 @@ Troubleshooting:
 ## Android, offline and mobile
 
 - Install `chounpor-android-<version>.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest). The APK bundles the app, images and fonts, so it can start offline on the first launch.
+- Developer builds install as a separate **Choun Por Dev** app (`io.github.phoukiethseng.chounpor.dev`) with its own Android app sandbox and workspace data (`/data/user/0/io.github.phoukiethseng.chounpor.dev` vs `/data/user/0/io.github.phoukiethseng.chounpor`), maroon icon and **DEV** badge. They never receive production OTA updates and can stay installed beside the production app.
 - Exports open the Android file picker. Use **Export project** on the old web app and **Import project** on Android to bring over your posters.
 - Open the version badge and choose **Updates → Check now**. **Install update** downloads a newer signed APK and opens Android’s installer. If Android asks you to allow installation from Choun Por, allow it and tap **Install update** again after returning.
 - On screens up to 980 px the interface uses the mobile shell: a bottom navigation bar (**Posters**, **Editor**, **Info**, **Settings**), the **New poster** action and search at the top of the library, a **Filter & view** sheet for style, format, sort and Grid/List view, and a bottom-right **+** button for new recipients on Info.

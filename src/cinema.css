@@ -715,6 +715,7 @@ button.app-version:hover {
   cursor: pointer;
   box-shadow: none;
   transition: transform 130ms var(--ease-step), box-shadow 130ms var(--ease-step), background 90ms linear;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .btn:hover:not(:disabled) {
@@ -6191,6 +6192,7 @@ input[type='checkbox']:indeterminate::before {
     min-width: 56px;
     height: 56px;
     padding: 0;
+    gap: 0;
     border-radius: 50%;
     font-size: 0;
     box-shadow: var(--shadow-sm);

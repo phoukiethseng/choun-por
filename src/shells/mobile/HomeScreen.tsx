@@ -16,7 +16,9 @@ import {
 } from 'lucide-react';
 import { ARTBOARDS, TEMPLATES, type PosterState } from '../../data/presets';
 import { useElementSize, type PosterInstance } from '../../hooks/usePosterWorkspace';
+import { useBackHandler } from '../../lib/backButton';
 import { useI18n } from '../../lib/i18n';
+import { isAndroidDevBuild } from '../../platform';
 import { BrandMark } from '../../poster/Ornaments';
 import { PosterRenderer } from '../../poster/PosterRenderer';
 
@@ -146,6 +148,12 @@ export function HomeScreen({
 
   const closeSheet = () => setSheet(null);
 
+  useBackHandler(() => {
+    if (!sheet) return false;
+    closeSheet();
+    return true;
+  }, sheet !== null);
+
   const openRename = (instance: PosterInstance) => {
     setRenameDraft(instance.name);
     setSheet({ kind: 'rename', id: instance.id });
@@ -164,7 +172,10 @@ export function HomeScreen({
         <div className="m-home__brand">
           <BrandMark className="m-home__mark" />
           <div>
-            <strong>Choun Por</strong>
+            <strong>
+              Choun Por
+              {isAndroidDevBuild ? <span className="m-dev-badge">DEV</span> : null}
+            </strong>
             <span>{t('Khmer Wishing Studio')}</span>
           </div>
         </div>

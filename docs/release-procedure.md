@@ -38,7 +38,7 @@ All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml`
    | `ANDROID_CLASSICAL_LINEAGE_BASE64` | Base64 of `classical-lineage.bin` |
    | `ANDROID_PQC_LINEAGE_BASE64` | Base64 of `pqc-lineage.bin` |
 
-3. Publish a new stable tag after the workflows are merged. The Android job builds the unsigned APK with JDK 21, then signs with JDK 25 and Android Build Tools 37.0.0 using `scripts/sign-android.mjs`. The job requires a verified v3.2 signature. The publish job waits for all desktop targets and Android, then uploads every installer, `SHA256SUMS.txt` and the update feed artifacts to the versioned release. The Android feed advertises the versioned APK filename, and the APK job updates the rolling `android` prerelease after uploading that file. It also keeps the unversioned `chounpor-android.apk` alias for older installed builds whose OTA URL predates versioned filenames. Branch dry runs or stable builds without signing use a separate debug package ID and only upload a workflow artifact.
+3. Publish a new stable tag after the workflows are merged. The Android job builds the unsigned APK with JDK 21, then signs with JDK 25 and Android Build Tools 37.0.0 using `scripts/sign-android.mjs`. The job requires a verified v3.2 signature. The publish job waits for all desktop targets and Android, then uploads every installer, `SHA256SUMS.txt` and the update feed artifacts to the versioned release. The Android feed advertises the release tag in its notes (`v<version>`), which installed apps compare with their own version and use to download the versioned APK, and the APK job updates the rolling `android` prerelease after uploading that file. It also keeps the unversioned `chounpor-android.apk` alias for older installed builds whose OTA URL predates versioned filenames. Branch dry runs or stable builds without signing use a separate dev package (`io.github.phoukiethseng.chounpor.dev`, label **Choun Por Dev**, OTA disabled) and only upload a workflow artifact.
 4. Install the first public APK on a device, then verify an upgrade to a newer signed build. The app checks the `android` feed on launch and periodically, and **Install update** opens Android’s installer. On Android 8+, if Android first opens **Install unknown apps**, allow Choun Por, return, then tap **Install update** again. Android verifies the new APK against the installed app’s signer and preserves app data on upgrade.
 
 ## Versioning
@@ -184,11 +184,15 @@ bun run build
 node scripts/build-pages.mjs
 # Preview locally, e.g. with: python -m http.server 4173 --directory _site
 
-# Android debug APK (Node 22+, JDK 21, Android SDK 36 and build-tools 36.0.0)
-bun run android:sync
-(cd android && ./gradlew :app:assembleDebug)
-# Windows: cd android, then .\gradlew.bat :app:assembleDebug
+# Android dev APK (Node 22+, JDK 21, Android SDK 36 and build-tools 36.0.0)
+# Debug-signed, separate dev package/app label, no OTA updates; installs alongside production.
+bun run android:dev
+bun run android:dev:install   # build + install on the USB-connected device via adb
 # Output: android/app/build/outputs/apk/debug/app-debug.apk
+
+# Android production release APK (unsigned; signed by the release workflow)
+bun run android:prod
+# Output: android/app/build/outputs/apk/release/app-release-unsigned.apk
 
 # Desktop build for the current OS
 bun install --frozen-lockfile
