@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -72,6 +73,7 @@ import {
   type ExportScale,
   type ImageFormat,
 } from '../../hooks/usePosterExport';
+import { useBackHandler } from '../../lib/backButton';
 import { prepareLogo, preparePortrait } from '../../lib/images';
 import { useI18n } from '../../lib/i18n';
 import { BLEED_OPTIONS, PRINT_SIZES, type BleedMm, type PrintSizeId } from '../../lib/exportPdf';
@@ -84,6 +86,14 @@ import { TemplateThumb } from '../../components/TemplateThumb';
 type ToolId = 'content' | 'style' | 'photo';
 type SheetSize = 'half' | 'full';
 type ToastKind = 'success' | 'error' | 'info';
+
+const SHEET_EXIT_MS = 200;
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 interface EditorScreenProps {
   instance: PosterInstance;
@@ -240,14 +250,19 @@ export function EditorScreen({
   const { ref: editorRef, size: editorSize } = useElementSize<HTMLDivElement>();
 
   const [tool, setTool] = useState<ToolId | null>(null);
+  const [toolClosing, setToolClosing] = useState(false);
   const [sheetSize, setSheetSize] = useState<SheetSize>('half');
   const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const [sheetDragged, setSheetDragged] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportClosing, setExportClosing] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [motionPlaying, setMotionPlaying] = useState(true);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [logoBusy, setLogoBusy] = useState(false);
   const sheetRef = useRef<HTMLElement | null>(null);
+  const toolCloseTimer = useRef<number | null>(null);
+  const exportCloseTimer = useRef<number | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -261,31 +276,119 @@ export function EditorScreen({
   const shellWidth = Math.max(1, artboard.width * fitScale);
   const shellHeight = Math.max(1, artboard.height * fitScale);
 
-  const closeSheets = () => {
+  const clearCloseTimers = () => {
+    if (toolCloseTimer.current !== null) {
+      window.clearTimeout(toolCloseTimer.current);
+      toolCloseTimer.current = null;
+    }
+    if (exportCloseTimer.current !== null) {
+      window.clearTimeout(exportCloseTimer.current);
+      exportCloseTimer.current = null;
+    }
+  };
+
+  useEffect(() => clearCloseTimers, []);
+
+  const finishToolClose = () => {
+    if (toolCloseTimer.current !== null) {
+      window.clearTimeout(toolCloseTimer.current);
+      toolCloseTimer.current = null;
+    }
     setTool(null);
-    setExportOpen(false);
+    setToolClosing(false);
     setDragHeight(null);
+    setSheetDragged(false);
+  };
+
+  const cancelToolClose = () => {
+    if (toolCloseTimer.current !== null) {
+      window.clearTimeout(toolCloseTimer.current);
+      toolCloseTimer.current = null;
+    }
+    setToolClosing(false);
+  };
+
+  const closeToolAnimated = (options?: { keepHeight?: boolean }) => {
+    if (!tool) return;
+    if (prefersReducedMotion()) {
+      finishToolClose();
+      return;
+    }
+    cancelToolClose();
+    setToolClosing(true);
+    if (!options?.keepHeight) setDragHeight(null);
+    toolCloseTimer.current = window.setTimeout(() => {
+      toolCloseTimer.current = null;
+      finishToolClose();
+    }, SHEET_EXIT_MS);
+  };
+
+  const finishExportClose = () => {
+    if (exportCloseTimer.current !== null) {
+      window.clearTimeout(exportCloseTimer.current);
+      exportCloseTimer.current = null;
+    }
+    setExportOpen(false);
+    setExportClosing(false);
+  };
+
+  const cancelExportClose = () => {
+    if (exportCloseTimer.current !== null) {
+      window.clearTimeout(exportCloseTimer.current);
+      exportCloseTimer.current = null;
+    }
+    setExportClosing(false);
+  };
+
+  const closeExportAnimated = () => {
+    if (!exportOpen) return;
+    if (prefersReducedMotion()) {
+      finishExportClose();
+      return;
+    }
+    cancelExportClose();
+    setExportClosing(true);
+    exportCloseTimer.current = window.setTimeout(() => {
+      exportCloseTimer.current = null;
+      setExportOpen(false);
+      setExportClosing(false);
+    }, SHEET_EXIT_MS);
+  };
+
+  const closeSheets = () => {
+    closeToolAnimated();
+    closeExportAnimated();
   };
 
   const openTool = (id: ToolId) => {
-    setExportOpen(false);
+    if (exportOpen) finishExportClose();
     setMoreOpen(false);
     if (tool === id) {
-      setTool(null);
+      if (toolClosing) cancelToolClose();
+      else closeToolAnimated();
       return;
     }
+    cancelToolClose();
+    if (!tool) setSheetDragged(false);
     setTool(id);
     setSheetSize('half');
+    setDragHeight(null);
   };
 
   const openExport = () => {
-    setTool(null);
+    if (tool) finishToolClose();
     setMoreOpen(false);
-    setExportOpen((open) => !open);
+    if (exportOpen) {
+      if (exportClosing) cancelExportClose();
+      else closeExportAnimated();
+      return;
+    }
+    cancelExportClose();
+    setExportOpen(true);
   };
 
   const onHandlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!sheetRef.current) return;
+    if (!sheetRef.current || toolClosing) return;
     event.preventDefault();
     const total = editorSize.height || window.innerHeight;
     const startHeight = sheetRef.current.getBoundingClientRect().height;
@@ -294,6 +397,7 @@ export function EditorScreen({
     const fullHeight = total - 128;
     let currentHeight = startHeight;
     let moved = false;
+    setSheetDragged(true);
 
     const onMove = (moveEvent: PointerEvent) => {
       const delta = startY - moveEvent.clientY;
@@ -305,19 +409,42 @@ export function EditorScreen({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
-      setDragHeight(null);
       if (!moved) {
+        setDragHeight(null);
         setSheetSize((previous) => (previous === 'half' ? 'full' : 'half'));
         return;
       }
-      if (currentHeight < halfHeight * 0.6) setTool(null);
-      else if (currentHeight > (halfHeight + fullHeight) / 2) setSheetSize('full');
+      if (currentHeight < halfHeight * 0.6) {
+        setDragHeight(currentHeight);
+        closeToolAnimated({ keepHeight: true });
+        return;
+      }
+      setDragHeight(null);
+      if (currentHeight > (halfHeight + fullHeight) / 2) setSheetSize('full');
       else setSheetSize('half');
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', finish);
     window.addEventListener('pointercancel', finish);
   };
+
+  useBackHandler(() => {
+    if (moreOpen) {
+      setMoreOpen(false);
+      return true;
+    }
+    if (exportOpen) {
+      if (exportClosing) return false;
+      closeExportAnimated();
+      return true;
+    }
+    if (tool) {
+      if (toolClosing) return false;
+      closeToolAnimated();
+      return true;
+    }
+    return false;
+  });
 
   /* ------------------------------ content ------------------------------ */
 
@@ -470,10 +597,14 @@ export function EditorScreen({
   const sheetStyle: CSSProperties | undefined = dragHeight
     ? { height: `${dragHeight}px` }
     : undefined;
-  const sheetClass =
-    dragHeight !== null
-      ? 'm-sheet m-sheet--editor is-dragging'
-      : `m-sheet m-sheet--editor is-${sheetSize}`;
+  const sheetClass = [
+    'm-sheet',
+    'm-sheet--editor',
+    `is-${sheetSize}`,
+    dragHeight !== null && !toolClosing ? 'is-dragging' : '',
+    sheetDragged ? 'has-dragged' : '',
+    toolClosing ? 'is-closing' : '',
+  ].filter(Boolean).join(' ');
   const activeTool = tool ? { content: t('Content'), style: t('Style'), photo: t('Portrait') }[tool] : '';
 
   return (
@@ -576,7 +707,7 @@ export function EditorScreen({
               <X size={19} aria-hidden="true" />
             </button>
           </header>
-          <div className="m-sheet__body">
+          <div className="m-sheet__body" key={tool}>
             {tool === 'content' ? (
               <>
                 <button type="button" className="m-quickstart" onClick={onQuickStart}>
@@ -1093,7 +1224,7 @@ export function EditorScreen({
       ) : null}
 
       {exportOpen ? (
-        <section className="m-sheet m-sheet--editor is-half m-sheet--export" role="dialog" aria-modal="false" aria-label={t('Export')}>
+        <section className={`m-sheet m-sheet--editor is-half m-sheet--export${exportClosing ? ' is-closing' : ''}`} role="dialog" aria-modal="false" aria-label={t('Export')}>
           <header className="m-sheet__head">
             <h2>{t('Export')}</h2>
             <button type="button" className="m-icon-btn m-icon-btn--plain" onClick={closeSheets} aria-label={t('Close')}>
@@ -1262,36 +1393,36 @@ export function EditorScreen({
       <nav className="m-dock" aria-label={t('Poster tools')}>
         <button
           type="button"
-          className={`m-dock__item${tool === 'content' ? ' is-active' : ''}`}
+          className={`m-dock__item${tool === 'content' && !toolClosing ? ' is-active' : ''}`}
           onClick={() => openTool('content')}
-          aria-expanded={tool === 'content'}
+          aria-expanded={tool === 'content' && !toolClosing}
         >
           <Type size={20} aria-hidden="true" />
           <span>{t('Content')}</span>
         </button>
         <button
           type="button"
-          className={`m-dock__item${tool === 'style' ? ' is-active' : ''}`}
+          className={`m-dock__item${tool === 'style' && !toolClosing ? ' is-active' : ''}`}
           onClick={() => openTool('style')}
-          aria-expanded={tool === 'style'}
+          aria-expanded={tool === 'style' && !toolClosing}
         >
           <LayoutTemplate size={20} aria-hidden="true" />
           <span>{t('Style')}</span>
         </button>
         <button
           type="button"
-          className={`m-dock__item${tool === 'photo' ? ' is-active' : ''}`}
+          className={`m-dock__item${tool === 'photo' && !toolClosing ? ' is-active' : ''}`}
           onClick={() => openTool('photo')}
-          aria-expanded={tool === 'photo'}
+          aria-expanded={tool === 'photo' && !toolClosing}
         >
           <ImageIcon size={20} aria-hidden="true" />
           <span>{t('Portrait')}</span>
         </button>
         <button
           type="button"
-          className={`m-dock__item m-dock__item--primary${exportOpen ? ' is-active' : ''}`}
+          className={`m-dock__item m-dock__item--primary${exportOpen && !exportClosing ? ' is-active' : ''}`}
           onClick={openExport}
-          aria-expanded={exportOpen}
+          aria-expanded={exportOpen && !exportClosing}
         >
           <Download size={20} aria-hidden="true" />
           <span>{t('Export')}</span>

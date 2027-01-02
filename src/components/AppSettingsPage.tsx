@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ChevronRight, Code2, Download, FileText, Info, Languages, Play, RefreshCw, Scale, SlidersHorizontal } from 'lucide-react';
 import type { useAppUpdates } from '../hooks/useAppUpdates';
 import { useI18n } from '../lib/i18n';
-import { isAndroid, isDesktop } from '../platform';
+import { isAndroid, isAndroidDevBuild, isDesktop } from '../platform';
 import { ABOUT_LINKS } from '../shared/desktop-rpc';
 import { APP_VERSION } from './AppVersion';
 
@@ -34,6 +34,7 @@ export function AppSettingsPage({ section, onSectionChange, updates, playMotionD
   const isGeneral = section === 'general';
   const isAbout = section === 'about';
   const version = (isAbout ? APP_VERSION : state.currentVersion) || APP_VERSION;
+  const versionLabel = `v${version}${isAndroidDevBuild ? ' · DEV' : ''}`;
   const headingTitle = isGeneral ? t('General') : isAbout ? t('About Choun Por') : t('Updates');
   const headingSub = isGeneral
     ? t('Language and motion preferences')
@@ -105,7 +106,7 @@ export function AppSettingsPage({ section, onSectionChange, updates, playMotionD
               <h1 id="app-settings-heading" ref={heading} tabIndex={-1}>{headingTitle}</h1>
               <p>{headingSub}</p>
             </div>
-            {!isGeneral ? <bdi className="control-group__count app-settings__version">v{version}</bdi> : null}
+            {!isGeneral ? <bdi className="control-group__count app-settings__version">{versionLabel}</bdi> : null}
           </header>
           <div className="control-group-panel app-settings__panel">
             {isGeneral ? (
@@ -201,7 +202,7 @@ export function AppSettingsPage({ section, onSectionChange, updates, playMotionD
             </div>
             {linkError ? <p className="app-settings__error" role="alert">{t('Couldn’t open the link.')}</p> : null}
           </>
-        ) : canCheck ? (
+        ) : !isGeneral && canCheck ? (
           <label className="app-settings__preference app-settings__row">
             <span className="content-tool__icon"><RefreshCw size={17} aria-hidden="true" /></span>
             <span className="app-settings__preference-copy">

@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { APP_VERSION } from '../components/AppVersion';
-import { applyDesktopUpdate, checkDesktopUpdate, getDesktopUpdateState, isAndroid, isDesktop } from '../platform';
+import {
+  applyDesktopUpdate,
+  checkDesktopUpdate,
+  getDesktopUpdateState,
+  isAndroid,
+  isAndroidDevBuild,
+  isDesktop,
+} from '../platform';
 import { AUTO_UPDATE_SETTING, type UpdateState } from '../shared/desktop-rpc';
 
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+const UPDATES_SUPPORTED = isDesktop || (isAndroid && !isAndroidDevBuild);
 
 export function useAppUpdates() {
   const [state, setState] = useState<UpdateState>({
-    phase: isAndroid || isDesktop ? 'idle' : 'unsupported',
+    phase: UPDATES_SUPPORTED ? 'idle' : 'unsupported',
     currentVersion: APP_VERSION,
   });
   const [automatic, setAutomatic] = useState<boolean | null>(null);
@@ -17,7 +25,7 @@ export function useAppUpdates() {
   const [notice, setNotice] = useState<'check-error' | 'install-error' | 'settings-error' | 'permission' | 'installer' | null>(null);
 
   useEffect(() => {
-    if (!(isDesktop || isAndroid)) return;
+    if (!UPDATES_SUPPORTED) return;
     let active = true;
     const read = async () => {
       try {
@@ -53,7 +61,7 @@ export function useAppUpdates() {
   }, []);
 
   const check = useCallback(async (manual = true) => {
-    if (!(isDesktop || isAndroid) || activeAction.current) return;
+    if (!UPDATES_SUPPORTED || activeAction.current) return;
     activeAction.current = true;
     setAction('check');
     setNotice(null);
@@ -74,7 +82,7 @@ export function useAppUpdates() {
   }, []);
 
   useEffect(() => {
-    if (!isAndroid || !automatic) return;
+    if (!isAndroid || isAndroidDevBuild || !automatic) return;
     void check(false);
     const timer = window.setInterval(() => void check(false), CHECK_INTERVAL);
     return () => window.clearInterval(timer);
@@ -99,7 +107,7 @@ export function useAppUpdates() {
   }
 
   async function install() {
-    if (activeAction.current || (state.phase !== 'available' && state.phase !== 'ready')) return;
+    if (!UPDATES_SUPPORTED || activeAction.current || (state.phase !== 'available' && state.phase !== 'ready')) return;
     activeAction.current = true;
     setAction('install');
     setNotice(null);

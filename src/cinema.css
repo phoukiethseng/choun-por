@@ -715,6 +715,7 @@ button.app-version:hover {
   cursor: pointer;
   box-shadow: none;
   transition: transform 130ms var(--ease-step), box-shadow 130ms var(--ease-step), background 90ms linear;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .btn:hover:not(:disabled) {

@@ -13,11 +13,17 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
 import javax.net.ssl.HttpsURLConnection;
 
 @CapacitorPlugin(name = "AppUpdate")
@@ -90,23 +96,77 @@ public class AppUpdatePlugin extends Plugin {
         });
     }
 
-    private void download(String tag, File apk) throws IOException {
-        HttpsURLConnection connection = (HttpsURLConnection)
-            new URL(DOWNLOAD_ROOT + tag + "/chounpor-android-" + tag.substring(1) + ".apk").openConnection();
+    private HttpsURLConnection open(String url) throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(30000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("User-Agent", "ChounPor-Android");
+        return connection;
+    }
+
+    private void download(String tag, File apk) throws IOException {
+        String filename = "chounpor-android-" + tag.substring(1) + ".apk";
+        String expected = fetchChecksum(tag, filename);
+        HttpsURLConnection connection = open(DOWNLOAD_ROOT + tag + "/" + filename);
         File temporary = File.createTempFile("download-", ".part", apk.getParentFile());
         try {
             if (connection.getResponseCode() != 200) throw new IOException("APK download failed.");
+            MessageDigest digest = sha256();
             try (InputStream input = connection.getInputStream(); FileOutputStream output = new FileOutputStream(temporary)) {
                 byte[] buffer = new byte[32768];
                 int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                while ((count = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, count);
+                    digest.update(buffer, 0, count);
+                }
+            }
+            if (expected != null && !expected.equals(hex(digest.digest()))) {
+                throw new IOException("The downloaded APK failed its checksum.");
             }
             if (!temporary.renameTo(apk)) throw new IOException("Could not finish the APK download.");
         } finally {
             connection.disconnect();
             temporary.delete();
         }
+    }
+
+    private String fetchChecksum(String tag, String filename) throws IOException {
+        HttpsURLConnection connection = open(DOWNLOAD_ROOT + tag + "/SHA256SUMS.txt");
+        try {
+            int status = connection.getResponseCode();
+            if (status == 404) return null;
+            if (status != 200) throw new IOException("Update checksum download failed.");
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String trimmed = line.trim();
+                    int split = trimmed.indexOf("  ");
+                    if (split != 64) continue;
+                    String hash = trimmed.substring(0, split).toLowerCase(Locale.ROOT);
+                    String name = trimmed.substring(split + 2).trim();
+                    if (name.startsWith("*")) name = name.substring(1);
+                    if (filename.equals(name) && hash.matches("[0-9a-f]{64}")) return hash;
+                }
+            }
+            return null;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static MessageDigest sha256() throws IOException {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException error) {
+            throw new IOException("SHA-256 is unavailable.", error);
+        }
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) result.append(String.format(Locale.ROOT, "%02x", value));
+        return result.toString();
     }
 }

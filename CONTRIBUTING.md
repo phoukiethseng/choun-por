@@ -25,6 +25,11 @@ bun run build        # typecheck + production PWA bundle in dist/
 bun install --frozen-lockfile
 bun run desktop:dev
 bun run desktop:build   # build/<channel>-<os>-<arch>/
+
+# Android app (JDK 21 + Android SDK 36)
+bun run android:dev          # dev build (io.github.phoukiethseng.chounpor.dev, "Choun Por Dev")
+bun run android:dev:install  # build and install alongside production via adb
+bun run android:prod         # unsigned production release APK
 ```
 
 On Windows, if `hutch electrobun prepare` fails with `AccessDenied`, stop any running Vite dev server and retry (see the [desktop troubleshooting notes](docs/user-guide.md#desktop-app-electrobun)).

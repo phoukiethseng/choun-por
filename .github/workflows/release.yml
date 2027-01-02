@@ -177,12 +177,10 @@ jobs:
           packages: 'platforms;android-36 build-tools;35.0.0 build-tools;37.0.0'
           log-accepted-android-sdk-licenses: false
 
-      - name: Prepare Android assets
-        run: |
-          bun install --frozen-lockfile
-          bun run android:sync
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
-      - name: Build release or debug APK
+      - name: Build release or dev APK
         id: apk
         shell: bash
         env:
@@ -192,9 +190,11 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/android-apk"
           if [[ "$PUBLISH" != true || "$HAS_SIGNING_KEY" != true ]]; then
+            bun run android:sync:dev
             bash android/gradlew -p android :app:assembleDebug
-            cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/android-apk/chounpor-android-debug.apk"
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/android-apk/chounpor-android-dev.apk"
           else
+            bun run android:sync
             bash android/gradlew -p android :app:assembleRelease
             echo 'release=true' >> "$GITHUB_OUTPUT"
           fi
@@ -423,8 +423,22 @@ jobs:
           gh release upload "$TAG" "$apk" --clobber
           # Older installed builds still request the unversioned filename for OTA.
           gh release upload "$TAG" "android-apk/chounpor-android.apk" --clobber
-          if ! current="$(gh release view android --json body --jq '.body | gsub("\\s"; "")')"; then
-            gh release create android --title 'Choun Por Android update feed' --prerelease --notes "$apk"
-          elif [[ "$(printf '%s\n' "$current" "$TAG" | sort -V | tail -n 1)" == "$TAG" ]]; then
-            gh release edit android --notes "$apk"
+          # The rolling feed body is the release tag: installed apps parse it
+          # to compare versions and build the versioned APK download URL.
+          # Parse legacy bodies (plain version or APK filename) so reruns can
+          # compare correctly and repair the notes without downgrading the feed.
+          if ! feed_body="$(gh release view android --json body --jq '.body // ""' 2>/dev/null)"; then
+            gh release create android --title 'Choun Por Android update feed' --prerelease --notes "$TAG"
+          else
+            current="$(printf '%s\n' "$feed_body" | grep -Eo 'v?[0-9]{1,4}\.[0-9]{1,3}\.[0-9]{1,3}' | head -n 1 || true)"
+            current="${current#v}"
+            desired="${TAG#v}"
+            if [[ -z "$current" ]] || [[ "$(printf '%s\n' "$current" "$desired" | sort -V | tail -n 1)" == "$desired" ]]; then
+              if [[ "$feed_body" != "$TAG" ]]; then
+                gh release edit android --notes "$TAG"
+              fi
+              echo "Android update feed advertises $TAG."
+            else
+              echo "Keeping the newer Android update feed at $current."
+            fi
           fi
