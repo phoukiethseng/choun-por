@@ -7,6 +7,8 @@ tsconfig.tsbuildinfo
 build/
 artifacts/
 _site/
+playwright-report/
+test-results/
 
 # Project-local Impeccable installation and disposable review output.
 /.opencode/skills/impeccable/

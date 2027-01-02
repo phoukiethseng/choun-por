@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import {
   ARTBOARDS,
   BODY_FONTS,
-  BORDERS,
   DEFAULT_RECIPIENTS,
   DEFAULT_SIGNOFFS,
   DEFAULT_STATE,
@@ -15,7 +14,6 @@ import {
   MOTIONS,
   PATTERNS,
   TEMPLATES,
-  DEFAULT_DECORATION,
   defaultPortraitDecorForLayout,
   defaultPortraitDecorForShape,
   defaultPortraitShapeForLayout,
@@ -25,7 +23,6 @@ import {
   normalizeDecoration,
   splitHonorificTitle,
   TEXT_ROLE_OPTIONS,
-  type BorderId,
   type MotionId,
   type PatternId,
   type PosterState,

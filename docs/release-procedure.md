@@ -9,7 +9,7 @@ Both are automated in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
+| `ci.yml` | Pull requests, pushes to `main`, manual | Checks version sync, builds the web/PWA bundle and lints on every run. Runs Playwright E2E tests on `main` pushes and manual runs when app paths change. Builds the landing page, Android and the desktop app on Windows, macOS and Linux only when relevant paths change, or on manual runs. |
 | `deploy-landing.yml` | Landing source and asset changes on `main`; manual from `main` | Builds the landing page and publishes `_site/` to GitHub Pages. |
 | `release.yml` | Tags matching `v*.*.*`, manual | Builds all desktop targets and the Android APK, publishes every installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the desktop and Android feeds. A manual run on a branch is a build-only dry run. |
 
@@ -23,7 +23,7 @@ All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml`
 4. **Private vulnerability reporting** — Settings → Security → enable **Private vulnerability reporting** so `SECURITY.md` points to a working channel.
 5. **Discussions (optional)** — enable GitHub Discussions if you want a place for beta feedback beyond issues.
 6. **Actions permissions** — release publish jobs use `contents: write`; the landing deploy job uses `pages: write` and `id-token: write`. Android release signing uses the secrets below.
-7. **Branch protection (recommended)** — require the `CI` checks (`Web build`, `Desktop build (win)`, `Desktop build (macos)`, `Desktop build (linux)`) before merging to `main`, and restrict who can push tags.
+7. **Branch protection (recommended)** — require the `CI` check `Web build` before merging to `main`, and restrict who can push tags. Platform build jobs are path-filtered and the `Release` workflow builds the full matrix on tags.
 8. **Desktop auto-update** — configured for GitHub Releases; see [Desktop updates](#desktop-updates) below. The repository must be public for installed apps to read release assets anonymously.
 
 ### Android signing and OTA updates
@@ -179,6 +179,11 @@ Still open for desktop distribution:
 # Web/PWA build (same as CI, no Hutch download)
 CHOUNPOR_SKIP_HUTCH=1 bun install --frozen-lockfile
 bun run build
+bun run lint
+
+# End-to-end tests against the production build
+bunx playwright install chromium
+bun run test:e2e
 
 # GitHub Pages landing page in _site/ (builds the React island with Vite)
 node scripts/build-pages.mjs

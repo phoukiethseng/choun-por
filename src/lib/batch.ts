@@ -153,7 +153,7 @@ function looksLikeHeader(cells: string[]) {
  * header maps columns; CSV without a header falls back to the first column as
  * the recipient name.
  */
-export function parseBatchText(text: string, options: { fromFile?: boolean } = {}): ParsedBatch {
+export function parseBatchText(text: string): ParsedBatch {
   const trimmed = text.replace(/^\uFEFF/, '').trim();
   if (!trimmed) return { rows: [], skipped: 0 };
 

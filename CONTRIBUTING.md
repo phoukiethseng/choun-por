@@ -42,22 +42,34 @@ Enable the pre-commit hook once per clone:
 git config --local core.hooksPath .githooks
 ```
 
-The hook runs `bash scripts/check-web.sh` (use Git Bash on Windows). This is
-the same check used by the GitHub web CI job: it checks version sync, installs
-from the frozen lockfile without Hutch, typechecks, builds the PWA, and verifies
-the build output. It checks the working tree, so unstaged edits can affect
-the result. You can also run the script directly or skip the hook for a WIP
-commit with `git commit --no-verify`.
+The hook runs `bash scripts/check-web.sh` (use Git Bash on Windows), then
+`bun run lint`. `check-web.sh` is the same check used by the GitHub web CI job:
+it checks version sync, installs from the frozen lockfile without Hutch,
+typechecks, builds the PWA, and verifies the build output. It checks the working
+tree, so unstaged edits can affect the result. You can also run the commands
+directly or skip the hook for a WIP commit with `git commit --no-verify`.
+
+End-to-end tests use Playwright against the production web build. Install
+Chromium once, then run them after building:
+
+```bash
+bunx playwright install chromium
+bun run build
+bun run test:e2e
+```
 
 To also run the native desktop build on every commit in this clone, enable it
 with `git config --local chounpor.checkDesktop true`. This uses Hutch and
 builds only for your current OS. You can run it on demand with
 `bun run desktop:build`.
 
-GitHub runs the full CI matrix when a pull request is opened or reopened, when
-new commits are pushed to it, after merges and other pushes to `main`, and on
-manual runs. Pushing a feature branch without an open pull request does not
-trigger CI. Deployments and releases run on GitHub.
+GitHub runs the web CI check (build and lint) when a pull request is opened or
+reopened, when new commits are pushed to it, after merges and other pushes to
+`main`, and on manual runs. Playwright E2E tests run only on `main` pushes and
+manual runs when app paths change; landing builds and Android/desktop builds
+run only when relevant paths change, or on manual runs. Release tags always
+build the full platform matrix. Pushing a feature branch without an open pull
+request does not trigger CI. Deployments and releases run on GitHub.
 
 ## Project structure
 
@@ -175,7 +187,7 @@ This source scan is a quick check. For contrast, focus, and touch targets, revie
 1. Fork the repository and create a branch from `main`.
 2. Keep changes focused and update documentation when behaviour changes.
 3. Fill in the pull request template, including what you tested manually.
-4. Make sure the `CI` workflow passes (web build + desktop builds on Windows, macOS and Linux).
+4. Make sure the `CI` workflow passes (web build and lint; Playwright E2E runs on `main`/manual, and landing/Android/desktop builds run when relevant files change).
 5. For visual changes, include before/after screenshots.
 
 The release process is documented in [docs/release-procedure.md](docs/release-procedure.md).

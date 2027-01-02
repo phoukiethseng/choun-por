@@ -13,6 +13,8 @@
 ## Testing
 
 - [ ] `bun run build` passes (web/PWA)
+- [ ] `bun run lint` passes
+- [ ] `bun run test:e2e` passes (for critical app/UI flows)
 - [ ] `bun run desktop:build` passes on my OS (desktop)
 - [ ] Manual smoke test completed (describe below)
 - [ ] I checked the [UI design rules](../docs/ui-design-rules.md) if this changes controls or layout

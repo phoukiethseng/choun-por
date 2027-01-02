@@ -121,7 +121,7 @@ export async function renderPosterToGif(
     }
     for (const animation of animations) animation.pause();
 
-    const { width: sourceWidth, height: sourceHeight } = posterSize(node);
+    const { width: sourceWidth } = posterSize(node);
     const outputWidth = Math.min(spec.width, sourceWidth);
     const scale = outputWidth / sourceWidth;
     const middleFrame = Math.floor(spec.frameCount / 2);
