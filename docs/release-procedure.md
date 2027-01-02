@@ -10,7 +10,7 @@ Both are automated in `.github/workflows/`:
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `ci.yml` | Pull requests, pushes to `main`, manual | Builds the web/PWA bundle and the desktop app on Windows, macOS and Linux. Checks that versions are in sync. |
-| `deploy-landing.yml` | Landing source and asset changes on `main`; manual from `main` | Builds the landing page and publishes `_site/` to GitHub Pages. During migration, it also stages the frozen `v0.1.1` PWA at the original `/app/` for project backups. |
+| `deploy-landing.yml` | Landing source and asset changes on `main`; manual from `main` | Builds the landing page and publishes `_site/` to GitHub Pages. |
 | `release.yml` | Tags matching `v*.*.*`, manual | Builds all desktop targets and the Android APK, publishes every installer and `SHA256SUMS.txt` to the versioned GitHub Release, and updates the desktop and Android feeds. A manual run on a branch is a build-only dry run. |
 
 All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml` updates them monthly.
@@ -40,7 +40,6 @@ All third-party actions are pinned to full commit SHAs; `.github/dependabot.yml`
 
 3. Publish a new stable tag after the workflows are merged. The Android job builds the unsigned APK with JDK 21, then signs with JDK 25 and Android Build Tools 37.0.0 using `scripts/sign-android.mjs`. The job requires a verified v3.2 signature. The publish job waits for all desktop targets and Android, then uploads every installer, `SHA256SUMS.txt` and the update feed artifacts to the versioned release. The Android feed advertises the versioned APK filename, and the APK job updates the rolling `android` prerelease after uploading that file. It also keeps the unversioned `chounpor-android.apk` alias for older installed builds whose OTA URL predates versioned filenames. Branch dry runs or stable builds without signing use a separate debug package ID and only upload a workflow artifact.
 4. Install the first public APK on a device, then verify an upgrade to a newer signed build. The app checks the `android` feed on launch and periodically, and **Install update** opens Android’s installer. On Android 8+, if Android first opens **Install unknown apps**, allow Choun Por, return, then tap **Install update** again. Android verifies the new APK against the installed app’s signer and preserves app data on upgrade.
-5. Keep the original `/app/` available during migration. Existing users use **Export project** there and **Import project** in Android. Set the repository variable `KEEP_LEGACY_PWA` to `false` and rerun **Deploy landing** from `main` when the backup window ends.
 
 ## Versioning
 
