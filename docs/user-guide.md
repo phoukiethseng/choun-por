@@ -51,7 +51,7 @@ Card actions:
 | **Delete** (trash icon) | Deletes that poster after confirmation. The last remaining poster cannot be deleted. |
 | **New poster** | Creates a blank Royal Azure poster with the New Year sample and opens it in the editor. |
 
-Use the checkbox on each card to select multiple posters. Once selection is active, clicking a poster preview also toggles selection; Shift-click selects a range. The bulk action bar can duplicate or delete the selection, reports selections hidden by filters, and always preserves at least one poster in the workspace. Press Escape to clear selection.
+Use the checkbox on each card to select multiple posters (on phones, tap **Select** beside the count first; checkboxes stay hidden until selection mode starts). Once selection is active, clicking a poster preview also toggles selection; Shift-click selects a range. In selection mode the row above the cards shows the selected count with **Select all** and **Done**, card actions are replaced by circular selection checks, and a bottom action bar offers **Duplicate selected** and **Delete selected**. The bulk bar reports selections hidden by filters and always preserves at least one poster in the workspace. Press Escape or **Done** to leave selection mode.
 
 Switching between posters never mixes their content. Up to 24 posters can be kept in one workspace, and the whole library is saved automatically — to SQLite in the desktop app, or IndexedDB (`chounpor-wishing-studio`) in the browser (with `localStorage` as a browser fallback only). Libraries saved under the previous `localStorage` schema (`chounpor-wishing-studio:v3`) or the app’s previous name (Sovann: `sovann-wishing-studio:v2`, or the older single-poster `sovann-wishing-studio:v1`) are picked up automatically, migrated onto the new pattern/border/text-order axes and into persistent storage, and the old copies are removed once the new save succeeds. Existing desktop IndexedDB saves are migrated into SQLite on first launch.
 
@@ -70,7 +70,7 @@ Both libraries are shared across every poster, saved with the workspace (SQLite 
 
 ![Editor](previews/editor.jpg)
 
-The editor has three tabs — **Content**, **Style** and **Portrait** — at the top of the right-hand panel and a live preview. Back navigation (**← All posters**) sits in the top-left corner of the canvas bar; the theme name and poster name appear next to it. On mobile, one compact top bar combines **← All posters**, the poster name, language, undo/redo and export, while the controls live in a bottom sheet over the live preview and the zoom controls float over the stage.
+The editor has three tabs — **Content**, **Style** and **Portrait** — at the top of the right-hand panel and a live preview. On desktop, the cobalt side rail switches between **Posters**, **Editor**, **Info** and **Settings**, and the editor keeps a **Playbill** rail of all 24 poster slots along the bottom; the current frame is lit and open frames create a new poster. On phones and tablets, the editor opens as a full-screen poster preview: the top app bar holds back, the poster name, language, undo and redo, and the bottom tool dock opens **Content**, **Style**, **Portrait** or **Export** as a slide-up sheet. The sheet has a grabber and one close button, and the poster stays visible above it. The mobile library puts the **New poster** button and search first; style, format, sort and the Grid/List view toggle live in the **Filter & view** sheet behind the filter button, and a fixed bottom navigation bar switches between **Posters**, **Editor**, **Info** and **Settings**.
 
 ### Content
 
@@ -371,8 +371,11 @@ Troubleshooting:
 - Install `chounpor-android-<version>.apk` from [GitHub Releases](https://github.com/phoukiethseng/choun-por/releases/latest). The APK bundles the app, images and fonts, so it can start offline on the first launch.
 - Exports open the Android file picker. Use **Export project** on the old web app and **Import project** on Android to bring over your posters.
 - Open the version badge and choose **Updates → Check now**. **Install update** downloads a newer signed APK and opens Android’s installer. If Android asks you to allow installation from Choun Por, allow it and tap **Install update** again after returning.
-- On screens up to 980 px the live preview stays on screen and the control panel overlays it as a bottom sheet. Drag the handle (or tap it) to move between collapsed, half-height and full-height positions; the poster and floating zoom controls stay clear of the sheet. Tapping a tab while collapsed opens the sheet, and opening a poster starts at half height on phones (collapsed on short landscape screens).
-- Safe-area padding is applied for notched devices, and the export menu becomes a full-width sheet on small screens.
+- On screens up to 980 px the interface uses the mobile shell: a bottom navigation bar (**Posters**, **Editor**, **Info**, **Settings**), the **New poster** action and search at the top of the library, a **Filter & view** sheet for style, format, sort and Grid/List view, and a bottom-right **+** button for new recipients on Info.
+- The mobile library starts in the compact List view. Open the filter button beside the search field to switch to Grid view (two columns), change style or format, or sort; the button shows a count when a filter is active.
+- Opening a poster on a phone or tablet shows the artwork full-screen. The bottom tool dock opens **Content**, **Style**, **Portrait** or **Export** in a sheet; drag the grabber between half and full height, or tap the **X** to close it. The sheet starts closed so the poster is never covered on open.
+- The desktop **Playbill** rail shows all 24 poster slots at the bottom of the editor only. Filled frames switch posters; an open frame creates a new poster.
+- Safe-area padding is applied for notched devices, and dialogs become full-width bottom sheets on small screens.
 
 ## Khmer / English interface
 

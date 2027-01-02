@@ -1,0 +1,376 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T21:20:00+07:00",
+  "title": "Design System: Choun Por",
+  "extensions": {
+    "colorMeta": {
+      "bill-paper": {
+        "role": "neutral",
+        "displayName": "Bill Paper",
+        "canonical": "#F5EAD2",
+        "tonalRamp": [
+          "#2A241B",
+          "#463A28",
+          "#66563A",
+          "#8A7653",
+          "#AD9974",
+          "#CDBD9C",
+          "#E5D8BC",
+          "#F5EAD2"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Sheet",
+        "canonical": "#FFF8E8",
+        "tonalRamp": [
+          "#2B241B",
+          "#493D2C",
+          "#69583F",
+          "#8A775A",
+          "#AC997D",
+          "#CDBEA4",
+          "#E9DECA",
+          "#FFF8E8"
+        ]
+      },
+      "cobalt": {
+        "role": "primary",
+        "displayName": "Cobalt Ink",
+        "canonical": "#173E66",
+        "tonalRamp": [
+          "#0A1828",
+          "#102740",
+          "#173E66",
+          "#285A8C",
+          "#3D7AB3",
+          "#6B9CC9",
+          "#A6C6E2",
+          "#D9E8F4"
+        ]
+      },
+      "tomato": {
+        "role": "primary",
+        "displayName": "Tomato Action",
+        "canonical": "#D8472F",
+        "tonalRamp": [
+          "#3A0D07",
+          "#62180F",
+          "#8E2418",
+          "#B83322",
+          "#D8472F",
+          "#E87462",
+          "#F2A79B",
+          "#FADAD4"
+        ]
+      },
+      "marquee": {
+        "role": "secondary",
+        "displayName": "Marquee Light",
+        "canonical": "#E8A72B",
+        "tonalRamp": [
+          "#3D2906",
+          "#64430A",
+          "#8E600E",
+          "#BC8018",
+          "#E8A72B",
+          "#F2BD55",
+          "#F8D68F",
+          "#FCEBCB"
+        ]
+      },
+      "gold-soft": {
+        "role": "secondary",
+        "displayName": "Gold Soft",
+        "canonical": "#F3C96A",
+        "tonalRamp": [
+          "#44300B",
+          "#6D4C12",
+          "#966A1B",
+          "#C08A2A",
+          "#E0AC45",
+          "#F3C96A",
+          "#F9DFA4",
+          "#FDF3D8"
+        ]
+      },
+      "warm-black": {
+        "role": "neutral",
+        "displayName": "Warm Black",
+        "canonical": "#1C1712",
+        "tonalRamp": [
+          "#0C0A08",
+          "#1C1712",
+          "#3A3027",
+          "#584A3D",
+          "#786655",
+          "#998572",
+          "#BCA995",
+          "#E0D3C4"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#6B5B48",
+        "tonalRamp": [
+          "#1E1914",
+          "#342B21",
+          "#4B3F31",
+          "#6B5B48",
+          "#8B7A64",
+          "#AB9B85",
+          "#CABDA9",
+          "#E8DFD2"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#D8C6A4",
+        "tonalRamp": [
+          "#2C261B",
+          "#4B402D",
+          "#6B5B41",
+          "#8C7958",
+          "#AD9873",
+          "#C8B48D",
+          "#D8C6A4",
+          "#F0E5D2"
+        ]
+      },
+      "rule-soft": {
+        "role": "neutral",
+        "displayName": "Rule Soft",
+        "canonical": "#E7DAC0",
+        "tonalRamp": [
+          "#2E281D",
+          "#4E432F",
+          "#6E5F44",
+          "#8F7D5D",
+          "#AF9C7C",
+          "#CBBA9D",
+          "#E7DAC0",
+          "#F8F1E3"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger",
+        "canonical": "#B3261E",
+        "tonalRamp": [
+          "#2E0705",
+          "#53100C",
+          "#7A1813",
+          "#9A2019",
+          "#B3261E",
+          "#CE4B42",
+          "#E28A83",
+          "#F5D2CE"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and large editorial headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings, card names, modal titles and active group headers."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Dense UI copy, helper text, fields and menu items."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, navigation, badges, metadata and uppercase Latin labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "control-lift",
+        "value": "0 5px 12px -8px rgba(23, 62, 102, 0.55)",
+        "purpose": "Primary buttons, compact cards, toast and small popovers."
+      },
+      {
+        "name": "card-lift",
+        "value": "0 12px 26px -16px rgba(23, 62, 102, 0.55)",
+        "purpose": "Poster cards, record cards and editor surfaces."
+      },
+      {
+        "name": "modal-sheet",
+        "value": "0 24px 44px -18px rgba(28, 23, 18, 0.55)",
+        "purpose": "Menus, dialogs and mobile sheets."
+      },
+      {
+        "name": "stage",
+        "value": "0 24px 44px -20px rgba(8, 20, 35, 0.8), 0 0 0 1px rgba(232, 167, 43, 0.55)",
+        "purpose": "Poster shell on the cobalt editor stage."
+      }
+    ],
+    "motion": [
+      {
+        "name": "step-90",
+        "value": "90ms steps(2, end)",
+        "purpose": "Interface state and hover changes."
+      },
+      {
+        "name": "sheet-180",
+        "value": "180ms steps(2, end)",
+        "purpose": "Mobile sheet height, entry and modal entry."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "980px"
+      },
+      {
+        "name": "compact",
+        "value": "560px"
+      },
+      {
+        "name": "narrow",
+        "value": "380px"
+      },
+      {
+        "name": "wide",
+        "value": "1240px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "One tomato action per task, with cobalt border and a soft lift.",
+      "html": "<button class=\"ds-btn-primary\">NEW POSTER</button>",
+      "css": ".ds-btn-primary{height:42px;padding:0 16px;border:2px solid #173E66;border-radius:12px;background:#D8472F;color:#FFF8E8;font-family:'Khand','Kantumruy Pro',sans-serif;font-size:1.05rem;font-weight:600;letter-spacing:.035em;text-transform:uppercase;cursor:pointer;box-shadow:0 5px 12px -8px rgba(23,62,102,.55)}.ds-btn-primary:hover{background:#C63D27}.ds-btn-primary:active{transform:translateY(1px);box-shadow:none}.ds-btn-primary:focus-visible{outline:2px solid #173E66;outline-offset:2px}.ds-btn-primary:disabled{opacity:.5;box-shadow:none;cursor:default}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Sheet-ground button for secondary and cancel actions.",
+      "html": "<button class=\"ds-btn-secondary\">CLOSE</button>",
+      "css": ".ds-btn-secondary{height:42px;padding:0 16px;border:2px solid #173E66;border-radius:12px;background:#FFF8E8;color:#173E66;font-family:'Khand','Kantumruy Pro',sans-serif;font-size:1.05rem;font-weight:600;letter-spacing:.035em;text-transform:uppercase;cursor:pointer}.ds-btn-secondary:hover{background:#F3C96A}.ds-btn-secondary:active{transform:translateY(1px)}.ds-btn-secondary:focus-visible{outline:2px solid #173E66;outline-offset:2px}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Sheet-ground field with rule border and marigold focus halo.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search by name, style or font…\" aria-label=\"Search posters\">",
+      "css": ".ds-input{width:100%;height:40px;padding:9px 11px;border:1.5px solid #D8C6A4;border-radius:10px;background:#FFF8E8;color:#1C1712;font-family:'Public Sans','Kantumruy Pro',sans-serif;font-size:.9rem;line-height:1.55}.ds-input::placeholder{color:#9A8B76}.ds-input:hover{border-color:#173E66}.ds-input:focus{outline:none;border-color:#173E66;box-shadow:0 0 0 3px rgba(232,167,43,.45)}"
+    },
+    {
+      "name": "Poster Card",
+      "kind": "card",
+      "refersTo": "poster-card",
+      "description": "Live poster preview with title, style/ratio meta and actions.",
+      "html": "<article class=\"ds-poster-card\"><div class=\"ds-poster-card__thumb\"></div><h2>Water Festival · Moonlit Mekong</h2><div class=\"ds-poster-card__meta\"><span>Moonlit Mekong</span><b>2:3</b></div><button class=\"ds-btn-primary\">EDIT</button></article>",
+      "css": ".ds-poster-card{width:240px;padding:9px;border:2px solid #173E66;border-radius:14px;background:#FFF8E8;box-shadow:0 12px 26px -16px rgba(23,62,102,.55);font-family:'Public Sans','Kantumruy Pro',sans-serif}.ds-poster-card__thumb{aspect-ratio:2/3;border:1.5px solid #173E66;border-radius:9px;background:#173E66}.ds-poster-card h2{margin:8px 2px 0;font-family:'Khand','Kantumruy Pro',sans-serif;font-size:1.28rem;line-height:1.2;color:#173E66}.ds-poster-card__meta{display:flex;justify-content:space-between;margin:4px 2px 9px;padding-bottom:8px;border-bottom:1px solid #D8C6A4;font-size:.7rem;color:#6B5B48}.ds-poster-card__meta b{color:#D8472F}.ds-poster-card .ds-btn-primary{height:34px;font-size:.94rem}"
+    },
+    {
+      "name": "Playbill Rail Frame",
+      "kind": "custom",
+      "refersTo": "playbill-frame",
+      "description": "One of 24 fixed poster slots in the desktop editor Playbill rail.",
+      "html": "<div class=\"ds-playbill\"><button class=\"ds-frame ds-frame--filled ds-frame--current\" aria-label=\"Open New Year Blessing\"></button><button class=\"ds-frame\" aria-label=\"Create poster in slot 2\">2</button><button class=\"ds-frame\" aria-label=\"Create poster in slot 3\">3</button></div>",
+      "css": ".ds-playbill{display:flex;gap:6px;padding:12px 16px;border-top:4px solid #E8A72B;background:#173E66}.ds-frame{position:relative;width:36px;height:54px;padding:0;border:1.5px dashed #6C8DAE;border-radius:6px;background:transparent;color:#8FAAC4;font-family:'Khand',sans-serif;font-size:.78rem;font-weight:600;cursor:pointer}.ds-frame--filled{border:1.5px solid #FFF8E8;background:#FFF8E8;color:#173E66}.ds-frame--current{border:2px solid #E8A72B;box-shadow:0 0 0 2px #E8A72B,0 0 0 5px rgba(232,167,43,.24)}.ds-frame--current::after{content:'';position:absolute;top:-7px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#E8A72B;box-shadow:-14px 0 0 #E8A72B,14px 0 0 #E8A72B}.ds-frame:focus-visible{outline:2px solid #FFF8E8;outline-offset:2px}"
+    },
+    {
+      "name": "Side Rail Item",
+      "kind": "nav",
+      "refersTo": "nav-rail-item-active",
+      "description": "Desktop cobalt navigation item with a tomato active state.",
+      "html": "<nav class=\"ds-rail\"><button class=\"ds-rail__item ds-rail__item--active\">Posters</button><button class=\"ds-rail__item\">Editor</button></nav>",
+      "css": ".ds-rail{width:84px;padding:8px;background:#173E66}.ds-rail__item{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding:10px 2px 8px;border:2px solid transparent;border-radius:12px;background:transparent;color:#C9D6E2;font-family:'Khand','Kantumruy Pro',sans-serif;font-size:.74rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}.ds-rail__item:hover{background:rgba(255,248,232,.1);color:#FFF8E8}.ds-rail__item--active{border-color:#E8A72B;background:#D8472F;color:#FFF8E8;box-shadow:0 0 0 2px rgba(232,167,43,.24)}.ds-rail__item:focus-visible{outline:2px solid #FFF8E8;outline-offset:2px}"
+    },
+    {
+      "name": "Mobile Navigation Item",
+      "kind": "nav",
+      "description": "Four equal bottom-navigation targets for phones and tablets.",
+      "html": "<nav class=\"ds-mobile-nav\"><button class=\"ds-mobile-nav__item ds-mobile-nav__item--active\">Posters</button><button class=\"ds-mobile-nav__item\">Editor</button><button class=\"ds-mobile-nav__item\">Info</button><button class=\"ds-mobile-nav__item\">Settings</button></nav>",
+      "css": ".ds-mobile-nav{display:flex;gap:2px;padding:5px 8px 8px;border-top:3px solid #173E66;background:#F5EAD2}.ds-mobile-nav__item{flex:1 1 0;padding:8px 2px;border:0;border-radius:11px;background:transparent;color:#6B5B48;font-family:'Khand','Kantumruy Pro',sans-serif;font-size:.76rem;font-weight:600;cursor:pointer}.ds-mobile-nav__item--active{color:#D8472F;background:rgba(232,167,43,.2);box-shadow:inset 0 2px 0 #D8472F}.ds-mobile-nav__item:focus-visible{outline:2px solid #173E66;outline-offset:2px}"
+    },
+    {
+      "name": "Mobile Sheet",
+      "kind": "custom",
+      "description": "Bottom sheet with one grabber, one title and one close button.",
+      "html": "<section class=\"ds-sheet\"><button class=\"ds-sheet__grabber\" aria-label=\"Drag to resize\"></button><header><strong>Content</strong><button class=\"ds-sheet__close\" aria-label=\"Close\">×</button></header><div class=\"ds-sheet__body\">Quick start and message controls</div></section>",
+      "css": ".ds-sheet{width:360px;overflow:hidden;border:2px solid #173E66;border-bottom:0;border-radius:20px 20px 0 0;background:#FFF8E8;box-shadow:0 -18px 44px -18px rgba(8,20,35,.65)}.ds-sheet__grabber{display:block;width:44px;height:5px;margin:10px auto 4px;border:0;border-radius:999px;background:#173E66}.ds-sheet header{display:flex;align-items:center;justify-content:space-between;padding:0 10px 8px 14px;border-bottom:2px solid #173E66}.ds-sheet header strong{font-family:'Khand','Kantumruy Pro',sans-serif;font-size:1.3rem;color:#173E66}.ds-sheet__close{width:34px;height:34px;border:0;border-radius:10px;background:#F5EAD2;color:#173E66;font-size:20px;cursor:pointer}.ds-sheet__body{padding:12px 14px;font-family:'Public Sans','Kantumruy Pro',sans-serif;font-size:.86rem;color:#1C1712}"
+    },
+    {
+      "name": "Evidence Line",
+      "kind": "custom",
+      "description": "Save state plus time and slot count outside the editor; hidden in the editor where the stage bar owns save state.",
+      "html": "<span class=\"ds-evidence\"><i></i>Saved · 08:51 PM · 2 of 24 slots</span>",
+      "css": ".ds-evidence{display:inline-flex;align-items:center;gap:5px;min-width:14.5rem;padding:0 4px;font-family:'Public Sans','Kantumruy Pro',sans-serif;font-size:.76rem;font-weight:600;color:#173E66;white-space:nowrap;font-variant-numeric:tabular-nums}.ds-evidence i{width:8px;height:8px;border-radius:50%;background:#E8A72B;box-shadow:0 0 0 2px #173E66}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Cinema Bill",
+    "overview": "Choun Por's chrome borrows the confidence of a 1960s Phnom Penh cinema bill: cream bill paper, cobalt ink, tomato-red action, marigold marquee light and warm black. The poster artwork stays the brightest thing on screen; the studio around it is flat, ruled and deliberate. The interface is built from standard controls and native patterns, never from literal film props.\n\nThe visual world lives in `src/cinema.css`, imported after the legacy chrome in `src/styles.css`; poster artwork and preset styles in `src/styles.css` are untouched. Desktop is a working studio with a cobalt side rail, a top bill line and a 24-frame Playbill rail in the editor. Phones and tablets use a mobile shell: bottom navigation, compact headers, a visible New poster action with search first, a selection mode with a contextual header and fixed bottom action bar, a full-screen poster editor and slide-up control sheets.",
+    "keyCharacteristics": [
+      "Cream and sheet-paper grounds with cobalt structure and one tomato live-state colour.",
+      "Khand for Latin display and labels, Kantumruy Pro for Khmer, Public Sans for UI body.",
+      "Ruled 2px borders, 10–14px corners and soft offset shadows, never hard offset blocks.",
+      "One signature move: the 24-frame Playbill rail, shown only in the desktop editor.",
+      "Every fact appears once per viewport; duplicate chrome is a defect."
+    ],
+    "rules": [
+      {
+        "name": "The One Current-State Rule",
+        "body": "Tomato owns every live action and selected state; cobalt owns structure and navigation; marigold marks the current frame and attention. Do not add another accent colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Khmer Headroom Rule",
+        "body": "Display headings use line-height 1.18 or more so Khmer ascenders, vowels and subscripts never clip. Never set a display line-height below 1.1. Khmer copy keeps its natural tracking; Latin-only labels may use uppercase and tracking.",
+        "section": "typography"
+      },
+      {
+        "name": "The Playbill Rule",
+        "body": "The 24-frame Playbill rail appears only in the desktop editor. Filled frames switch posters; open frames create a new poster; the current frame is lit with a marquee border. No other screen carries the rail.",
+        "section": "layout"
+      },
+      {
+        "name": "The Measured Sheet Rule",
+        "body": "On phones the poster owns the viewport. Controls open in a sheet above the tool dock, never in a persistent desktop panel; half and full heights are measured from the real workspace.",
+        "section": "layout"
+      },
+      {
+        "name": "The Hard Step Rule",
+        "body": "Interface state changes use a 90ms two-frame step (`steps(2, end)`); sheet height and entry use a 180ms step. Reduced-motion turns these off.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep `src/cinema.css` as the UI override layer and leave poster artwork styles in `src/styles.css` untouched.",
+      "Do verify the main task in Khmer and English at desktop and mobile widths, including keyboard focus, long text, and empty states.",
+      "Do keep one current-state colour (tomato) and use cobalt for structure, marigold for current/attention.",
+      "Do keep display line-height at 1.18+ and test Khmer headings for clipping.",
+      "Do keep the Playbill rail in the desktop editor only and keep the save evidence and poster identity in one place per viewport.",
+      "Do put the New poster action and search field first on the phone library; keep style, format, sort and view controls in the Filter & view sheet.",
+      "Do keep mobile selection as a mode: hide checkboxes and card actions until Select is tapped, use circular checks, and place Duplicate/Delete in a fixed bottom bar above the navigation.",
+      "Do follow the stable-controls rules so changing a status, tab, or language does not shift neighbouring controls.",
+      "Do keep decorative Khmer poster artwork and fonts when reviewing the poster canvas."
+    ],
+    "donts": [
+      "Don't duplicate chrome facts across the top bar, stage bar and page body (no repeated save state, poster identity or page title).",
+      "Don't add hard offset shadows, glass blur, gradient text or extra accent colours to the chrome.",
+      "Don't put desktop panels, toolbars, inline filter rows or a Playbill rail on the phone library; use bottom navigation, the New poster action, the search field, the Filter & view sheet and the editor tool dock.",
+      "Don't introduce a separate UI font, palette or control style without a project-wide reason.",
+      "Don't let decorative treatments compete with the poster artwork."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "c21b4253e550f91659af84d1c4a1a754e19ee9152b90231e921656b37bf2bd7a"
+  }
+}

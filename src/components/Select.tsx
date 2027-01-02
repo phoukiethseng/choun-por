@@ -40,6 +40,9 @@ export function Select({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollbarTimerRef = useRef<number | null>(null);
+  const [scrollbar, setScrollbar] = useState({ visible: false, top: 0, height: 0 });
   const listboxId = useId();
   const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
   const selected = options[selectedIndex] ?? options[0];
@@ -69,6 +72,35 @@ export function Select({
       window.removeEventListener('resize', onResize);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (open) return;
+    if (scrollbarTimerRef.current) window.clearTimeout(scrollbarTimerRef.current);
+    setScrollbar((current) => (current.visible ? { visible: false, top: 0, height: 0 } : current));
+  }, [open]);
+
+  useEffect(() => () => {
+    if (scrollbarTimerRef.current) window.clearTimeout(scrollbarTimerRef.current);
+  }, []);
+
+  const showScrollbar = () => {
+    const node = scrollRef.current;
+    if (!node) return;
+    const { scrollTop, scrollHeight, clientHeight } = node;
+    if (scrollHeight <= clientHeight + 1) {
+      setScrollbar({ visible: false, top: 0, height: 0 });
+      return;
+    }
+    const thumbHeight = Math.max(28, (clientHeight / scrollHeight) * clientHeight);
+    const maxTop = clientHeight - thumbHeight;
+    const maxScroll = scrollHeight - clientHeight;
+    const top = maxScroll > 0 ? (scrollTop / maxScroll) * maxTop : 0;
+    setScrollbar({ visible: true, top, height: thumbHeight });
+    if (scrollbarTimerRef.current) window.clearTimeout(scrollbarTimerRef.current);
+    scrollbarTimerRef.current = window.setTimeout(() => {
+      setScrollbar((current) => ({ ...current, visible: false }));
+    }, 650);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -165,22 +197,31 @@ export function Select({
           }}
           onKeyDown={onMenuKeyDown}
         >
-          {options.map((option, index) => (
-            <button
-              key={option.value}
-              type="button"
-              role="option"
-              data-index={index}
-              aria-selected={option.value === value}
-              title={option.title}
-              className={`select__option ${option.value === value ? 'is-selected' : ''} ${index === activeIndex ? 'is-active' : ''}`}
-              onMouseEnter={() => setActiveIndex(index)}
-              onClick={() => choose(option.value)}
-            >
-              <span>{option.label}</span>
-              {option.value === value ? <Check size={14} aria-hidden="true" /> : null}
-            </button>
-          ))}
+          <div ref={scrollRef} className="select__menu-scroll" onScroll={showScrollbar}>
+            {options.map((option, index) => (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                data-index={index}
+                aria-selected={option.value === value}
+                title={option.title}
+                className={`select__option ${option.value === value ? 'is-selected' : ''} ${index === activeIndex ? 'is-active' : ''}`}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => choose(option.value)}
+              >
+                <span>{option.label}</span>
+                {option.value === value ? <Check size={14} aria-hidden="true" /> : null}
+              </button>
+            ))}
+          </div>
+          {scrollbar.visible ? (
+            <span
+              className="select__scrollbar"
+              aria-hidden="true"
+              style={{ height: `${scrollbar.height}px`, transform: `translateY(${scrollbar.top}px)` }}
+            />
+          ) : null}
         </div>,
         document.body,
       ) : null}

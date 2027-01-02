@@ -80,9 +80,10 @@ Set `CHOUNPOR_SKIP_HUTCH=1` during `bun install` to skip the Electrobun/Hutch to
 ## Usage
 
 1. Open the **Poster library** and create, duplicate or open a poster (or pick an occasion in **Quick start**).
-2. Edit **Content**, **Style** and **Portrait** in the right-hand panel; the preview updates live.
+2. Edit **Content**, **Style** and **Portrait** in the right-hand panel; the preview updates live. On desktop the editor also keeps a **Playbill** rail of all 24 poster slots along the bottom.
 3. Manage reusable sign-off messages and recipients on the **Info** page.
 4. Use **Export** for PNG/JPG/WebP, print PDF or animated GIF, or **Export project** to back up the workspace as JSON.
+5. On phones and tablets, use the bottom navigation (**Posters**, **Editor**, **Info**, **Settings**). The library puts **New poster** and search first, with style, format, sort and view controls inside the **Filter & view** sheet; the editor opens as a full-screen preview with a bottom tool dock and slide-up control sheets.
 
 The [user guide](docs/user-guide.md) covers every panel, style preset, typeface, export option, persistence detail and the desktop shell in depth.
 
@@ -156,7 +157,7 @@ Choun Por is free and open source. If it helps your work, you can support ongoin
 
 ## Credits
 
-- **Fonts** (via Google Fonts, SIL Open Font License): Moul, Bayon, Koulen, Angkor, Noto Serif Khmer, Noto Sans Khmer, Battambang, Kantumruy Pro, Hanuman, Preahvihear, Kdam Thmor Pro, Odor Mean Chey, Moulpali, Dangrek, Taprom, Freehand, Koh Santepheap, Suwannaphum, Nokora, Siemreap, Khmer, Cormorant Garamond, DM Sans.
+- **Fonts** (via Google Fonts, SIL Open Font License): Moul, Bayon, Koulen, Angkor, Noto Serif Khmer, Noto Sans Khmer, Battambang, Kantumruy Pro, Hanuman, Preahvihear, Kdam Thmor Pro, Odor Mean Chey, Moulpali, Dangrek, Taprom, Freehand, Koh Santepheap, Suwannaphum, Nokora, Siemreap, Khmer, Cormorant Garamond, DM Sans, Khand, Public Sans.
 - **Icons**: [Lucide](https://lucide.dev) (ISC License).
 - **PNG export**: [html-to-image](https://github.com/bubkoo/html-to-image) (MIT).
 - **GIF export**: [gifenc](https://github.com/mattdesl/gifenc) (MIT), lazy-loaded only when a GIF is requested.

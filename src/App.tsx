@@ -13,18 +13,20 @@ import {
 import {
   AlertTriangle,
   ArrowLeft,
+  BookUser,
   Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   CircleAlert,
   CircleCheck,
+  Clapperboard,
   Download,
   FileText,
   Film,
   Image as ImageIcon,
   Info,
-  Languages,
+  LayoutGrid,
   LayoutTemplate,
   MessageSquareText,
   Loader2,
@@ -36,6 +38,8 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Settings,
+  Share2,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -144,6 +148,7 @@ import {
 import { PosterRenderer } from './poster/PosterRenderer';
 import { TemplateThumb } from './components/TemplateThumb';
 import { PosterLibrary } from './components/PosterLibrary';
+import { PlaybillRail } from './components/PlaybillRail';
 import { BatchDialog } from './components/BatchDialog';
 import { SignOffDialog } from './components/SignOffDialog';
 import { InfoManagementPage, type InfoSection } from './components/InfoManagementPage';
@@ -204,6 +209,20 @@ const IMAGE_FORMATS: Array<{ id: ImageFormat; label: string }> = [
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 4;
+const PLAY_MOTION_KEY = 'chounpor-wishing-studio:play-motion';
+
+function readPlayMotionPreference() {
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!isDesktop && typeof window !== 'undefined') {
+    try {
+      const stored = window.localStorage.getItem(PLAY_MOTION_KEY);
+      if (stored === 'true' || stored === 'false') return stored === 'true';
+    } catch {
+      // ignore blocked storage
+    }
+  }
+  return !reduced;
+}
 
 const TABS: Array<{ id: TabId; label: string; icon: ReactNode }> = [
   { id: 'content', label: 'Content', icon: <Type size={15} /> },
@@ -541,7 +560,7 @@ function ToggleRow({
 }
 
 export default function App() {
-  const { t, isKm, toggleLang } = useI18n();
+  const { t, isKm } = useI18n();
   const {
     instances,
     signoffs,
@@ -571,15 +590,23 @@ export default function App() {
   } = usePosterWorkspace();
   const { savedAt, saveError, saving } = useAutoSave(instances, activeId, signoffs, recipients, hydrated);
 
-  const [view, setView] = useState<ViewId>('library');
-  const [settingsSection, setSettingsSection] = useState<AppSettingsSection>('about');
+  const [view, setView] = useState<ViewId>(() => {
+    if (typeof window === 'undefined') return 'library';
+    const hash = window.location.hash.replace('#', '');
+    return hash === 'editor' || hash === 'info' || hash === 'settings' ? hash : 'library';
+  });
+  const [settingsSection, setSettingsSection] = useState<AppSettingsSection>('general');
   const previousView = useRef<Exclude<ViewId, 'settings'>>('library');
   const updates = useAppUpdates();
   const [tab, setTab] = useState<TabId>('content');
   const [contentGroup, setContentGroup] = useState<ContentGroupId>('occasion');
   const [styleGroup, setStyleGroup] = useState<StyleGroupId>('canvas');
   const [portraitGroup, setPortraitGroup] = useState<PortraitGroupId>('photo');
-  const [sheetState, setSheetState] = useState<SheetState>(defaultSheetState);
+  const [sheetState, setSheetState] = useState<SheetState>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 980px)').matches
+      ? 'collapsed'
+      : defaultSheetState(),
+  );
   const [sheetDragHeight, setSheetDragHeight] = useState<number | null>(null);
   const [sheetDragging, setSheetDragging] = useState(false);
   const [sheetHeights, setSheetHeights] = useState({ peek: 78, half: 400, full: 720 });
@@ -599,10 +626,46 @@ export default function App() {
   const [batchOpen, setBatchOpen] = useState(false);
   const [signOffOpen, setSignOffOpen] = useState(false);
   const [infoSection, setInfoSection] = useState<InfoSection>('signoffs');
-  const [motionPlaying, setMotionPlaying] = useState(
-    () => typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
+  const [playMotionDefault, setPlayMotionDefault] = useState(readPlayMotionPreference);
+  const [motionPlaying, setMotionPlaying] = useState(playMotionDefault);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    let active = true;
+    void (async () => {
+      try {
+        const { loadSettingDesktop } = await import('./platform/desktop');
+        const stored = await loadSettingDesktop(PLAY_MOTION_KEY);
+        if (active && (stored === 'true' || stored === 'false')) {
+          const enabled = stored === 'true';
+          setPlayMotionDefault(enabled);
+          setMotionPlaying(enabled);
+        }
+      } catch {
+        // Fall back to the reduced-motion default when the desktop setting is unavailable.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updatePlayMotionDefault = useCallback((enabled: boolean) => {
+    setPlayMotionDefault(enabled);
+    setMotionPlaying(enabled);
+    if (isDesktop) {
+      void import('./platform/desktop')
+        .then(({ saveSettingDesktop }) => saveSettingDesktop(PLAY_MOTION_KEY, String(enabled)))
+        .catch(() => {});
+      return;
+    }
+    try {
+      window.localStorage.setItem(PLAY_MOTION_KEY, String(enabled));
+    } catch {
+      // ignore blocked storage
+    }
+  }, []);
 
   useEffect(() => {
     const modalOpen = Boolean(pendingDelete) || quickStartOpen || batchOpen || signOffOpen;
@@ -641,6 +704,9 @@ export default function App() {
   const zoomAnchorRef = useRef<{ rx: number; ry: number; offsetX?: number; offsetY?: number } | null>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  const zoomAnimRef = useRef<number | null>(null);
+  const zoomFrameRef = useRef<number | null>(null);
+  const pendingZoomRef = useRef<{ zoom: number; clientX: number; clientY: number } | null>(null);
   const posterRef = useRef(poster);
   posterRef.current = poster;
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
@@ -692,7 +758,8 @@ export default function App() {
   }, [sheetState]);
 
   const currentSheetHeight =
-    sheetDragHeight ?? (sheetState === 'collapsed' ? sheetHeights.peek : sheetHeights[sheetState]);
+    sheetDragHeight ??
+    (sheetState === 'collapsed' ? sheetHeights[lastOpenSheetRef.current] : sheetHeights[sheetState]);
 
   const handleSheetToggle = () => {
     if (sheetState === 'collapsed') {
@@ -916,11 +983,21 @@ export default function App() {
   const shellWidth = Math.max(1, artboard.width * previewScale);
   const shellHeight = Math.max(1, artboard.height * previewScale);
 
-  const applyZoom = useCallback((nextZoom: number) => {
+  const setAnchoredZoom = useCallback((nextZoom: number, point?: { clientX: number; clientY: number }) => {
     const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nextZoom));
     const canvas = canvasRef.current;
     if (canvas) {
-      if (canvas.scrollWidth > canvas.clientWidth + 1 && canvas.scrollHeight > canvas.clientHeight + 1) {
+      if (point) {
+        const rect = canvas.getBoundingClientRect();
+        const offsetX = Math.min(Math.max(point.clientX - rect.left, 0), canvas.clientWidth);
+        const offsetY = Math.min(Math.max(point.clientY - rect.top, 0), canvas.clientHeight);
+        zoomAnchorRef.current = {
+          rx: (canvas.scrollLeft + offsetX) / Math.max(canvas.scrollWidth, 1),
+          ry: (canvas.scrollTop + offsetY) / Math.max(canvas.scrollHeight, 1),
+          offsetX,
+          offsetY,
+        };
+      } else if (canvas.scrollWidth > canvas.clientWidth + 1 && canvas.scrollHeight > canvas.clientHeight + 1) {
         zoomAnchorRef.current = {
           rx: (canvas.scrollLeft + canvas.clientWidth / 2) / canvas.scrollWidth,
           ry: (canvas.scrollTop + canvas.clientHeight / 2) / canvas.scrollHeight,
@@ -934,23 +1011,68 @@ export default function App() {
     setZoom(clamped);
   }, [canvasRef]);
 
-  const zoomAtPoint = useCallback((nextZoom: number, clientX: number, clientY: number) => {
-    const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nextZoom));
-    const canvas = canvasRef.current;
-    if (canvas) {
-      const rect = canvas.getBoundingClientRect();
-      const offsetX = Math.min(Math.max(clientX - rect.left, 0), canvas.clientWidth);
-      const offsetY = Math.min(Math.max(clientY - rect.top, 0), canvas.clientHeight);
-      zoomAnchorRef.current = {
-        rx: (canvas.scrollLeft + offsetX) / Math.max(canvas.scrollWidth, 1),
-        ry: (canvas.scrollTop + offsetY) / Math.max(canvas.scrollHeight, 1),
-        offsetX,
-        offsetY,
-      };
+  const stopZoomMotion = useCallback(() => {
+    if (zoomAnimRef.current !== null) {
+      window.cancelAnimationFrame(zoomAnimRef.current);
+      zoomAnimRef.current = null;
     }
+    if (zoomFrameRef.current !== null) {
+      window.cancelAnimationFrame(zoomFrameRef.current);
+      zoomFrameRef.current = null;
+    }
+    pendingZoomRef.current = null;
+  }, []);
+
+  useEffect(() => () => stopZoomMotion(), [stopZoomMotion]);
+
+  const resetZoom = useCallback(() => {
+    stopZoomMotion();
+    zoomRef.current = 1;
+    setZoom(1);
+  }, [stopZoomMotion]);
+
+  const applyZoom = useCallback((nextZoom: number) => {
+    stopZoomMotion();
+    const target = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nextZoom));
+    const start = zoomRef.current;
+    if (Math.abs(target - start) < 0.0005) {
+      setAnchoredZoom(target);
+      return;
+    }
+    const duration = 180;
+    let startedAt: number | null = null;
+    const step = (now: number) => {
+      if (startedAt === null) startedAt = now;
+      const progress = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnchoredZoom(start + (target - start) * eased);
+      if (progress < 1) {
+        zoomAnimRef.current = window.requestAnimationFrame(step);
+      } else {
+        zoomAnimRef.current = null;
+        setAnchoredZoom(target);
+      }
+    };
+    zoomAnimRef.current = window.requestAnimationFrame(step);
+  }, [setAnchoredZoom, stopZoomMotion]);
+
+  const zoomAtPoint = useCallback((nextZoom: number, clientX: number, clientY: number) => {
+    if (zoomAnimRef.current !== null) {
+      window.cancelAnimationFrame(zoomAnimRef.current);
+      zoomAnimRef.current = null;
+    }
+    const clamped = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nextZoom));
     zoomRef.current = clamped;
-    setZoom(clamped);
-  }, [canvasRef]);
+    pendingZoomRef.current = { zoom: clamped, clientX, clientY };
+    if (zoomFrameRef.current !== null) return;
+    zoomFrameRef.current = window.requestAnimationFrame(() => {
+      zoomFrameRef.current = null;
+      const pending = pendingZoomRef.current;
+      pendingZoomRef.current = null;
+      if (!pending) return;
+      setAnchoredZoom(pending.zoom, { clientX: pending.clientX, clientY: pending.clientY });
+    });
+  }, [setAnchoredZoom]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -1050,8 +1172,7 @@ export default function App() {
   }, [canvasRef, zoomAtPoint, view]);
 
   const fitToWindow = () => {
-    zoomAnchorRef.current = null;
-    setZoom(1);
+    applyZoom(1);
   };
 
   const viewActualSize = () => {
@@ -1060,6 +1181,8 @@ export default function App() {
   };
 
   const templateInfo = TEMPLATES[poster.template];
+  const templateName = isKm ? templateInfo.khmerName : templateInfo.name;
+  const nameShowsTemplate = activeInstance.name.toLocaleLowerCase().includes(templateName.toLocaleLowerCase());
 
   const setTextField = (key: keyof SampleContent['content'], value: string) => {
     update({ [key]: value } as Partial<PosterState>, `field-${key}`, true);
@@ -1142,9 +1265,9 @@ export default function App() {
         return;
       }
       zoomAnchorRef.current = null;
-      setZoom(1);
+      resetZoom();
       setTab('content');
-      setSheetState(defaultSheetState());
+      setSheetState(compactStage ? 'collapsed' : defaultSheetState());
       lastOpenSheetRef.current = defaultOpenSheetState();
       setView('editor');
       showToast(t('Created “{name}” from the “{recipe}” recipe.', { name: created.name, recipe: isKm ? recipe.khmerLabel : recipe.label }), 'success');
@@ -1220,7 +1343,7 @@ export default function App() {
   const handleReset = () => {
     reset();
     zoomAnchorRef.current = null;
-    setZoom(1);
+    resetZoom();
     setTab('content');
     showToast(
       t('“{name}” was reset to the original sample. Undo is available if you change your mind.', {
@@ -1235,10 +1358,10 @@ export default function App() {
   const openInstance = (id: string) => {
     if (renamingId) commitRename();
     zoomAnchorRef.current = null;
-    setZoom(1);
+    resetZoom();
     switchInstance(id);
     setTab('content');
-    setSheetState(defaultSheetState());
+    setSheetState(compactStage ? 'collapsed' : defaultSheetState());
     lastOpenSheetRef.current = defaultOpenSheetState();
     setView('editor');
     setRenamingId(null);
@@ -1263,6 +1386,31 @@ export default function App() {
     setExportOpen(false);
     setSettingsSection(section);
     setView('settings');
+  };
+
+  const goEditor = () => {
+    if (view === 'editor') return;
+    openInstance(activeId);
+  };
+
+  const openEditorSheet = (id: TabId) => {
+    setTab(id);
+    setSheetState((previous) => (previous === 'collapsed' ? lastOpenSheetRef.current : previous));
+  };
+
+  const closeEditorSheet = () => {
+    setSheetState((previous) => {
+      if (previous !== 'collapsed') lastOpenSheetRef.current = previous;
+      return 'collapsed';
+    });
+  };
+
+  const handleMobileTool = (id: TabId) => {
+    if (sheetState !== 'collapsed' && tab === id) {
+      closeEditorSheet();
+      return;
+    }
+    openEditorSheet(id);
   };
 
   const startRename = (id: string) => {
@@ -1300,9 +1448,9 @@ export default function App() {
       return;
     }
     zoomAnchorRef.current = null;
-    setZoom(1);
+    resetZoom();
     setTab('content');
-    setSheetState(defaultSheetState());
+    setSheetState(compactStage ? 'collapsed' : defaultSheetState());
     lastOpenSheetRef.current = defaultOpenSheetState();
     setView('editor');
     showToast(t('Created “{name}” — it has its own text, style, portrait and fonts.', { name: created.name }), 'success');
@@ -1318,7 +1466,7 @@ export default function App() {
       return;
     }
     zoomAnchorRef.current = null;
-    setZoom(1);
+    resetZoom();
     if (created.length === 1) {
       showToast(t('Duplicated as “{name}”. It is now your current poster.', { name: created[0].name }), 'success');
     } else {
@@ -1337,7 +1485,7 @@ export default function App() {
     if (targets.length === 0 || instances.length - targets.length < 1) return;
     deleteInstances(targets.map((instance) => instance.id));
     zoomAnchorRef.current = null;
-    setZoom(1);
+    resetZoom();
     setRenamingId(null);
     if (targets.length === 1) {
       showToast(t('Deleted “{name}”.', { name: targets[0].name }), 'info');
@@ -1653,7 +1801,7 @@ export default function App() {
         showToast(t('Imported {count} poster(s) from the backup.', { count: result.added }), 'success');
       }
       zoomAnchorRef.current = null;
-      setZoom(1);
+      resetZoom();
       setRenamingId(null);
       setView('library');
     } catch (error) {
@@ -1714,14 +1862,20 @@ export default function App() {
     </span>
   );
 
-  const librarySaveState = (
+  const saveTime = savedAt && !saving && !saveError
+    ? new Intl.DateTimeFormat(isKm ? 'km-KH' : 'en-US', { hour: '2-digit', minute: '2-digit' }).format(savedAt)
+    : null;
+
+  const topbarEvidence = (
     <span
-      className={`save-state ${saveError ? 'is-error' : saving ? 'is-saving' : ''}`}
-      title={t('Your posters are saved in this browser')}
+      className={`evidence ${saveError ? 'is-error' : saving ? 'is-saving' : ''}`}
+      title={t('Your work is saved on this device')}
       aria-live="polite"
     >
       {saveError ? <CircleAlert size={13} /> : saving ? <Loader2 size={13} className="spin" /> : <CircleCheck size={13} />}
-      {saveLabel}
+      <span className="evidence__label">{saveLabel}</span>
+      {saveTime ? <span className="evidence__time"> · {saveTime}</span> : null}
+      <span className="evidence__slots"> · {t('{count} of {max} slots', { count: instances.length, max: MAX_INSTANCES })}</span>
     </span>
   );
 
@@ -1767,6 +1921,7 @@ export default function App() {
             ? t('Export PDF')
             : t('Export {format}', { format: imageFormatLabel(exportFormat) })}
       </span>
+      <span className="export__short-label">{exporting ? t('Rendering…') : t('Export')}</span>
       {!exporting ? (
         <span className="export__badge">
           {exportFormat === 'pdf' ? pdfSizeShort : exportFormat === 'gif' ? gifDurationLabel : `${exportScale}×`}
@@ -1785,8 +1940,22 @@ export default function App() {
       <ChevronDown size={15} />
     </button>
 
+    {compactStage && exportOpen ? (
+      <div className="sheet-backdrop export-backdrop" onClick={() => setExportOpen(false)} aria-hidden="true" />
+    ) : null}
     {exportOpen ? (
       <div className="export__menu" role="menu" aria-label={t('Export')}>
+        <div className="export__sheet-head">
+          <span>{t('Export')}</span>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setExportOpen(false)}
+            aria-label={t('Close')}
+          >
+            <X size={17} />
+          </button>
+        </div>
         <div className="export-group-tabs" role="radiogroup" aria-label={t('Export type')}>
           <button
             type="button"
@@ -1981,57 +2150,54 @@ export default function App() {
   </div>
 );
 
+  const showPlaybill = view === 'editor' && !compactStage;
+  const activeTabLabel = t(TABS.find((item) => item.id === tab)?.label ?? 'Content');
+
   return (
-    <div className="app">
+    <div className={`app app--${view}${compactStage ? ' is-compact' : ''}${showPlaybill ? ' has-playbill' : ''}`}>
       <header
         className={`topbar topbar--${view}${isDesktop ? ' electrobun-webkit-app-region-drag' : ''}`}
         onDoubleClick={handleTopbarDoubleClick}
       >
-        {view === 'editor' && compactStage ? (
-          <div className={`topbar__editor-identity${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
+        <div className={`topbar__lead${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
+          {view === 'editor' && compactStage ? (
+            <div className="topbar__editor-identity">
+              <button
+                type="button"
+                className="back-link topbar__editor-back"
+                onClick={goLibrary}
+                aria-label={t('All posters')}
+                title={t('All posters')}
+              >
+                <ArrowLeft size={18} />
+              </button>
+              <span className="editor-bar__name" title={activeInstance.name}>
+                {activeInstance.name}
+              </span>
+            </div>
+          ) : (
             <button
               type="button"
-              className="back-link topbar__editor-back"
+              className="brand brand--button"
               onClick={goLibrary}
-              aria-label={t('All posters')}
-              title={t('All posters')}
+              title={t('Back to poster library')}
             >
-              <ArrowLeft size={18} />
-            </button>
-            <span className="editor-bar__name" title={activeInstance.name}>
-              {activeInstance.name}
-            </span>
-          </div>
-        ) : view === 'library' ? (
-          <button
-            type="button"
-            className={`brand brand--button${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
-            onClick={goLibrary}
-            title={t('Back to poster library')}
-          >
-            <BrandMark className="brand__mark" />
-            <span className="brand__text">
-              <span className="brand__name">CHOUN POR</span>
-              <span className="brand__sub">
-                <span className="brand__khmer" lang="km">
-                  ជូនពរ
+              <BrandMark className="brand__mark" />
+              <span className="brand__text">
+                <span className="brand__name">CHOUN POR</span>
+                <span className="brand__sub">
+                  <span className="brand__khmer" lang="km">
+                    ជូនពរ
+                  </span>
+                  <span aria-hidden="true">·</span> {t('Khmer Wishing Studio')}
                 </span>
-                <span aria-hidden="true">·</span> {t('Khmer Wishing Studio')}
               </span>
-            </span>
-          </button>
-        ) : view === 'info' || view === 'settings' || (view === 'editor' && !compactStage) ? (
-          <button
-            type="button"
-            className={`back-link topbar__back${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}
-            onClick={view === 'settings' ? () => setView(previousView.current) : goLibrary}
-          >
-            <ArrowLeft size={14} />
-            {view === 'settings' ? t('Back') : t('All posters')}
-          </button>
-        ) : null}
+            </button>
+          )}
+        </div>
 
         <div className={`topbar__actions${isDesktop ? ' electrobun-webkit-app-region-no-drag' : ''}`}>
+          {view !== 'editor' ? topbarEvidence : null}
           {view !== 'settings' ? <AppVersion onOpen={() => goSettings('about')} /> : null}
           {view !== 'settings' && (updates.state.phase === 'ready' || updates.state.phase === 'available') ? (
             <button
@@ -2045,17 +2211,6 @@ export default function App() {
               <span>{t('Update available')}</span>
             </button>
           ) : null}
-          <button
-            type="button"
-            className="lang-toggle"
-            onClick={toggleLang}
-            title={t('Switch language')}
-            aria-label={t('Switch language')}
-          >
-            <Languages size={15} />
-            <span>{isKm ? 'EN' : 'ខ្មែរ'}</span>
-          </button>
-
           {view === 'library' && installPrompt ? (
             <button
               type="button"
@@ -2068,20 +2223,59 @@ export default function App() {
             </button>
           ) : null}
 
-          {view === 'editor' ? (
-            compactStage ? (
-              <>
-                {undoRedoButtons}
-                {editorSaveState}
-                {exportControl}
-              </>
-            ) : null
-          ) : view !== 'settings' ? (
-            librarySaveState
-          ) : null}
+          {view === 'editor' && compactStage ? undoRedoButtons : null}
         </div>
         <WindowControls />
       </header>
+
+      {!compactStage ? (
+        <aside className="siderail" aria-label={t('Pages')}>
+          <nav className="siderail__nav">
+            <button
+              type="button"
+              className={`siderail__item${view === 'library' ? ' is-active' : ''}`}
+              onClick={goLibrary}
+              aria-current={view === 'library' ? 'page' : undefined}
+            >
+              <LayoutGrid size={20} aria-hidden="true" />
+              <span>{t('Posters')}</span>
+            </button>
+            <button
+              type="button"
+              className={`siderail__item${view === 'editor' ? ' is-active' : ''}`}
+              onClick={goEditor}
+              aria-current={view === 'editor' ? 'page' : undefined}
+            >
+              <Clapperboard size={20} aria-hidden="true" />
+              <span>{t('Editor')}</span>
+            </button>
+            <button
+              type="button"
+              className={`siderail__item${view === 'info' ? ' is-active' : ''}`}
+              onClick={() => goInfo()}
+              aria-current={view === 'info' ? 'page' : undefined}
+            >
+              <BookUser size={20} aria-hidden="true" />
+              <span>{t('Info')}</span>
+            </button>
+            <button
+              type="button"
+              className={`siderail__item${view === 'settings' ? ' is-active' : ''}`}
+              onClick={() => goSettings('general')}
+              aria-current={view === 'settings' ? 'page' : undefined}
+            >
+              <Settings size={20} aria-hidden="true" />
+              <span>{t('Settings')}</span>
+            </button>
+          </nav>
+          <div className="siderail__foot">
+            <ShieldCheck size={16} aria-hidden="true" />
+            <span>{t('Local first')}</span>
+          </div>
+        </aside>
+      ) : null}
+
+      <div className="app__main">
 
       {view === 'library' ? (
         <PosterLibrary
@@ -2117,7 +2311,13 @@ export default function App() {
           onDeleteRecipient={handleDeleteRecipient}
         />
       ) : view === 'settings' ? (
-        <AppSettingsPage section={settingsSection} onSectionChange={setSettingsSection} updates={updates} />
+        <AppSettingsPage
+          section={settingsSection}
+          onSectionChange={setSettingsSection}
+          updates={updates}
+          playMotionDefault={playMotionDefault}
+          onPlayMotionDefaultChange={updatePlayMotionDefault}
+        />
       ) : (
       <div
         ref={workspaceRef}
@@ -2129,6 +2329,7 @@ export default function App() {
           ref={panelRef}
           id="poster-controls-panel"
           aria-label={t('Poster editor')}
+          inert={compactStage && sheetState === 'collapsed' ? true : undefined}
         >
           <div className="panel__header" ref={panelHeaderRef}>
             <button
@@ -2142,10 +2343,18 @@ export default function App() {
               title={sheetState === 'collapsed' ? t('Show poster controls') : t('Hide poster controls')}
             >
               <span className="sheet-handle__grabber" aria-hidden="true" />
-              {sheetState === 'collapsed'
-                ? <ChevronUp size={16} aria-hidden="true" />
-                : <ChevronDown size={16} aria-hidden="true" />}
             </button>
+            <div className="panel__mobile-head">
+              <strong>{activeTabLabel}</strong>
+              <button
+                type="button"
+                className="icon-btn panel__mobile-close"
+                onClick={closeEditorSheet}
+                aria-label={t('Close')}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
             <div className="tabs" role="tablist" aria-label={t('Poster editor')}>
               {TABS.map((item) => (
                 <button
@@ -3328,7 +3537,7 @@ export default function App() {
                 <span className="stage__live">{t('Live preview')}</span>
                 <span className="sep">/</span>
                 <strong className="stage__name">{activeInstance.name}</strong>
-                <span className="stage__template">· {isKm ? templateInfo.khmerName : templateInfo.name}</span>
+                {!nameShowsTemplate ? <span className="stage__template">· {templateName}</span> : null}
               </div>
               {!compactStage ? (
                 <>
@@ -3450,8 +3659,96 @@ export default function App() {
             </span>
           </div>
         </main>
+
+        {compactStage ? (
+          <nav className="editor-dock" aria-label={t('Poster tools')}>
+            <button
+              type="button"
+              className={`editor-dock__item${sheetState !== 'collapsed' && tab === 'content' ? ' is-active' : ''}`}
+              onClick={() => handleMobileTool('content')}
+              aria-expanded={sheetState !== 'collapsed' && tab === 'content'}
+            >
+              <Type size={19} aria-hidden="true" />
+              <span>{t('Content')}</span>
+            </button>
+            <button
+              type="button"
+              className={`editor-dock__item${sheetState !== 'collapsed' && tab === 'style' ? ' is-active' : ''}`}
+              onClick={() => handleMobileTool('style')}
+              aria-expanded={sheetState !== 'collapsed' && tab === 'style'}
+            >
+              <Palette size={19} aria-hidden="true" />
+              <span>{t('Style')}</span>
+            </button>
+            <button
+              type="button"
+              className={`editor-dock__item${sheetState !== 'collapsed' && tab === 'photo' ? ' is-active' : ''}`}
+              onClick={() => handleMobileTool('photo')}
+              aria-expanded={sheetState !== 'collapsed' && tab === 'photo'}
+            >
+              <ImageIcon size={19} aria-hidden="true" />
+              <span>{t('Portrait')}</span>
+            </button>
+            <div className={`editor-dock__export${exportOpen ? ' is-open' : ''}`}>
+              {exportControl}
+            </div>
+          </nav>
+        ) : null}
       </div>
       )}
+
+      </div>
+
+      {showPlaybill ? (
+        <PlaybillRail
+          instances={instances}
+          activeId={activeId}
+          onOpen={openInstance}
+          onNew={handleNewInstance}
+        />
+      ) : null}
+
+      {compactStage && view !== 'editor' ? (
+        <>
+          <nav className="mobile-nav" aria-label={t('Pages')}>
+            <button
+              type="button"
+              className={`mobile-nav__item${view === 'library' ? ' is-active' : ''}`}
+              onClick={goLibrary}
+              aria-current={view === 'library' ? 'page' : undefined}
+            >
+              <LayoutGrid size={20} aria-hidden="true" />
+              <span>{t('Posters')}</span>
+            </button>
+            <button
+              type="button"
+              className="mobile-nav__item"
+              onClick={goEditor}
+            >
+              <Clapperboard size={20} aria-hidden="true" />
+              <span>{t('Editor')}</span>
+            </button>
+            <button
+              type="button"
+              className={`mobile-nav__item${view === 'info' ? ' is-active' : ''}`}
+              onClick={() => goInfo()}
+              aria-current={view === 'info' ? 'page' : undefined}
+            >
+              <BookUser size={20} aria-hidden="true" />
+              <span>{t('Info')}</span>
+            </button>
+            <button
+              type="button"
+              className={`mobile-nav__item${view === 'settings' ? ' is-active' : ''}`}
+              onClick={() => goSettings('general')}
+              aria-current={view === 'settings' ? 'page' : undefined}
+            >
+              <Settings size={20} aria-hidden="true" />
+              <span>{t('Settings')}</span>
+            </button>
+          </nav>
+        </>
+      ) : null}
 
       {/* Hidden picker for project backup import */}
       <input

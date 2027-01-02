@@ -69,21 +69,23 @@ This applies when:
 
 | Element | Switchable content | Reserved by | Status |
 | --- | --- | --- | --- |
-| Editor tabs (`.tabs` / `.tab`) | Content / Style 10 / Portrait (EN + KM), active state | Fixed-width panel track (`width: auto` inside the fixed-width panel, 366 px on mobile); equal `flex: 1 1 0`; constant `font-weight: 600` | Compliant |
-| Language toggle (`.lang-toggle`) | `EN` / `ខ្មែរ` | `min-width: 4.5rem` (`3.25rem` ≤640, `3rem` ≤360 where the icon is hidden) | Compliant |
-| Save status (`.save-state`) | `Autosave on` / `Saved` / `Storage full` / Khmer strings | `min-width: 7.25rem`, `flex: none` | Compliant |
-| Export main button (`.export__main`) | `Export PNG` / `Export PDF` / `Rendering…` + badges `2×`, `3×`, `A4`, `A5`, `A3`, `Letter`, `10×15`, `20×30` | `min-width: 12.5rem`; `9.75rem` ≤640; `6.5rem` ≤560 (badge hidden); `2.5rem` ≤430 (label hidden) | Compliant |
-| Mobile control sheet handle (`.sheet-handle`) | Collapsed / half / full, EN + KM | Fixed full-width 26px handle; chevron icon slot reserved; panel height intentionally snaps between measured states | Compliant |
-| Zoom readout (`.zoom__value`) | 28% … 400% | `min-width: 46px`, `font-variant-numeric: tabular-nums` | Compliant |
-| Slider readouts (`.slider-row__value`) | Percentages, px gaps, line-height | `min-width: 44px`, tabular numerals | Compliant |
-| Text-size steppers (`.text-size-stepper output`) | 60% … 160% | Fixed `width: 38px`, tabular numerals | Compliant |
-| Export option list (`.export-option`) | Radio selected state | Fixed-width menu; active state changes colour/radio only | Compliant |
-| Template / layout / pattern / border cards | Selected state | Active state changes border/background/shadow only | Compliant |
-| Sample message chips | Selected state | Active state changes colour only | Compliant |
-| Info tabs (`.info-tabs` / `.info-tab`) | Sign-off messages / Recipients, EN + KM, active state | Equal grid tracks, 44px height, constant font weight | Compliant |
+| Editor tabs (`.panel .tabs` / `.tab`) | Content / Style 12 / Portrait (EN + KM), active state | Fixed panel width (408px) on desktop; equal `flex: 1 1 0`; constant `font-weight: 600`; hidden on mobile in favour of the fixed four-cell dock | Compliant |
+| Mobile editor dock (`.editor-dock`) | Content / Style / Portrait / Export, EN + KM, active state | Fixed `repeat(3, minmax(0, 1fr)) minmax(0, 1.45fr)` grid; constant font weight; 52px fixed export cell with short label | Compliant |
+| Language toggle (`.lang-toggle`) | `EN` / `ខ្មែរ` | `min-width: 4.5rem` (`3.8rem` ≤980, `3.4rem` ≤380) | Compliant |
+| Save evidence (`.evidence`) | `Autosave on` / `Saved` / `Storage full` + time + slot count, EN + KM | `min-width: 14.5rem` desktop; mobile hides time and slot count and reserves `5.4rem` (`5rem` ≤380); hidden on the editor where the stage bar carries save state | Compliant |
+| Export main button (`.export__main`) | `Export PNG` / `Export PDF` / `Rendering…` + badges `2×`, `3×`, `A4`, `A5`, `A3`, `Letter`, `10×15`, `20×30` | `min-width: 11rem` desktop; mobile dock uses a fixed grid cell, hides the badge and shows the short `Export` label | Compliant |
+| Mobile sheet header (`.sheet-handle` + `.panel__mobile-head`) | Collapsed / half / full; tab title; EN + KM | Fixed 26px grabber with no duplicate chevron; fixed 34px close button; panel height intentionally snaps between measured states | Compliant |
+| Playbill rail frames (`.playbill__frame`) | 24 fixed slots; filled / current / empty | Fixed 36×54px frames; current state changes border and shadow only; rail is desktop editor-only | Compliant |
+| Mobile selection mode (`.library__selection-head` / `.library__bulkbar`) | `Select` / `{count} selected` / `Select all` / `Done`, EN + KM | Contextual header replaces the results row; fixed bottom action bar with equal tracks; card checkboxes and actions swap without resizing the card grid | Compliant |
+| Zoom readout (`.zoom__value`) | 28% … 400% | `min-width: 44px`, `font-variant-numeric: tabular-nums` | Compliant |
+| Slider readouts (`.slider-row__value`) | Percentages, px gaps, line-height | `min-width: 48px`, tabular numerals | Compliant |
+| Text-size steppers (`.text-size-stepper output`) | 60% … 160% | Fixed `width: 42px`, tabular numerals | Compliant |
+| Export option list (`.export-option`) | Radio selected state | Fixed-width menu; active state changes colour/radio only; becomes a full-width sheet on mobile | Compliant |
+| Template / layout / pattern / border cards | Selected state | Active state changes border/shadow only | Compliant |
+| Info tabs (`.info-tabs` / `.info-tab`) | Sign-off messages / Recipients, EN + KM, active state | Equal grid tracks, 38px height, constant font weight | Compliant |
 | Info directory counter (`.info-directory__count`) | `1 / 24` … `24 / 24` | Minimum width with tabular numerals | Compliant |
-| Info add button (`.info-toolbar .btn`) | `Add sign-off` ↔ `Add recipient`, EN + KM | Reserved 10.5rem desktop and 8.5rem phone tracks, 44px height | Compliant |
-| Info search (`.info-search`) | Tab-specific placeholder and optional clear button | Fixed grid track and an inset slot for the clear button | Compliant |
+| Info add button (`.info-toolbar .btn--primary`) | `Add sign-off` ↔ `Add recipient`, EN + KM | Reserved `10.5rem` desktop track; becomes a fixed 56px round FAB on mobile | Compliant |
+| Info search (`.info-search`) | Tab-specific placeholder and optional clear button | Fixed grid track; icon stays in flow; clear button has a reserved 30px slot | Compliant |
 
 ### Anti-patterns
 
