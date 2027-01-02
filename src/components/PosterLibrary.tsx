@@ -13,6 +13,7 @@ import {
   PenLine,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   Upload,
   Users,
@@ -129,10 +130,14 @@ export function PosterLibrary({
   const [styleFilter, setStyleFilter] = useState('all');
   const [formatFilter, setFormatFilter] = useState('all');
   const [sort, setSort] = useState<SortId>('current');
-  const [view, setView] = useState<ViewMode>('grid');
+  const [view, setView] = useState<ViewMode>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 980px)').matches ? 'list' : 'grid',
+  );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const lastSelectedIndexRef = useRef<number | null>(null);
 
@@ -222,17 +227,28 @@ export function PosterLibrary({
   }, [actionsOpen]);
 
   useEffect(() => {
+    if (!filtersOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFiltersOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filtersOpen]);
+
+  useEffect(() => {
     if (selectedIds.size === 0 || deleteIds) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setSelectedIds(new Set());
       lastSelectedIndexRef.current = null;
+      setSelectionMode(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedIds.size, deleteIds]);
 
   const selectedCount = selectedIds.size;
+  const selectionActive = selectionMode || selectedCount > 0;
   const visibleSelectedCount = filteredInstances.filter((instance) => selectedIds.has(instance.id)).length;
   const hiddenSelectedCount = selectedCount - visibleSelectedCount;
   const allVisibleSelected =
@@ -243,6 +259,8 @@ export function PosterLibrary({
     : [];
   const canDeleteSelection = selectedCount > 0 && selectedCount < instances.length;
   const hasFilters = query.trim() !== '' || styleFilter !== 'all' || formatFilter !== 'all';
+  const activeFilterCount =
+    Number(styleFilter !== 'all') + Number(formatFilter !== 'all') + Number(sort !== 'current');
 
   const toggleSelected = (id: string, range = false) => {
     const index = filteredInstances.findIndex((instance) => instance.id === id);
@@ -282,6 +300,12 @@ export function PosterLibrary({
     lastSelectedIndexRef.current = null;
   };
 
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    lastSelectedIndexRef.current = null;
+    setSelectionMode(false);
+  };
+
   const resetFilters = () => {
     setQuery('');
     setStyleFilter('all');
@@ -296,15 +320,15 @@ export function PosterLibrary({
       for (const id of deleteIds) next.delete(id);
       return next;
     });
+    setSelectionMode(false);
     setDeleteIds(null);
   };
 
   return (
-    <main className="library">
+    <main className={`library${selectionActive ? ' is-selecting' : ''}`}>
       <div className="library__inner">
         <header className="library__hero">
           <div className="library__hero-copy">
-            <p className="library__kicker">{t('Khmer wishing studio')}</p>
             <h1 className="library__title">{t('Your posters')}</h1>
             <p className="library__sub">
               {t('Personal words, thoughtfully set. Open a design to refine its message, portrait and ceremonial details.')}
@@ -328,7 +352,15 @@ export function PosterLibrary({
                 <MoreHorizontal size={18} />
               </button>
               {actionsOpen ? (
-                <div className="library__more-menu" role="menu" aria-label={t('More actions')}>
+                <>
+                  <div className="sheet-backdrop library__more-backdrop" onClick={() => setActionsOpen(false)} aria-hidden="true" />
+                  <div className="library__more-menu" role="menu" aria-label={t('More actions')}>
+                    <div className="library__more-sheet-head">
+                      <strong>{t('More actions')}</strong>
+                      <button type="button" className="icon-btn" onClick={() => setActionsOpen(false)} aria-label={t('Close')}>
+                        <X size={16} />
+                      </button>
+                    </div>
                   <button
                     type="button"
                     role="menuitem"
@@ -390,20 +422,14 @@ export function PosterLibrary({
                     <span className="library__more-icon"><Upload size={16} /></span>
                     {t('Import project')}
                   </button>
-                </div>
+                  </div>
+                </>
               ) : null}
             </div>
           </div>
         </header>
 
         <section className="library__collection" aria-label={t('Saved designs')}>
-          <div className="library__collection-head">
-            <div>
-              <h2>{t('Saved designs')}</h2>
-              <span>{t(instances.length === 1 ? '{count} poster' : '{count} posters', { count: instances.length })}</span>
-            </div>
-          </div>
-
           <div className="library__toolbar">
             <label className="library__search">
               <Search size={16} aria-hidden="true" />
@@ -420,6 +446,20 @@ export function PosterLibrary({
                 </button>
               ) : null}
             </label>
+
+            <button
+              type="button"
+              className={`library__filter-toggle${filtersOpen ? ' is-open' : ''}${activeFilterCount > 0 ? ' has-filters' : ''}`}
+              onClick={() => setFiltersOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={filtersOpen}
+              aria-label={t('Filters')}
+              title={t('Filters')}
+            >
+              <SlidersHorizontal size={18} aria-hidden="true" />
+              <span>{t('Filters')}</span>
+              {activeFilterCount > 0 ? <b>{activeFilterCount}</b> : null}
+            </button>
 
             <div className="library__filters">
               <div className="library__select">
@@ -488,18 +528,40 @@ export function PosterLibrary({
             </div>
           </div>
 
-          <div className="library__results-bar">
-            <span>{t('Showing {count} of {total}', { count: filteredInstances.length, total: instances.length })}</span>
-            {filteredInstances.length > 0 ? (
-              <label className="library__select-all">
-                <input
-                  ref={(input) => { if (input) input.indeterminate = someVisibleSelected; }}
-                  type="checkbox"
-                  checked={allVisibleSelected}
-                  onChange={toggleVisibleSelected}
-                />
-                {t('Select all visible')}
-              </label>
+          <div className={`library__results-bar${selectionActive ? ' is-selecting' : ''}`}>
+            <div className="library__results-normal">
+              <span>{t('Showing {count} of {total}', { count: filteredInstances.length, total: instances.length })}</span>
+              {filteredInstances.length > 0 ? (
+                <div className="library__results-tools">
+                  <label className="library__select-all">
+                    <input
+                      ref={(input) => { if (input) input.indeterminate = someVisibleSelected; }}
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleVisibleSelected}
+                    />
+                    {t('Select all visible')}
+                  </label>
+                  <button type="button" className="text-link library__select-mode" onClick={() => setSelectionMode(true)}>
+                    {t('Select')}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+            {selectionActive ? (
+              <div className="library__selection-head">
+                <strong>{selectedCount > 0 ? t('{count} selected', { count: selectedCount }) : t('Select posters')}</strong>
+                <div className="library__selection-tools">
+                  {filteredInstances.length > 0 ? (
+                    <button type="button" className="text-link" onClick={toggleVisibleSelected}>
+                      {allVisibleSelected ? t('Deselect all') : t('Select all')}
+                    </button>
+                  ) : null}
+                  <button type="button" className="btn btn--sm btn--soft" onClick={clearSelection}>
+                    {t('Done')}
+                  </button>
+                </div>
+              </div>
             ) : null}
           </div>
 
@@ -508,12 +570,12 @@ export function PosterLibrary({
               <div className="library__bulkbar-copy">
                 <strong>{t('{count} selected', { count: selectedCount })}</strong>
                 {hiddenSelectedCount > 0 ? <span className="library__bulkbar-hidden">{t('{count} hidden', { count: hiddenSelectedCount })}</span> : null}
-                <button type="button" className="text-link" onClick={() => { setSelectedIds(new Set()); lastSelectedIndexRef.current = null; }}>
+                <button type="button" className="text-link" onClick={clearSelection}>
                   {t('Clear selection')}
                 </button>
               </div>
               <div className="library__bulkbar-actions">
-                <button type="button" className="btn btn--soft btn--sm" onClick={() => { onDuplicate([...selectedIds]); setSelectedIds(new Set()); lastSelectedIndexRef.current = null; }}>
+                <button type="button" className="btn btn--soft btn--sm" onClick={() => { onDuplicate([...selectedIds]); clearSelection(); }}>
                   <Copy size={14} />
                   {t('Duplicate selected')}
                 </button>
@@ -538,9 +600,12 @@ export function PosterLibrary({
                 const isCurrent = instance.id === activeId;
                 const isRenaming = renamingId === instance.id;
                 const isSelected = selectedIds.has(instance.id);
+                const template = TEMPLATES[poster.template];
+                const artboard = ARTBOARDS[poster.format] ?? ARTBOARDS.print;
 
                 return (
-                  <article key={instance.id} className={`poster-card ${isCurrent ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${selectedCount > 0 ? 'is-selecting' : ''}`}>
+                  <article key={instance.id} className={`poster-card ${isCurrent ? 'is-current' : ''} ${isSelected ? 'is-selected' : ''} ${selectionActive ? 'is-selecting' : ''}`}>
+                    {isCurrent ? <span className="poster-card__now">{t('Now showing')}</span> : null}
                     <label className="poster-card__select" title={t('Select {name}', { name: instance.name })}>
                       <input
                         type="checkbox"
@@ -553,16 +618,16 @@ export function PosterLibrary({
                       type="button"
                       className="poster-card__preview"
                       onClick={(event) => {
-                        if (selectedCount > 0) toggleSelected(instance.id, event.shiftKey);
+                        if (selectionActive) toggleSelected(instance.id, event.shiftKey);
                         else onOpen(instance.id);
                       }}
-                      aria-label={selectedCount > 0 ? t('Select {name}', { name: instance.name }) : t('Edit {name}', { name: instance.name })}
+                      aria-label={selectionActive ? t('Select {name}', { name: instance.name }) : t('Edit {name}', { name: instance.name })}
                     >
                       <PosterThumb poster={poster} />
                       <span className="poster-card__overlay">
                         <span className="poster-card__open">
-                          {selectedCount > 0 ? <Check size={13} /> : <Pencil size={13} />}
-                          {selectedCount > 0 ? (isSelected ? t('Selected') : t('Select poster')) : t('Edit poster')}
+                          {selectionActive ? <Check size={13} /> : <Pencil size={13} />}
+                          {selectionActive ? (isSelected ? t('Selected') : t('Select poster')) : t('Edit poster')}
                         </span>
                       </span>
                     </button>
@@ -606,6 +671,10 @@ export function PosterLibrary({
                         )}
                       </div>
 
+                      <div className="poster-card__meta">
+                        <span>{isKm ? template.khmerName : template.name}</span>
+                        <b>{artboard.ratio}</b>
+                      </div>
                       <div className="poster-card__actions">
                         <button type="button" className="btn btn--primary btn--sm" onClick={() => onOpen(instance.id)}>
                           <Pencil size={12} />
@@ -636,7 +705,7 @@ export function PosterLibrary({
                   </article>
                 );
               })}
-              {selectedCount === 0 && !hasFilters && instances.length < MAX_INSTANCES ? (
+              {!selectionActive && !hasFilters && instances.length < MAX_INSTANCES ? (
                 <button type="button" className="library-create" onClick={onNew}>
                   <span className="library-create__icon"><Plus size={22} /></span>
                   <strong>{t('Create another poster')}</strong>
@@ -657,6 +726,102 @@ export function PosterLibrary({
 
         </section>
       </div>
+
+      {filtersOpen ? (
+        <>
+          <div className="sheet-backdrop library__filters-backdrop" onClick={() => setFiltersOpen(false)} aria-hidden="true" />
+          <section className="library__filters-sheet" role="dialog" aria-modal="true" aria-labelledby="library-filters-title">
+            <header className="library__filters-sheet-head">
+              <strong id="library-filters-title">{t('Filter & view')}</strong>
+              <button type="button" className="icon-btn" onClick={() => setFiltersOpen(false)} aria-label={t('Close')}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="library__filters-sheet-body">
+              <label className="library__sheet-field">
+                <span>{t('Style')}</span>
+                <Select
+                  value={styleFilter}
+                  ariaLabel={t('Filter by style')}
+                  onChange={setStyleFilter}
+                  options={[
+                    { value: 'all', label: t('All styles') },
+                    ...(Object.keys(TEMPLATES) as Array<keyof typeof TEMPLATES>).map((id) => ({
+                      value: id,
+                      label: isKm ? TEMPLATES[id].khmerName : TEMPLATES[id].name,
+                    })),
+                  ]}
+                />
+              </label>
+              <label className="library__sheet-field">
+                <span>{t('Format')}</span>
+                <Select
+                  value={formatFilter}
+                  ariaLabel={t('Filter by format')}
+                  onChange={setFormatFilter}
+                  options={[
+                    { value: 'all', label: t('All formats') },
+                    ...ARTBOARD_IDS.map((id) => ({
+                      value: id,
+                      label: `${t(ARTBOARDS[id].label)} · ${ARTBOARDS[id].ratio}`,
+                    })),
+                  ]}
+                />
+              </label>
+              <label className="library__sheet-field">
+                <span>{t('Sort')}</span>
+                <Select
+                  value={sort}
+                  ariaLabel={t('Sort posters')}
+                  onChange={(value) => setSort(value as SortId)}
+                  options={[
+                    { value: 'current', label: t('Current first') },
+                    { value: 'name-asc', label: t('Name A–Z') },
+                    { value: 'name-desc', label: t('Name Z–A') },
+                    { value: 'style', label: t('Style') },
+                    { value: 'format', label: t('Format') },
+                  ]}
+                />
+              </label>
+              <div className="library__sheet-field">
+                <span>{t('View')}</span>
+                <div className="library__view-toggle" role="group" aria-label={t('View')}>
+                  <button
+                    type="button"
+                    className={view === 'grid' ? 'is-active' : ''}
+                    aria-label={t('Grid view')}
+                    aria-pressed={view === 'grid'}
+                    onClick={() => setView('grid')}
+                  >
+                    <LayoutGrid size={17} />
+                    {t('Grid')}
+                  </button>
+                  <button
+                    type="button"
+                    className={view === 'list' ? 'is-active' : ''}
+                    aria-label={t('List view')}
+                    aria-pressed={view === 'list'}
+                    onClick={() => setView('list')}
+                  >
+                    <List size={18} />
+                    {t('List')}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <footer className="library__filters-sheet-foot">
+              {hasFilters || activeFilterCount > 0 ? (
+                <button type="button" className="btn btn--soft" onClick={resetFilters}>
+                  {t('Reset filters')}
+                </button>
+              ) : null}
+              <button type="button" className="btn btn--primary" onClick={() => setFiltersOpen(false)}>
+                {t('Show {count} posters', { count: filteredInstances.length })}
+              </button>
+            </footer>
+          </section>
+        </>
+      ) : null}
 
       {deleteIds ? (
         <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteIds(null); }}>

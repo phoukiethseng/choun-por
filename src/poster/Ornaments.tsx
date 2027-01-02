@@ -1153,15 +1153,15 @@ export function RoseArches({
 export function BrandMark({ className = '' }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
-      <rect width="48" height="48" rx="13" fill="#0F2C26" />
-      <rect x="1" y="1" width="46" height="46" rx="12" fill="none" stroke="#D7AE5B" strokeOpacity="0.55" />
+      <rect width="48" height="48" rx="13" fill="#173E66" />
+      <rect x="1" y="1" width="46" height="46" rx="12" fill="none" stroke="#E8A72B" strokeOpacity="0.8" />
       <g transform="translate(24 24)">
-        <path d="M0 -17 C6 -10 7 -5 0 1 C-7 -5 -6 -10 0 -17 Z" fill="#F3CF7A" />
-        <path d="M0 17 C-6 10 -7 5 0 -1 C7 5 6 10 0 17 Z" fill="#D9A441" />
-        <path d="M-17 0 C-10 -6 -5 -7 1 0 C-5 7 -10 6 -17 0 Z" fill="#E7B956" />
-        <path d="M17 0 C10 6 5 7 -1 0 C5 -7 10 -6 17 0 Z" fill="#F3CF7A" />
-        <circle r="3.4" fill="#FFF6D9" />
-        <circle r="1.5" fill="#0F2C26" />
+        <path d="M0 -17 C6 -10 7 -5 0 1 C-7 -5 -6 -10 0 -17 Z" fill="#FFF8E8" />
+        <path d="M0 17 C-6 10 -7 5 0 -1 C7 5 6 10 0 17 Z" fill="#E8A72B" />
+        <path d="M-17 0 C-10 -6 -5 -7 1 0 C-5 7 -10 6 -17 0 Z" fill="#F3C96A" />
+        <path d="M17 0 C10 6 5 7 -1 0 C5 -7 10 -6 17 0 Z" fill="#FFF8E8" />
+        <circle r="3.4" fill="#D8472F" />
+        <circle r="1.5" fill="#FFF8E8" />
       </g>
     </svg>
   );

@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { ChevronRight, Code2, Download, FileText, Info, RefreshCw, Scale } from 'lucide-react';
+import { ChevronRight, Code2, Download, FileText, Info, Languages, Play, RefreshCw, Scale, SlidersHorizontal } from 'lucide-react';
 import type { useAppUpdates } from '../hooks/useAppUpdates';
 import { useI18n } from '../lib/i18n';
 import { isAndroid, isDesktop } from '../platform';
 import { ABOUT_LINKS } from '../shared/desktop-rpc';
 import { APP_VERSION } from './AppVersion';
 
-export type AppSettingsSection = 'about' | 'updates';
+export type AppSettingsSection = 'general' | 'updates' | 'about';
 
 type Props = {
   section: AppSettingsSection;
   onSectionChange: (section: AppSettingsSection) => void;
   updates: ReturnType<typeof useAppUpdates>;
+  playMotionDefault: boolean;
+  onPlayMotionDefaultChange: (enabled: boolean) => void;
 };
 
 const aboutLinks = [
@@ -20,8 +22,8 @@ const aboutLinks = [
   { key: 'notices', label: 'Third-party notices', icon: FileText },
 ] as const;
 
-export function AppSettingsPage({ section, onSectionChange, updates }: Props) {
-  const { t } = useI18n();
+export function AppSettingsPage({ section, onSectionChange, updates, playMotionDefault, onPlayMotionDefaultChange }: Props) {
+  const { t, lang, setLang } = useI18n();
   const heading = useRef<HTMLHeadingElement>(null);
   const [linkError, setLinkError] = useState(false);
   const { state, action, notice, automatic, saving } = updates;
@@ -29,8 +31,15 @@ export function AppSettingsPage({ section, onSectionChange, updates }: Props) {
   const busy = action !== null || phase === 'checking' || phase === 'downloading' || phase === 'applying';
   const hasUpdate = phase === 'available' || phase === 'ready';
   const canCheck = (isAndroid || isDesktop) && phase !== 'unsupported';
+  const isGeneral = section === 'general';
   const isAbout = section === 'about';
   const version = (isAbout ? APP_VERSION : state.currentVersion) || APP_VERSION;
+  const headingTitle = isGeneral ? t('General') : isAbout ? t('About Choun Por') : t('Updates');
+  const headingSub = isGeneral
+    ? t('Language and motion preferences')
+    : isAbout
+      ? t('Khmer Wishing Studio')
+      : t('Installed version');
 
   useEffect(() => { heading.current?.focus(); }, []);
 
@@ -72,29 +81,81 @@ export function AppSettingsPage({ section, onSectionChange, updates }: Props) {
     <main className="info-page app-settings">
       <div className="info-page__inner app-settings__inner">
         <nav className="tabs app-settings__nav" aria-label={t('App settings')}>
+          <button type="button" className={`tab${isGeneral ? ' is-active' : ''}`} aria-pressed={isGeneral} onClick={() => onSectionChange('general')}>
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            {t('General')}
+          </button>
+          <button type="button" className={`tab${section === 'updates' ? ' is-active' : ''}`} aria-pressed={section === 'updates'} onClick={() => onSectionChange('updates')}>
+            <RefreshCw size={16} aria-hidden="true" />
+            {t('Updates')}
+          </button>
           <button type="button" className={`tab${isAbout ? ' is-active' : ''}`} aria-pressed={isAbout} onClick={() => onSectionChange('about')}>
             <Info size={16} aria-hidden="true" />
             {t('About')}
-          </button>
-          <button type="button" className={`tab${isAbout ? '' : ' is-active'}`} aria-pressed={!isAbout} onClick={() => onSectionChange('updates')}>
-            <RefreshCw size={16} aria-hidden="true" />
-            {t('Updates')}
           </button>
         </nav>
         <section className="control-group-item is-active" aria-labelledby="app-settings-heading">
           <header className="control-group is-active app-settings__heading">
             <span className="control-group__icon">
-              {isAbout ? <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="32" height="32" alt="" />
-                : <Download size={19} aria-hidden="true" />}
+              {isGeneral ? <SlidersHorizontal size={19} aria-hidden="true" />
+                : isAbout ? <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="32" height="32" alt="" />
+                  : <Download size={19} aria-hidden="true" />}
             </span>
             <div className="control-group__copy">
-              <h1 id="app-settings-heading" ref={heading} tabIndex={-1}>{t(isAbout ? 'About Choun Por' : 'Updates')}</h1>
-              <p>{t(isAbout ? 'Khmer Wishing Studio' : 'Installed version')}</p>
+              <h1 id="app-settings-heading" ref={heading} tabIndex={-1}>{headingTitle}</h1>
+              <p>{headingSub}</p>
             </div>
-            <bdi className="control-group__count app-settings__version">v{version}</bdi>
+            {!isGeneral ? <bdi className="control-group__count app-settings__version">v{version}</bdi> : null}
           </header>
           <div className="control-group-panel app-settings__panel">
-            {isAbout ? (
+            {isGeneral ? (
+              <>
+                <div className="app-settings__group">
+                  <div className="app-settings__group-head">
+                    <strong>{t('Language')}</strong>
+                    <span>{t('Choose the language for the app interface. Poster content is not translated.')}</span>
+                  </div>
+                  <div className="app-settings__segmented" role="radiogroup" aria-label={t('Language')}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={lang === 'en'}
+                      className={lang === 'en' ? 'is-active' : ''}
+                      onClick={() => setLang('en')}
+                    >
+                      <Languages size={16} aria-hidden="true" />
+                      English
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={lang === 'km'}
+                      className={lang === 'km' ? 'is-active' : ''}
+                      onClick={() => setLang('km')}
+                    >
+                      <Languages size={16} aria-hidden="true" />
+                      ខ្មែរ
+                    </button>
+                  </div>
+                </div>
+                <label className="app-settings__preference app-settings__row">
+                  <span className="content-tool__icon"><Play size={17} aria-hidden="true" /></span>
+                  <span className="app-settings__preference-copy">
+                    <strong>{t('Play animations by default')}</strong>
+                    <span id="play-motion-description">{t('Start animated posters playing when you open the editor. You can still pause them from the preview controls.')}</span>
+                  </span>
+                  <input
+                    className="app-settings__switch"
+                    type="checkbox"
+                    role="switch"
+                    aria-label={t('Play animations by default')}
+                    aria-describedby="play-motion-description"
+                    checked={playMotionDefault}
+                    onChange={(event) => onPlayMotionDefaultChange(event.target.checked)}
+                  />
+                </label>
+              </>
+            ) : isAbout ? (
               <p className="app-settings__credit">{t('Created by Phou Kiethseng. Released under the GNU AGPL v3.0.')}</p>
             ) : (
               <div className="app-settings__row">
@@ -122,7 +183,7 @@ export function AppSettingsPage({ section, onSectionChange, updates }: Props) {
                 ) : null}
               </div>
             )}
-            {!isAbout && feedback ? (
+            {!isAbout && !isGeneral && feedback ? (
               <p className={`app-settings__feedback${notice?.endsWith('error') ? ' app-settings__error' : ''}`} role="status">{feedback}</p>
             ) : null}
           </div>

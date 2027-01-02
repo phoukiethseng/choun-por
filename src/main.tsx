@@ -3,9 +3,14 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { I18nProvider } from './lib/i18n';
 import { isAndroid, isDesktop } from './platform';
+import { installSliderThumbGuard } from './lib/sliderThumbGuard';
+import { installOverlayScrollbars } from './lib/overlayScrollbar';
 import './styles.css';
+import './cinema.css';
 
 if (isDesktop) document.documentElement.classList.add('platform-desktop');
+installSliderThumbGuard();
+installOverlayScrollbars();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
