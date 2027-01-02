@@ -28,7 +28,10 @@
   --shadow-md: 0 12px 26px -16px rgba(23, 60, 58, 0.55);
   --shadow-lg: 0 20px 38px -20px rgba(23, 60, 58, 0.55);
   --shadow-danger: 0 8px 18px -10px rgba(158, 63, 53, 0.55);
-  --ease-step: steps(2, end);
+  /* Smooth UI easing. The old two-frame staircase (steps(2, end)) read as jank
+     on sheets, menus and button presses. */
+  --ease-step: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-sheet: cubic-bezier(0.22, 0.82, 0.32, 1);
 }
 
 html,
@@ -711,7 +714,7 @@ button.app-version:hover {
   white-space: nowrap;
   cursor: pointer;
   box-shadow: none;
-  transition: transform 90ms var(--ease-step), box-shadow 90ms var(--ease-step), background 90ms linear;
+  transition: transform 130ms var(--ease-step), box-shadow 130ms var(--ease-step), background 90ms linear;
 }
 
 .btn:hover:not(:disabled) {
@@ -1449,7 +1452,7 @@ input[type='checkbox']:indeterminate::before {
   border-radius: 14px;
   background: var(--paper);
   box-shadow: var(--shadow-sm);
-  transition: transform 90ms var(--ease-step), box-shadow 90ms var(--ease-step), border-color 90ms linear;
+  transition: transform 130ms var(--ease-step), box-shadow 130ms var(--ease-step), border-color 90ms linear;
 }
 
 .poster-card:hover {
@@ -2556,7 +2559,7 @@ input[type='checkbox']:indeterminate::before {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  animation: cinemaStep 90ms var(--ease-step);
+  animation: cinemaStep 140ms var(--ease-step);
 }
 
 .control-group-nested__inner {
@@ -3047,7 +3050,7 @@ input[type='checkbox']:indeterminate::before {
   height: 17px;
   border-radius: 50%;
   background: var(--cobalt);
-  transition: transform 90ms var(--ease-step);
+  transition: transform 130ms var(--ease-step);
 }
 
 .switch.is-on {
@@ -3639,6 +3642,14 @@ input[type='checkbox']:indeterminate::before {
   box-shadow: var(--shadow-md);
 }
 
+/* Sign-off cards are text cards: keep their copy left-aligned and full width.
+   Without this, `.info-record`'s centred column alignment narrows short
+   sign-offs and centres them, leaving a blank gutter on the left. */
+.info-record--signoff {
+  align-items: stretch;
+  text-align: left;
+}
+
 .info-record__portrait {
   width: 58px;
   height: 58px;
@@ -4175,7 +4186,7 @@ input[type='checkbox']:indeterminate::before {
   border-radius: 50%;
   background: var(--cobalt);
   transform: translateX(0);
-  transition: transform 90ms var(--ease-step);
+  transition: transform 130ms var(--ease-step);
 }
 
 .app-settings input.app-settings__switch:checked {
@@ -4267,7 +4278,7 @@ input[type='checkbox']:indeterminate::before {
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 24px 44px -18px rgba(19, 45, 42, 0.55);
-  animation: cinemaStep 90ms var(--ease-step);
+  animation: cinemaStep 140ms var(--ease-step);
   max-height: min(78vh, 680px);
   overflow-y: auto;
 }
@@ -5473,7 +5484,8 @@ input[type='checkbox']:indeterminate::before {
     border-radius: 20px 20px 0 0;
     background: var(--paper);
     box-shadow: 0 -18px 44px -18px rgba(0, 0, 0, 0.55);
-    animation: cinemaSheetUp 180ms var(--ease-step);
+    animation: cinemaSheetUp 260ms var(--ease-sheet);
+    will-change: transform;
   }
 
   .library__more-sheet-head {
@@ -5589,7 +5601,8 @@ input[type='checkbox']:indeterminate::before {
     border-radius: 20px 20px 0 0;
     background: var(--paper);
     box-shadow: 0 -18px 44px -18px rgba(0, 0, 0, 0.55);
-    animation: cinemaSheetUp 180ms var(--ease-step);
+    animation: cinemaSheetUp 260ms var(--ease-sheet);
+    will-change: transform;
   }
 
   .library__filters-sheet-head {
@@ -5973,8 +5986,8 @@ input[type='checkbox']:indeterminate::before {
     border-radius: 20px 20px 0 0;
     background: var(--paper);
     box-shadow: 0 -18px 44px -18px rgba(19, 45, 42, 0.65);
-    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), height 280ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform, height;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
   }
 
   .workspace.is-sheet-collapsed .panel {
@@ -5983,7 +5996,6 @@ input[type='checkbox']:indeterminate::before {
     visibility: hidden;
     transition:
       transform 240ms cubic-bezier(0.4, 0, 0.2, 1),
-      height 240ms cubic-bezier(0.4, 0, 0.2, 1),
       visibility 0s linear 240ms;
   }
 
@@ -6288,7 +6300,8 @@ input[type='checkbox']:indeterminate::before {
     border-radius: 20px 20px 0 0;
     background: var(--paper);
     box-shadow: 0 -18px 44px -18px rgba(0, 0, 0, 0.55);
-    animation: cinemaSheetUp 180ms var(--ease-step);
+    animation: cinemaSheetUp 260ms var(--ease-sheet);
+    will-change: transform;
   }
 
   .export__sheet-head {
@@ -6328,7 +6341,8 @@ input[type='checkbox']:indeterminate::before {
     border-bottom: 0;
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -20px 48px -18px rgba(0, 0, 0, 0.6);
-    animation: cinemaSheetUp 180ms var(--ease-step);
+    animation: cinemaSheetUp 260ms var(--ease-sheet);
+    will-change: transform;
   }
 
   .quickstart-modal,
@@ -6607,7 +6621,9 @@ input[type='checkbox']:indeterminate::before {
   .export__menu,
   .modal,
   .library__more-menu,
-  .editor-dock__export .export__menu {
+  .library__filters-sheet,
+  .editor-dock__export .export__menu,
+  .sheet-backdrop {
     animation: none;
   }
 

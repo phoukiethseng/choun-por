@@ -12,6 +12,31 @@
 export const isDesktop = import.meta.env.VITE_PLATFORM === 'desktop';
 export const isAndroid = import.meta.env.MODE === 'android';
 
+/**
+ * Which UI shell to render. Platform decides the shell, not the window width:
+ * the Android app always gets the mobile shell (including tablets, which the
+ * shell constrains to a readable column), the desktop app always gets the
+ * desktop shell, and browsers get the mobile shell only on coarse-pointer
+ * phone-sized viewports. `?ui=mobile` / `?ui=desktop` overrides for development.
+ */
+function readUiOverride(): 'mobile' | 'desktop' | null {
+  if (typeof window === 'undefined') return null;
+  const value = new URLSearchParams(window.location.search).get('ui');
+  return value === 'mobile' || value === 'desktop' ? value : null;
+}
+
+export const isMobileShell = (() => {
+  const override = readUiOverride();
+  if (override) return override === 'mobile';
+  if (isDesktop) return false;
+  if (isAndroid) return true;
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(pointer: coarse)').matches &&
+    window.matchMedia('(max-width: 980px)').matches
+  );
+})();
+
 export interface SaveResult {
   filename: string;
   /** Absolute path written on desktop; undefined in the browser. */
@@ -45,6 +70,40 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveResult
   }
   downloadInBrowser(blob, filename);
   return { filename };
+}
+
+export type ShareResult = 'shared' | 'saved' | 'canceled';
+
+/**
+ * Hand an exported file to the OS share sheet. Android uses the native Share
+ * plugin; browsers with file sharing use the Web Share API; everywhere else
+ * falls back to saving the file.
+ */
+export async function shareBlob(blob: Blob, filename: string): Promise<ShareResult> {
+  if (isAndroid) {
+    const { shareBlobAndroid } = await import('./android');
+    return shareBlobAndroid(blob, filename);
+  }
+  if (
+    !isDesktop &&
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function' &&
+    typeof File !== 'undefined'
+  ) {
+    const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+    const data: ShareData = { files: [file], title: filename };
+    if (!navigator.canShare || navigator.canShare(data)) {
+      try {
+        await navigator.share(data);
+        return 'shared';
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return 'canceled';
+        // Other share failures fall back to saving the file.
+      }
+    }
+  }
+  const saved = await saveBlob(blob, filename);
+  return saved.canceled ? 'canceled' : 'saved';
 }
 
 /* ------------------------- desktop window chrome ------------------------- */
