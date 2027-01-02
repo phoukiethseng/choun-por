@@ -9,7 +9,15 @@ on:
       - 'public/favicon.svg'
       - 'public/icons/**'
       - 'public/fonts/**'
+      - 'public/images/sample-portrait.svg'
       - 'scripts/build-pages.mjs'
+      - 'src/landing/**'
+      - 'src/poster/**'
+      - 'src/data/presets.ts'
+      - 'src/styles.css'
+      - 'vite.landing.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/deploy-landing.yml'
   workflow_dispatch:
 
@@ -31,6 +39,9 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Install landing build dependencies
+        run: npm ci --ignore-scripts
 
       - name: Build landing page
         run: node scripts/build-pages.mjs
