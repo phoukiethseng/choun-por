@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "src/**/*.ts",
+      "src/**/*.tsx",
+      "desktop/**/*.ts",
+      "scripts/**/*.mjs",
+      "site/**/*.js",
+      "e2e/**/*.ts",
+      "playwright.config.ts",
+      "vite.config.ts",
+      "vite.landing.config.ts",
+      "capacitor.config.ts",
+      "electrobun.config.ts",
+      "hutch.config.ts"
+    ]
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": { "preset": "recommended" },
+      "suspicious": {
+        "preset": "recommended",
+        "noControlCharactersInRegex": "off",
+        "noDuplicateProperties": "off"
+      }
+    }
+  }
+}

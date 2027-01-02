@@ -8,6 +8,8 @@
     "postinstall": "bun scripts/hutch.mjs ensure || node scripts/hutch.mjs ensure",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "lint": "biome lint .",
+    "test:e2e": "playwright test",
     "preview": "vite preview",
     "pages:build": "node scripts/build-pages.mjs",
     "android:sync": "tsc -b && vite build --mode android --base / && cap sync android",
@@ -33,7 +35,9 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@capacitor/cli": "8.7.2",
+    "@playwright/test": "1.66.1",
     "@types/bun": "^1.5.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

@@ -22,7 +22,6 @@ import {
   Pause,
   Play,
   Redo2,
-  RotateCcw,
   Share2,
   Trash2,
   Type,
@@ -71,7 +70,6 @@ import {
   usePosterExport,
   type ExportArtifact,
   type ExportScale,
-  type ImageFormat,
 } from '../../hooks/usePosterExport';
 import { useBackHandler } from '../../lib/backButton';
 import { prepareLogo, preparePortrait } from '../../lib/images';

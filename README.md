@@ -117,6 +117,7 @@ desktop/          Electrobun Bun main process and SQLite workspace helpers
 public/           self-hosted fonts, PWA icons/manifest and offline service worker
 site/             GitHub Pages landing page (HTML/CSS/JS); its live poster island is built from src/landing/ into _site/
 scripts/          Hutch helper, version check/bump, service-worker stamping and Pages build
+e2e/              Playwright end-to-end tests for the desktop and mobile shells
 src/              React app: components, data registries, hooks, lib, poster renderer, platform bridge
 docs/             user guide, release procedure, design/research notes and preview images
 electrobun.config.ts, hutch.config.ts, vite.config.ts
@@ -126,7 +127,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#project-structure) for the file-by-file ma
 
 ## CI/CD and releases
 
-- **CI** (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: version sync check, web/PWA build and desktop builds on Windows, macOS and Linux.
+- **CI** (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`: version sync check, web/PWA build and lint on every run. Playwright E2E tests run on `main` pushes and manual runs when app paths change; landing, Android and desktop builds run only when relevant paths change (or on manual runs).
 - **Landing deploy** (`.github/workflows/deploy-landing.yml`) publishes the project page to GitHub Pages when landing files change on `main`, or when run manually.
 - **Release** (`.github/workflows/release.yml`) publishes the Windows installer, macOS DMG, Linux setup archive, signed Android APK, and `SHA256SUMS.txt`, and maintains the desktop and Android update feeds. Tags containing `-` (for example `v1.0.0-beta.1`) build the desktop canary channel and publish a pre-release.
 

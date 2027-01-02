@@ -118,7 +118,7 @@ function GoldStops({ id, stops, x1 = '0', y1 = '0', x2 = '1', y2 = '1' }: { id: 
 /*  Gold kbach corner ornament (top-left orientation, 280 × 280)      */
 /* ------------------------------------------------------------------ */
 
-function CornerArm({ gold, gold2, light, shadow, uid }: { gold: string; gold2: string; light: string; shadow: string; uid: string }) {
+function CornerArm({ gold, gold2, shadow }: { gold: string; gold2: string; shadow: string }) {
   const line = { stroke: shadow, strokeWidth: 1, strokeOpacity: 0.55, strokeLinejoin: 'round' as const };
   return (
     <g>
@@ -204,9 +204,9 @@ export function KbachCorner({
         </filter>
       </defs>
       <g filter={`url(#${blur})`}>
-        <CornerArm gold={gold} gold2={gold2} light={light} shadow={shadow} uid={raw} />
+        <CornerArm gold={gold} gold2={gold2} shadow={shadow} />
         <g transform="matrix(0 1 1 0 0 0)">
-          <CornerArm gold={gold} gold2={gold2} light={light} shadow={shadow} uid={raw} />
+          <CornerArm gold={gold} gold2={gold2} shadow={shadow} />
         </g>
         {/* corner rosette */}
         <g transform="translate(56 56)">

@@ -2,6 +2,7 @@
 set -eu
 
 bash scripts/check-web.sh
+bun run lint
 
 check_desktop=$(git config --type=bool --default=false --get chounpor.checkDesktop)
 if [ "$check_desktop" = true ]; then

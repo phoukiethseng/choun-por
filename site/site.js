@@ -81,10 +81,7 @@ function readLang() {
   return document.documentElement.lang === 'km' ? 'km' : 'en';
 }
 
-let currentLang = readLang();
-
 function applyLanguage(lang) {
-  currentLang = lang;
   document.documentElement.lang = lang;
   document.title =
     lang === 'km' ? 'Choun Por — ស្ទូឌីយោលិខិតជូនពរខ្មែរ' : 'Choun Por — Khmer Wishing Studio';
@@ -188,7 +185,7 @@ if (langToggle) {
     const next = readLang() === 'km' ? 'en' : 'km';
     try {
       localStorage.setItem(STORAGE_KEY, next);
-    } catch (error) {
+    } catch {
       // Ignore blocked storage; the switch still works for this page view.
     }
     applyLanguage(next);
