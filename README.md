@@ -113,7 +113,7 @@ The [user guide](docs/user-guide.md) covers every panel, style preset, typeface,
 .github/          CI, Pages deploy and release workflows; issue templates; funding config
 desktop/          Electrobun Bun main process and SQLite workspace helpers
 public/           self-hosted fonts, PWA icons/manifest and offline service worker
-site/             GitHub Pages landing page (HTML/CSS), copied into _site/ by scripts/build-pages.mjs
+site/             GitHub Pages landing page (HTML/CSS/JS); its live poster island is built from src/landing/ into _site/
 scripts/          Hutch helper, version check/bump, service-worker stamping and Pages build
 src/              React app: components, data registries, hooks, lib, poster renderer, platform bridge
 docs/             user guide, release procedure, design/research notes and preview images

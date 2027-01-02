@@ -9,7 +9,7 @@
     />
     <meta name="author" content="Phou Kiethseng" />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#0F2C26" />
+    <meta name="theme-color" content="#173C3A" />
     <link rel="canonical" href="https://chounpor.kiethseng.dev/" />
     <link rel="sitemap" type="application/xml" href="./sitemap.xml" />
 
@@ -88,35 +88,31 @@
     </script>
     <script>
       try {
+        var params = new URLSearchParams(window.location.search);
+        var queryLang = params.get('lang');
         var savedLang = localStorage.getItem('chounpor-site:lang');
         var initialLang =
-          savedLang === 'km' || savedLang === 'en'
-            ? savedLang
-            : (navigator.language || '').toLowerCase().startsWith('km')
-              ? 'km'
-              : 'en';
+          queryLang === 'km' || queryLang === 'en'
+            ? queryLang
+            : savedLang === 'km' || savedLang === 'en'
+              ? savedLang
+              : (navigator.language || '').toLowerCase().startsWith('km')
+                ? 'km'
+                : 'en';
         document.documentElement.lang = initialLang;
       } catch (error) {}
     </script>
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-    <link rel="preload" href="./assets/library.jpg" as="image" />
-    <link
-      rel="preload"
-      href="./assets/fonts/cormorant-garamond-latin-normal-600.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link
-      rel="preload"
-      href="./assets/fonts/dm-sans-latin-normal-400.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
+    <link rel="preload" href="./assets/fonts/khand-700-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./assets/fonts/public-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./assets/fonts/kantumruy-pro-khmer-normal-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./assets/azure.jpg" as="image" />
+    <link rel="stylesheet" href="./assets/fonts/fonts.css" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./assets/live-stage.css" />
     <script src="./site.js" defer></script>
+    <script type="module" src="./assets/live-stage.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#main" data-i18n="Skip to content">Skip to content</a>
@@ -125,14 +121,14 @@
       <nav class="nav container" aria-label="Primary">
         <a class="brand" href="./" aria-label="Choun Por home">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="34" height="34">
-              <rect width="64" height="64" rx="14" fill="#0F2C26" />
+            <svg viewBox="0 0 64 64" width="36" height="36">
+              <rect width="64" height="64" rx="14" fill="#173C3A" />
               <path d="M32 9c7 7 9 13 0 20-9-7-7-13 0-20Z" fill="#E8B54D" />
               <path d="M32 55c-7-7-9-13 0-20 9 7 7 13 0 20Z" fill="#E8B54D" />
               <path d="M9 32c7-7 13-9 20 0-7 9-13 7-20 0Z" fill="#E8B54D" />
               <path d="M55 32c-7 7-13 9-20 0 7-9 13-7 20 0Z" fill="#E8B54D" />
               <circle cx="32" cy="32" r="5" fill="#FFF3C9" />
-              <circle cx="32" cy="32" r="2.4" fill="#0F2C26" />
+              <circle cx="32" cy="32" r="2.4" fill="#173C3A" />
             </svg>
           </span>
           <span class="brand-text">
@@ -142,34 +138,36 @@
         </a>
 
         <div class="nav-links">
-          <a href="#features" data-i18n="Features">Features</a>
+          <a href="#preview" data-i18n="Try it live">Try it live</a>
+          <a href="#styles" data-i18n="Styles">Styles</a>
+          <a href="#studio" data-i18n="Studio">Studio</a>
           <a href="#download" data-i18n="Download">Download</a>
           <a href="#open-source" data-i18n="Open source">Open source</a>
+        </div>
+
+        <div class="nav-actions">
           <button type="button" class="lang-toggle" id="lang-toggle" aria-label="Switch language">ខ្មែរ</button>
           <a class="nav-github" href="https://github.com/phoukiethseng/choun-por">GitHub <span aria-hidden="true">↗</span></a>
-          <a class="btn btn-small btn-primary" href="#download" data-i18n="Get the app">Get the app</a>
+          <a class="btn btn-primary btn-small" href="#download" data-i18n="Get the app">Get the app</a>
         </div>
       </nav>
     </header>
 
     <main id="main">
-      <section class="hero">
+      <section class="hero" id="preview">
         <div class="container hero-grid">
           <div class="hero-copy">
             <h1>
-              <span data-i18n="Beautiful Khmer wishing posters,">Beautiful Khmer wishing posters,</span>
-              <em data-i18n="made in minutes.">made in minutes.</em>
+              <span data-i18n="Khmer wishing posters,">Khmer wishing posters,</span>
+              <span class="hero-copy__gold" data-i18n="made in minutes.">made in minutes.</span>
             </h1>
-            <p
-              class="lead"
-              data-i18n-html="hero-lead"
-            >Choun Por (<span lang="km">ជូនពរ</span>) helps you design ceremonial posters for New Year, weddings, blessings and every occasion — with Khmer typefaces, rich decorative styles and print-ready exports. Everything stays on your device.</p>
+            <p class="lead" data-i18n-html="hero-lead">Choun Por (<span lang="km">ជូនពរ</span>) helps you design ceremonial posters for New Year, weddings, blessings and every occasion — with Khmer typefaces, rich decorative styles and print-ready exports. Everything stays on your device.</p>
             <div class="hero-actions">
-              <a class="btn btn-primary btn-large" href="https://github.com/phoukiethseng/choun-por/releases/latest">
-                <span data-i18n="Download for Android">Download for Android</span>
+              <a class="btn btn-gold btn-large" href="https://github.com/phoukiethseng/choun-por/releases">
+                <span data-i18n="Download desktop">Download desktop</span>
                 <span aria-hidden="true">→</span>
               </a>
-              <a class="btn btn-ghost btn-large" href="https://github.com/phoukiethseng/choun-por/releases" data-i18n="Download desktop">Download desktop</a>
+              <a class="btn btn-outline-light btn-large" href="https://github.com/phoukiethseng/choun-por/releases/latest" data-i18n="Download for Android">Download for Android</a>
             </div>
             <ul class="hero-points">
               <li data-i18n="Works offline">Works offline</li>
@@ -178,155 +176,187 @@
             </ul>
           </div>
 
-          <div class="hero-visual">
-            <div class="browser-frame">
-              <div class="browser-bar" aria-hidden="true">
-                <span></span><span></span><span></span>
-                <div class="browser-url" data-i18n="Choun Por · Your posters">Choun Por · Your posters</div>
+          <div class="stage-panel">
+            <div id="live-stage-root" class="stage-panel__root">
+              <div class="stage-panel__top">
+                <span class="stage-panel__label">
+                  <span class="live-dot" aria-hidden="true"></span>
+                  <span data-i18n="Try it live">Try it live</span>
+                </span>
+                <span class="stage-panel__sample" data-i18n="Sample poster · real styles">Sample poster · real styles</span>
               </div>
-              <img
-                src="./assets/library.jpg"
-                alt="Choun Por poster library with Royal Azure and Ivory Lotus Khmer New Year posters"
-                width="1573"
-                height="1157"
-              />
-            </div>
-            <div class="floating-note floating-note--top">
-              <strong data-i18n="12 styles">12 styles</strong>
-              <span data-i18n="Royal Azure to Coral Paper">Royal Azure to Coral Paper</span>
-            </div>
-            <div class="floating-note floating-note--bottom">
-              <strong data-i18n="Print-ready">Print-ready</strong>
-              <span>PNG · PDF · GIF</span>
+              <div class="stage-panel__body">
+                <div class="stage-frame">
+                  <div class="stage-frame__bulbs" aria-hidden="true"></div>
+                  <div class="stage-frame__poster">
+                    <img
+                      class="stage-fallback-img"
+                      src="./assets/azure.jpg"
+                      alt="Sample Khmer New Year wishing poster in the Royal Azure style"
+                      width="540"
+                      height="810"
+                    />
+                  </div>
+                </div>
+                <div class="stage-controls stage-controls--fallback">
+                  <p data-i18n="Sample poster preview">Sample poster preview</p>
+                  <noscript><p data-i18n="Enable JavaScript to try the live preview.">Enable JavaScript to try the live preview.</p></noscript>
+                  <a class="btn btn-outline-light btn-small" href="#styles" data-i18n="See the styles">See the styles</a>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="trust" aria-label="Highlights">
-        <div class="container trust-grid">
-          <div>
-            <strong data-i18n="100% local">100% local</strong>
-            <span data-i18n="Photos and words never leave your device.">Photos and words never leave your device.</span>
-          </div>
-          <div>
-            <strong data-i18n="Khmer-first">Khmer-first</strong>
-            <span data-i18n="16 display faces × 9 reading faces, self-hosted.">16 display faces × 9 reading faces, self-hosted.</span>
-          </div>
-          <div>
-            <strong data-i18n="Works offline">Works offline</strong>
-            <span data-i18n="Install on phone or computer and keep creating.">Install on phone or computer and keep creating.</span>
-          </div>
-          <div>
-            <strong data-i18n="Free &amp; open">Free &amp; open</strong>
-            <span data-i18n="AGPL-3.0-only. Improvements stay open.">AGPL-3.0-only. Improvements stay open.</span>
+      <section class="ticker" aria-label="Highlights">
+        <div class="ticker__track">
+          <div class="ticker__group">
+            <span data-i18n="12 decorative styles">12 decorative styles</span>
+            <span class="ticker__sep" aria-hidden="true"></span>
+            <span data-i18n="16 display × 9 reading faces">16 display × 9 reading faces</span>
+            <span class="ticker__sep" aria-hidden="true"></span>
+            <span data-i18n="100-recipient batches">100-recipient batches</span>
           </div>
         </div>
       </section>
 
-      <section id="features" class="section">
+      <section id="styles" class="section section--playbill">
         <div class="container">
           <div class="section-head">
-            <span class="eyebrow" data-i18n="What it does">What it does</span>
-            <h2 data-i18n="See it in action.">See it in action.</h2>
+            <h2 data-i18n="Twelve styles for every occasion.">Twelve styles for every occasion.</h2>
+          </div>
+
+          <div id="playbill-root" class="playbill-root">
+            <div class="playbill-fallback">
+              <figure class="playbill-fallback__card">
+                <img src="./assets/azure.jpg" alt="Royal Azure Khmer wishing poster" width="540" height="810" loading="lazy" decoding="async" />
+                <figcaption><strong lang="en">Royal Azure</strong><span lang="km">ខៀវរាជវាំង</span></figcaption>
+              </figure>
+              <figure class="playbill-fallback__card">
+                <img src="./assets/ruby.jpg" alt="Ruby Crown Khmer wishing poster" width="540" height="810" loading="lazy" decoding="async" />
+                <figcaption><strong lang="en">Ruby Crown</strong><span lang="km">មកុដទទឹមជ័យ</span></figcaption>
+              </figure>
+              <figure class="playbill-fallback__card">
+                <img src="./assets/emerald.jpg" alt="Emerald Court Khmer wishing poster" width="540" height="810" loading="lazy" decoding="async" />
+                <figcaption><strong lang="en">Emerald Court</strong><span lang="km">មរកតរាជវាំង</span></figcaption>
+              </figure>
+              <figure class="playbill-fallback__card">
+                <img src="./assets/midnight.jpg" alt="Midnight Gold Khmer wishing poster" width="540" height="810" loading="lazy" decoding="async" />
+                <figcaption><strong lang="en">Midnight Gold</strong><span lang="km">ខ្មៅមាសរាជ</span></figcaption>
+              </figure>
+              <figure class="playbill-fallback__card">
+                <img src="./assets/ivory.jpg" alt="Ivory Lotus Khmer wishing poster" width="540" height="810" loading="lazy" decoding="async" />
+                <figcaption><strong lang="en">Ivory Lotus</strong><span lang="km">សូត្រផ្កាឈូក</span></figcaption>
+              </figure>
+              <figure class="playbill-fallback__card">
+                <img src="./assets/plum.jpg" alt="Royal Plum Khmer wishing poster" width="540" height="810" loading="lazy" decoding="async" />
+                <figcaption><strong lang="en">Royal Plum</strong><span lang="km">ស្វាយរាជវាំង</span></figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="studio" class="section section--studio">
+        <div class="container">
+          <div class="section-head section-head--split">
+            <h2 data-i18n="From blank page to ready-to-print poster.">From blank page to ready-to-print poster.</h2>
             <p data-i18n="A quick tour of the poster library, presets, editor, Khmer typefaces and exports.">A quick tour of the poster library, presets, editor, Khmer typefaces and exports.</p>
           </div>
 
-          <div class="showcase">
-            <article class="showcase-row">
-              <figure class="showcase-media">
-                <img src="./assets/library.jpg" alt="Choun Por poster library showing two saved poster cards with live thumbnails" width="1573" height="1157" loading="lazy" decoding="async" />
+          <div class="beats" id="beats">
+            <div class="beats__media" aria-hidden="true">
+              <figure class="beats__figure is-active" data-beat-figure="0">
+                <img src="./assets/quickstart.jpg" alt="" width="1573" height="1157" decoding="async" />
               </figure>
-              <div class="showcase-copy">
-                <span class="showcase-index">01</span>
-                <h3 data-i18n="Your poster library">Your poster library</h3>
-                <p data-i18n="Every poster lives as its own card with a live thumbnail, its style and typefaces at a glance.">Every poster lives as its own card with a live thumbnail, its style and typefaces at a glance.</p>
-                <ul class="showcase-points">
-                  <li data-i18n="Search, filter by style or format, and sort your designs.">Search, filter by style or format, and sort your designs.</li>
-                  <li data-i18n="Duplicate, rename, select in bulk or delete with confirmation.">Duplicate, rename, select in bulk or delete with confirmation.</li>
-                  <li data-i18n="Keep up to 24 posters in one workspace, saved automatically.">Keep up to 24 posters in one workspace, saved automatically.</li>
-                </ul>
-              </div>
-            </article>
+              <figure class="beats__figure" data-beat-figure="1">
+                <img src="./assets/editor.jpg" alt="" width="1573" height="1157" decoding="async" />
+              </figure>
+              <figure class="beats__figure" data-beat-figure="2">
+                <img src="./assets/export.jpg" alt="" width="1573" height="1157" decoding="async" />
+              </figure>
+            </div>
 
-            <article class="showcase-row showcase-row--reverse">
-              <figure class="showcase-media">
-                <img src="./assets/quickstart.jpg" alt="Choun Por quick start dialog showing Khmer occasions and ready-made poster presets" width="1573" height="1157" loading="lazy" decoding="async" />
-              </figure>
-              <div class="showcase-copy">
-                <span class="showcase-index">02</span>
-                <h3 data-i18n="Start from an occasion">Start from an occasion</h3>
-                <p data-i18n="Pick from 14 Khmer occasions and pair the ready copy with one of 12 complete decorative styles.">Pick from 14 Khmer occasions and pair the ready copy with one of 12 complete decorative styles.</p>
-                <ul class="showcase-points">
-                  <li data-i18n="Khmer New Year, Pchum Ben, Water Festival, weddings, birthdays, graduation and more.">Khmer New Year, Pchum Ben, Water Festival, weddings, birthdays, graduation and more.</li>
-                  <li data-i18n="Apply the full recipe or just the style to an existing poster.">Apply the full recipe or just the style to an existing poster.</li>
-                  <li data-i18n="Every word, colour and typeface stays editable afterwards.">Every word, colour and typeface stays editable afterwards.</li>
-                </ul>
-              </div>
-            </article>
-
-            <article class="showcase-row">
-              <figure class="showcase-media">
-                <img src="./assets/editor.jpg" alt="Choun Por editor showing a Khmer New Year Royal Azure poster with the content panel and live preview" width="1573" height="1157" loading="lazy" decoding="async" />
-              </figure>
-              <div class="showcase-copy">
-                <span class="showcase-index">03</span>
-                <h3 data-i18n="Edit with a live preview">Edit with a live preview</h3>
-                <p data-i18n="Shape the message, style and portrait in one panel while the poster updates instantly.">Shape the message, style and portrait in one panel while the poster updates instantly.</p>
-                <ul class="showcase-points">
-                  <li data-i18n="Four layouts, 12 themes, 12 patterns, borders, ornaments and spacing controls.">Four layouts, 12 themes, 12 patterns, borders, ornaments and spacing controls.</li>
-                  <li data-i18n="Auto-fit text keeps long Khmer messages inside the frame.">Auto-fit text keeps long Khmer messages inside the frame.</li>
-                  <li data-i18n="Undo, redo and autosave are always one click away.">Undo, redo and autosave are always one click away.</li>
-                </ul>
-              </div>
-            </article>
-
-            <article class="showcase-row showcase-row--reverse">
-              <figure class="showcase-media">
-                <img src="./assets/typefaces.jpg" alt="Khmer typeface picker with display and reading face selectors and a live type preview" width="1573" height="1157" loading="lazy" decoding="async" />
-              </figure>
-              <div class="showcase-copy">
-                <span class="showcase-index">04</span>
-                <h3 data-i18n="Khmer typefaces built in">Khmer typefaces built in</h3>
-                <p data-i18n="Choose a display face for the honoree and a reading face for the message, with a live type preview.">Choose a display face for the honoree and a reading face for the message, with a live type preview.</p>
-                <ul class="showcase-points">
-                  <li data-i18n="16 display faces × 9 reading faces, self-hosted for offline use.">16 display faces × 9 reading faces, self-hosted for offline use.</li>
-                  <li data-i18n="Optical size corrections keep Moul, Bayon and Koulen balanced.">Optical size corrections keep Moul, Bayon and Koulen balanced.</li>
-                  <li data-i18n="Fonts are embedded in every PNG, PDF and GIF export.">Fonts are embedded in every PNG, PDF and GIF export.</li>
-                </ul>
-              </div>
-            </article>
-
-            <article class="showcase-row">
-              <figure class="showcase-media">
-                <img src="./assets/export.jpg" alt="Choun Por export menu showing image formats, resolutions and batch export options" width="1573" height="1157" loading="lazy" decoding="async" />
-              </figure>
-              <div class="showcase-copy">
-                <span class="showcase-index">05</span>
-                <h3 data-i18n="Export for sharing or print">Export for sharing or print</h3>
-                <p data-i18n="Save a single poster or a whole batch — everything is rendered on your device.">Save a single poster or a whole batch — everything is rendered on your device.</p>
-                <ul class="showcase-points">
-                  <li data-i18n="PNG, JPG or WebP at 1×, 2× or 3× resolution.">PNG, JPG or WebP at 1×, 2× or 3× resolution.</li>
-                  <li data-i18n="300 DPI print PDF with page sizes, bleed and crop marks.">300 DPI print PDF with page sizes, bleed and crop marks.</li>
-                  <li data-i18n="Animated GIF, sign-off versions and batch exports up to 100 recipients.">Animated GIF, sign-off versions and batch exports up to 100 recipients.</li>
-                </ul>
-              </div>
-            </article>
+            <ol class="beats__list">
+              <li class="beat is-active" data-beat="0">
+                <h3 data-i18n="Pick an occasion">Pick an occasion</h3>
+                <p data-i18n="Choose from 14 occasions with ready Khmer copy, then pick a decorative style.">Choose from 14 occasions with ready Khmer copy, then pick a decorative style.</p>
+              </li>
+              <li class="beat" data-beat="1">
+                <h3 data-i18n="Make it yours">Make it yours</h3>
+                <p data-i18n="Add a portrait, logo and wording; adjust colours, typefaces, layout and spacing.">Add a portrait, logo and wording; adjust colours, typefaces, layout and spacing.</p>
+              </li>
+              <li class="beat" data-beat="2">
+                <h3 data-i18n="Export &amp; share">Export &amp; share</h3>
+                <p data-i18n="Save as PNG, JPG, WebP, print PDF or animated GIF — or export a whole batch.">Save as PNG, JPG, WebP, print PDF or animated GIF — or export a whole batch.</p>
+              </li>
+            </ol>
           </div>
         </div>
       </section>
 
-      <section id="download" class="section">
+      <section id="reuse" class="section section--reuse">
+        <div class="container reuse-grid">
+          <div class="reuse-copy">
+            <h2 data-i18n="Your people and sign-offs, ready to reuse.">Your people and sign-offs, ready to reuse.</h2>
+            <p data-i18n="Save a recipient’s name, title, role and portrait — plus the sign-off lines you write most — then apply them to any poster. Everything stays on your device.">Save a recipient’s name, title, role and portrait — plus the sign-off lines you write most — then apply them to any poster. Everything stays on your device.</p>
+            <p class="reuse-proof" data-i18n="One saved recipient works across every poster in your library.">One saved recipient works across every poster in your library.</p>
+          </div>
+
+          <div id="reuse-panel-root" class="reuse-panel-root">
+            <div class="reuse-panel reuse-panel--fallback">
+              <div class="reuse-panel__head">
+                <span class="reuse-panel__label" data-i18n="Saved details">Saved details</span>
+                <span class="reuse-panel__badge" data-i18n="Sample library">Sample library</span>
+              </div>
+              <div class="reuse-panel__details">
+                <div class="reuse-group">
+                  <h3 data-i18n="Recipients">Recipients</h3>
+                  <ul class="reuse-people">
+                    <li><strong>ឯកឧត្តម សុខ ចន្ទ្រា</strong><small>នាយកប្រតិបត្តិ នៃអង្គភាពគំរូ</small></li>
+                    <li><strong>លោកស្រី លីហួរ សុភា</strong><small>នាយិកាប្រតិបត្តិ នៃអង្គភាពគំរូ</small></li>
+                    <li><strong>កញ្ញា ដារា វណ្ណា</strong><small>និស្សិតបញ្ចប់ការសិក្សា នៃសាកលវិទ្យាល័យគំរូ</small></li>
+                  </ul>
+                </div>
+                <div class="reuse-group">
+                  <h3 data-i18n="Sign-offs">Sign-offs</h3>
+                  <ul class="reuse-signoffs">
+                    <li>សូមគោរពជូនពរដោយស្មោះស្ម័គ្រ — គណៈកម្មាធិការរៀបចំពិធី</li>
+                    <li>គណៈគ្រប់គ្រង និងបុគ្គលិកទាំងអស់គ្នា</li>
+                    <li>គ្រួសារ និងមិត្តភក្តិទាំងអស់គ្នា</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="download" class="section section--download">
         <div class="container">
-          <div class="section-head">
-            <span class="eyebrow" data-i18n="Get started">Get started</span>
-            <h2 data-i18n="Install on Android or desktop.">Install on Android or desktop.</h2>
+          <div class="section-head section-head--center">
+            <h2 data-i18n="Install on desktop or Android.">Install on desktop or Android.</h2>
             <p data-i18n="Same posters, same library — pick whichever fits how you work.">Same posters, same library — pick whichever fits how you work.</p>
           </div>
 
-          <div class="download-grid">
-            <article class="download-card download-card--primary">
-              <span class="pill">Android</span>
+          <div class="ticket-grid">
+            <article class="ticket ticket--desktop">
+              <div class="ticket__top">
+                <span class="ticket__label" data-i18n="Desktop">Desktop</span>
+                <span class="ticket__stub">Windows · macOS · Linux</span>
+              </div>
+              <h3 data-i18n="Install on Windows (macOS &amp; Linux in beta)">Install on Windows (macOS &amp; Linux in beta)</h3>
+              <p data-i18n="Native installers with folder-picker exports, SQLite storage and automatic updates.">Native installers with folder-picker exports, SQLite storage and automatic updates.</p>
+              <a class="btn btn-gold" href="https://github.com/phoukiethseng/choun-por/releases" data-i18n="Download from GitHub Releases">Download from GitHub Releases</a>
+              <small data-i18n="Windows is tested; macOS and Linux builds are experimental. Beta installers are unsigned — SmartScreen or Gatekeeper may ask for confirmation.">Windows is tested; macOS and Linux builds are experimental. Beta installers are unsigned — SmartScreen or Gatekeeper may ask for confirmation.</small>
+            </article>
+
+            <article class="ticket ticket--android">
+              <div class="ticket__top">
+                <span class="ticket__label" data-i18n="Android">Android</span>
+                <span class="ticket__stub">APK</span>
+              </div>
               <h3 data-i18n="Install the Android APK">Install the Android APK</h3>
               <p data-i18n="Download the APK from GitHub Releases. Your posters and fonts are available offline.">Download the APK from GitHub Releases. Your posters and fonts are available offline.</p>
               <a class="btn btn-primary" href="https://github.com/phoukiethseng/choun-por/releases/latest">
@@ -335,54 +365,19 @@
               </a>
               <small data-i18n="Requires Android 7.0 or later.">Requires Android 7.0 or later.</small>
             </article>
-            <article class="download-card">
-              <span class="pill" data-i18n="Desktop">Desktop</span>
-              <h3 data-i18n="Install on Windows (macOS &amp; Linux in beta)">Install on Windows (macOS &amp; Linux in beta)</h3>
-              <p data-i18n="Native installers with folder-picker exports, SQLite storage and automatic updates.">Native installers with folder-picker exports, SQLite storage and automatic updates.</p>
-              <a class="btn btn-ghost" href="https://github.com/phoukiethseng/choun-por/releases" data-i18n="Download from GitHub Releases">Download from GitHub Releases</a>
-              <small data-i18n="Windows is tested; macOS and Linux builds are experimental. Beta installers are unsigned — SmartScreen or Gatekeeper may ask for confirmation.">Windows is tested; macOS and Linux builds are experimental. Beta installers are unsigned — SmartScreen or Gatekeeper may ask for confirmation.</small>
-            </article>
           </div>
         </div>
       </section>
 
-      <section class="section section--tint">
-        <div class="container">
-          <div class="section-head">
-            <span class="eyebrow" data-i18n="Three simple steps">Three simple steps</span>
-            <h2 data-i18n="From blank page to ready-to-print poster.">From blank page to ready-to-print poster.</h2>
+      <section id="open-source" class="section section--open">
+        <div class="container open-grid">
+          <div>
+            <h2 data-i18n="Open source.">Open source.</h2>
+            <p data-i18n="Choun Por is free and open source under AGPL-3.0-only. Improvements stay open.">Choun Por is free and open source under AGPL-3.0-only. Improvements stay open.</p>
           </div>
-          <div class="steps">
-            <div class="step">
-              <span class="step-num">01</span>
-              <h3 data-i18n="Pick an occasion">Pick an occasion</h3>
-              <p data-i18n="Choose from 14 occasions with ready Khmer copy, then pick a decorative style.">Choose from 14 occasions with ready Khmer copy, then pick a decorative style.</p>
-            </div>
-            <div class="step">
-              <span class="step-num">02</span>
-              <h3 data-i18n="Make it yours">Make it yours</h3>
-              <p data-i18n="Add a portrait, logo and wording; adjust colours, typefaces, layout and spacing.">Add a portrait, logo and wording; adjust colours, typefaces, layout and spacing.</p>
-            </div>
-            <div class="step">
-              <span class="step-num">03</span>
-              <h3 data-i18n="Export &amp; share">Export &amp; share</h3>
-              <p data-i18n="Save as PNG, JPG, WebP, print PDF or animated GIF — or export a whole batch.">Save as PNG, JPG, WebP, print PDF or animated GIF — or export a whole batch.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="open-source" class="section">
-        <div class="container">
-          <div class="open-source-cta">
-            <div>
-              <span class="eyebrow" data-i18n="Open source">Open source</span>
-              <h2 data-i18n="Find the project on GitHub.">Find the project on GitHub.</h2>
-            </div>
-            <div class="hero-actions">
-              <a class="btn btn-primary" href="https://github.com/phoukiethseng/choun-por" data-i18n="View on GitHub">View on GitHub</a>
-              <a class="btn btn-ghost" href="https://github.com/sponsors/phoukiethseng" data-i18n="Sponsor the project">Sponsor the project</a>
-            </div>
+          <div class="open-actions">
+            <a class="btn btn-gold" href="https://github.com/phoukiethseng/choun-por" data-i18n="View on GitHub">View on GitHub</a>
+            <a class="btn btn-outline-light" href="https://github.com/sponsors/phoukiethseng" data-i18n="Sponsor the project">Sponsor the project</a>
           </div>
         </div>
       </section>
@@ -392,7 +387,7 @@
       <div class="container footer-inner">
         <div class="footer-brand">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="30" height="30">
+            <svg viewBox="0 0 64 64" width="32" height="32">
               <rect width="64" height="64" rx="14" fill="#173C3A" />
               <path d="M32 9c7 7 9 13 0 20-9-7-7-13 0-20Z" fill="#E8B54D" />
               <path d="M32 55c-7-7-9-13 0-20 9 7 7 13 0 20Z" fill="#E8B54D" />
@@ -409,7 +404,7 @@
         </div>
         <p data-i18n="Made for Khmer typography and ceremonial design. Free and open source under AGPL-3.0-only.">Made for Khmer typography and ceremonial design. Free and open source under AGPL-3.0-only.</p>
         <div class="footer-links">
-          <a href="#download">Android</a>
+          <a href="#download" data-i18n="Android">Android</a>
           <a href="https://github.com/phoukiethseng/choun-por">GitHub</a>
           <a href="https://github.com/phoukiethseng/choun-por/releases" data-i18n="Releases">Releases</a>
           <a href="https://github.com/phoukiethseng/choun-por/blob/main/LICENSE" data-i18n="License">License</a>

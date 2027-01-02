@@ -180,7 +180,7 @@ Still open for desktop distribution:
 CHOUNPOR_SKIP_HUTCH=1 bun install --frozen-lockfile
 bun run build
 
-# GitHub Pages landing page in _site/
+# GitHub Pages landing page in _site/ (builds the React island with Vite)
 node scripts/build-pages.mjs
 # Preview locally, e.g. with: python -m http.server 4173 --directory _site
 

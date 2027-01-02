@@ -114,9 +114,10 @@ docs/release-procedure.md CI/CD workflows, versioning, release checklist and rol
 .github/workflows/        CI, GitHub Pages deploy and tag-driven release workflows
 .github/ISSUE_TEMPLATE/   bug report and feature request forms
 LICENSE                   GNU Affero General Public License v3.0 (AGPL-3.0-only)
-site/                     GitHub Pages landing page (HTML/CSS, copied to _site/ by build-pages.mjs)
+site/                     GitHub Pages landing page (HTML/CSS/JS, copied to _site/ by build-pages.mjs)
+src/landing/              React island for the landing page's live poster stage and Playbill rail
 scripts/hutch.mjs         Hutch install/prepare helper used by postinstall and desktop scripts
-scripts/build-pages.mjs   builds the landing page into _site/ for GitHub Pages
+scripts/build-pages.mjs   builds the landing page and its poster island into _site/ for GitHub Pages
 scripts/version.mjs       version sync / tag check / bump helper
 scripts/make-windows-sfx.mjs  builds a single-file Windows installer from a Windows desktop build
 ```
