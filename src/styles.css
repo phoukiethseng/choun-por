@@ -9307,8 +9307,6 @@ label,
     background: var(--paper);
     padding-bottom: env(safe-area-inset-bottom);
     box-shadow: 0 -18px 44px -20px rgba(10, 30, 26, 0.55);
-    transition: height 0.3s cubic-bezier(0.22, 0.82, 0.32, 1);
-    will-change: height;
   }
 
   .workspace.is-sheet-dragging .panel,
@@ -9350,7 +9348,6 @@ label,
     min-height: 0;
     overflow: hidden;
     padding-bottom: var(--sheet-height, 78px);
-    transition: padding-bottom 0.3s cubic-bezier(0.22, 0.82, 0.32, 1);
   }
 
   .stage__bar {
