@@ -28,7 +28,10 @@
   --shadow-md: 0 12px 26px -16px rgba(23, 60, 58, 0.55);
   --shadow-lg: 0 20px 38px -20px rgba(23, 60, 58, 0.55);
   --shadow-danger: 0 8px 18px -10px rgba(158, 63, 53, 0.55);
-  --ease-step: steps(2, end);
+  /* Smooth UI easing. The old two-frame staircase (steps(2, end)) read as jank
+     on sheets, menus and button presses. */
+  --ease-step: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-sheet: cubic-bezier(0.22, 0.82, 0.32, 1);
 }
 
 html,
@@ -711,7 +714,7 @@ button.app-version:hover {
   white-space: nowrap;
   cursor: pointer;
   box-shadow: none;
-  transition: transform 90ms var(--ease-step), box-shadow 90ms var(--ease-step), background 90ms linear;
+  transition: transform 130ms var(--ease-step), box-shadow 130ms var(--ease-step), background 90ms linear;
 }
 
 .btn:hover:not(:disabled) {
@@ -1449,7 +1452,7 @@ input[type='checkbox']:indeterminate::before {
   border-radius: 14px;
   background: var(--paper);
   box-shadow: var(--shadow-sm);
-  transition: transform 90ms var(--ease-step), box-shadow 90ms var(--ease-step), border-color 90ms linear;
+  transition: transform 130ms var(--ease-step), box-shadow 130ms var(--ease-step), border-color 90ms linear;
 }
 
 .poster-card:hover {
@@ -2505,13 +2508,38 @@ input[type='checkbox']:indeterminate::before {
   background: #f7fbf8;
 }
 
+/* styles.css still paints the hovered row's icon, count and chevron in the
+   light-on-dark colours of the old dark hover fill. The redesigned hover is a
+   light surface, so keep those accents dark and readable. */
+.control-group:hover:not(.is-active) .control-group__icon {
+  background: var(--cobalt);
+  color: var(--paper);
+}
+
+.control-group:hover:not(.is-active) .control-group__copy small {
+  color: var(--muted);
+}
+
+.control-group:hover:not(.is-active) .control-group__count {
+  border-color: var(--cobalt);
+  background: var(--gold);
+  color: var(--cobalt);
+}
+
+.control-group:hover:not(.is-active) > svg {
+  color: var(--cobalt);
+}
+
 .control-group-item.is-active .control-group {
   flex: none;
+  position: relative;
+  z-index: 2;
   border: 0;
   border-radius: 0;
   background: var(--cobalt);
   color: var(--cream);
-  box-shadow: none;
+  /* Lift the pinned header off the scrolling panel content beneath it. */
+  box-shadow: 0 5px 12px -7px rgba(0, 0, 0, 0.65);
 }
 
 .control-group.is-active .control-group__copy strong {
@@ -2556,7 +2584,7 @@ input[type='checkbox']:indeterminate::before {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  animation: cinemaStep 90ms var(--ease-step);
+  animation: cinemaStep 140ms var(--ease-step);
 }
 
 .control-group-nested__inner {
@@ -2906,7 +2934,9 @@ input[type='checkbox']:indeterminate::before {
   border-radius: 6px;
   border: 1px solid var(--line);
   overflow: hidden;
-  background: var(--cream);
+  /* No background here: each .thumb--* preset paints its own theme colour.
+     A cream fill here out-ranked the preset backgrounds and washed the
+     style previews out. */
 }
 
 .template-card__name {
@@ -3047,7 +3077,7 @@ input[type='checkbox']:indeterminate::before {
   height: 17px;
   border-radius: 50%;
   background: var(--cobalt);
-  transition: transform 90ms var(--ease-step);
+  transition: transform 130ms var(--ease-step);
 }
 
 .switch.is-on {
@@ -3271,9 +3301,12 @@ input[type='checkbox']:indeterminate::before {
 .font-preview {
   margin-top: 10px;
   padding: 12px;
-  border: 1.5px solid var(--cobalt);
+  /* Slightly deeper than the cobalt panel header with a gold hairline, so the
+     preview still reads as its own card when it scrolls under the pinned
+     group header instead of merging into one crooked block. */
+  border: 1.5px solid rgba(232, 167, 43, 0.6);
   border-radius: 11px;
-  background: var(--cobalt);
+  background: #102d2b;
   color: var(--paper);
   display: flex;
   flex-direction: column;
@@ -3293,6 +3326,8 @@ input[type='checkbox']:indeterminate::before {
   font-family: var(--font-display, 'Khand'), 'Bayon', 'Kantumruy Pro', sans-serif;
   font-size: 1.45rem;
   line-height: 1.45;
+  /* styles.css gives this line a dark ink colour for the old light preview;
+     on the dark preview card it must use the light foreground. */
   color: var(--paper);
 }
 
@@ -3324,6 +3359,10 @@ input[type='checkbox']:indeterminate::before {
 .text-size-control {
   display: flex;
   flex-direction: column;
+  /* styles.css centres this row for its old two-column grid; in the stacked
+     layout that centres the whole stepper and shrinks it to its content.
+     Stretch keeps the label and slider row full width. */
+  align-items: stretch;
   gap: 3px;
 }
 
@@ -3465,6 +3504,16 @@ input[type='checkbox']:indeterminate::before {
   border-bottom: 3px solid var(--cobalt);
 }
 
+.info-hero__title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.info-hero__title-row .info-title {
+  margin-right: auto;
+}
+
 .info-title {
   margin: 0;
   font-family: var(--display);
@@ -3573,23 +3622,8 @@ input[type='checkbox']:indeterminate::before {
   min-width: 10.5rem;
 }
 
-.info-directory__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 20px 0 10px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--cobalt);
-}
-
-.info-directory__head h2 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cobalt);
+#info-panel {
+  margin-top: 16px;
 }
 
 .info-directory__count {
@@ -3604,7 +3638,7 @@ input[type='checkbox']:indeterminate::before {
 }
 
 .info-directory__results {
-  margin: 0 0 0 auto;
+  margin: 0;
   color: var(--muted);
   font-size: 0.74rem;
 }
@@ -3638,6 +3672,14 @@ input[type='checkbox']:indeterminate::before {
 .info-record:hover {
   transform: translate(-1px, -1px);
   box-shadow: var(--shadow-md);
+}
+
+/* Sign-off cards are text cards: keep their copy left-aligned and full width.
+   Without this, `.info-record`'s centred column alignment narrows short
+   sign-offs and centres them, leaving a blank gutter on the left. */
+.info-record--signoff {
+  align-items: stretch;
+  text-align: left;
 }
 
 .info-record__portrait {
@@ -4176,7 +4218,7 @@ input[type='checkbox']:indeterminate::before {
   border-radius: 50%;
   background: var(--cobalt);
   transform: translateX(0);
-  transition: transform 90ms var(--ease-step);
+  transition: transform 130ms var(--ease-step);
 }
 
 .app-settings input.app-settings__switch:checked {
@@ -4268,7 +4310,7 @@ input[type='checkbox']:indeterminate::before {
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 24px 44px -18px rgba(19, 45, 42, 0.55);
-  animation: cinemaStep 90ms var(--ease-step);
+  animation: cinemaStep 140ms var(--ease-step);
   max-height: min(78vh, 680px);
   overflow-y: auto;
 }
@@ -5474,7 +5516,8 @@ input[type='checkbox']:indeterminate::before {
     border-radius: 20px 20px 0 0;
     background: var(--paper);
     box-shadow: 0 -18px 44px -18px rgba(0, 0, 0, 0.55);
-    animation: cinemaSheetUp 180ms var(--ease-step);
+    animation: cinemaSheetUp 260ms var(--ease-sheet);
+    will-change: transform;
   }
 
   .library__more-sheet-head {
@@ -5590,7 +5633,8 @@ input[type='checkbox']:indeterminate::before {
     border-radius: 20px 20px 0 0;
     background: var(--paper);
     box-shadow: 0 -18px 44px -18px rgba(0, 0, 0, 0.55);
-    animation: cinemaSheetUp 180ms var(--ease-step);
+    animation: cinemaSheetUp 260ms var(--ease-sheet);
+    will-change: transform;
   }
 
   .library__filters-sheet-head {
@@ -5974,8 +6018,8 @@ input[type='checkbox']:indeterminate::before {
     border-radius: 20px 20px 0 0;
     background: var(--paper);
     box-shadow: 0 -18px 44px -18px rgba(19, 45, 42, 0.65);
-    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), height 280ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform, height;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
   }
 
   .workspace.is-sheet-collapsed .panel {
@@ -5984,7 +6028,6 @@ input[type='checkbox']:indeterminate::before {
     visibility: hidden;
     transition:
       transform 240ms cubic-bezier(0.4, 0, 0.2, 1),
-      height 240ms cubic-bezier(0.4, 0, 0.2, 1),
       visibility 0s linear 240ms;
   }
 
@@ -6158,10 +6201,6 @@ input[type='checkbox']:indeterminate::before {
     height: 24px;
   }
 
-  .info-directory__head {
-    margin-top: 14px;
-  }
-
   .info-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
@@ -6289,7 +6328,8 @@ input[type='checkbox']:indeterminate::before {
     border-radius: 20px 20px 0 0;
     background: var(--paper);
     box-shadow: 0 -18px 44px -18px rgba(0, 0, 0, 0.55);
-    animation: cinemaSheetUp 180ms var(--ease-step);
+    animation: cinemaSheetUp 260ms var(--ease-sheet);
+    will-change: transform;
   }
 
   .export__sheet-head {
@@ -6329,7 +6369,8 @@ input[type='checkbox']:indeterminate::before {
     border-bottom: 0;
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -20px 48px -18px rgba(0, 0, 0, 0.6);
-    animation: cinemaSheetUp 180ms var(--ease-step);
+    animation: cinemaSheetUp 260ms var(--ease-sheet);
+    will-change: transform;
   }
 
   .quickstart-modal,
@@ -6608,7 +6649,9 @@ input[type='checkbox']:indeterminate::before {
   .export__menu,
   .modal,
   .library__more-menu,
-  .editor-dock__export .export__menu {
+  .library__filters-sheet,
+  .editor-dock__export .export__menu,
+  .sheet-backdrop {
     animation: none;
   }
 

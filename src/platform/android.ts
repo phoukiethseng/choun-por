@@ -11,6 +11,30 @@ const AppUpdate = registerPlugin<{
   install(options: { tag: string }): Promise<{ needsPermission: boolean }>;
 }>('AppUpdate');
 
+const Share = registerPlugin<{
+  share(options: { filename: string; mimeType: string; data: string }): Promise<{ shared: boolean }>;
+}>('Share');
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  return dataUrl.slice(dataUrl.indexOf(',') + 1);
+}
+
+export async function shareBlobAndroid(blob: Blob, filename: string): Promise<'shared'> {
+  const data = await blobToBase64(blob);
+  await Share.share({
+    filename,
+    mimeType: blob.type || 'application/octet-stream',
+    data,
+  });
+  return 'shared';
+}
+
 const UPDATE_FEED = 'https://api.github.com/repos/phoukiethseng/choun-por/releases/tags/android';
 
 function versionCode(tag: string) {
@@ -42,15 +66,10 @@ export function installAndroidUpdate(tag: string): Promise<{ needsPermission: bo
 }
 
 export async function saveBlobAndroid(blob: Blob, filename: string): Promise<SaveResult> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
+  const data = await blobToBase64(blob);
   return DocumentExport.save({
     filename,
     mimeType: blob.type || 'application/octet-stream',
-    data: dataUrl.slice(dataUrl.indexOf(',') + 1),
+    data,
   });
 }

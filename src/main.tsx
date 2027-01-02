@@ -7,6 +7,7 @@ import { installSliderThumbGuard } from './lib/sliderThumbGuard';
 import { installOverlayScrollbars } from './lib/overlayScrollbar';
 import './styles.css';
 import './cinema.css';
+import './shells/mobile/mobile.css';
 
 if (isDesktop) document.documentElement.classList.add('platform-desktop');
 installSliderThumbGuard();
