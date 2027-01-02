@@ -3293,6 +3293,7 @@ input[type='checkbox']:indeterminate::before {
   font-family: var(--font-display, 'Khand'), 'Bayon', 'Kantumruy Pro', sans-serif;
   font-size: 1.45rem;
   line-height: 1.45;
+  color: var(--paper);
 }
 
 .font-preview__body {
