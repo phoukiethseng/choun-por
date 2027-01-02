@@ -1,6 +1,11 @@
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { UpdateState } from '../shared/desktop-rpc';
 import type { SaveResult } from './index';
+
+export interface AndroidUpdateProgress {
+  downloaded: number;
+  total: number;
+}
 
 const DocumentExport = registerPlugin<{
   save(options: { filename: string; mimeType: string; data: string }): Promise<SaveResult>;
@@ -9,6 +14,10 @@ const DocumentExport = registerPlugin<{
 const AppUpdate = registerPlugin<{
   isSupported(): Promise<{ supported: boolean }>;
   install(options: { tag: string }): Promise<{ needsPermission: boolean }>;
+  addListener(
+    eventName: 'downloadProgress',
+    listener: (progress: AndroidUpdateProgress) => void,
+  ): Promise<PluginListenerHandle>;
 }>('AppUpdate');
 
 const Share = registerPlugin<{
@@ -125,6 +134,12 @@ export async function checkAndroidUpdate(currentVersion: string): Promise<Update
 
 export function installAndroidUpdate(tag: string): Promise<{ needsPermission: boolean }> {
   return AppUpdate.install({ tag });
+}
+
+export function addAndroidUpdateProgressListener(
+  listener: (progress: AndroidUpdateProgress) => void,
+): Promise<PluginListenerHandle> {
+  return AppUpdate.addListener('downloadProgress', listener);
 }
 
 export async function saveBlobAndroid(blob: Blob, filename: string): Promise<SaveResult> {

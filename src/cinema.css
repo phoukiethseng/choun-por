@@ -4082,6 +4082,23 @@ input[type='checkbox']:indeterminate::before {
   flex: none;
 }
 
+.app-settings__progress {
+  width: min(100%, 320px);
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+
+.app-settings__progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tomato);
+  transition: width 160ms linear;
+}
+
 .app-settings__links {
   display: flex;
   flex-direction: column;
