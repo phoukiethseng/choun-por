@@ -8,6 +8,7 @@ import {
   isAndroidDevBuild,
   isDesktop,
 } from '../platform';
+import type { AndroidUpdateProgress } from '../platform/android';
 import { AUTO_UPDATE_SETTING, type UpdateState } from '../shared/desktop-rpc';
 
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;
@@ -21,6 +22,7 @@ export function useAppUpdates() {
   const [automatic, setAutomatic] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [action, setAction] = useState<'check' | 'install' | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<AndroidUpdateProgress | null>(null);
   const activeAction = useRef(false);
   const [notice, setNotice] = useState<'check-error' | 'install-error' | 'settings-error' | 'permission' | 'installer' | null>(null);
 
@@ -111,22 +113,28 @@ export function useAppUpdates() {
     activeAction.current = true;
     setAction('install');
     setNotice(null);
+    setDownloadProgress(null);
+    let removeProgressListener: (() => Promise<void>) | null = null;
     try {
       if (isDesktop) {
         const result = await applyDesktopUpdate();
         if (!result?.ok) setNotice('install-error');
       } else if (state.version) {
-        const { installAndroidUpdate } = await import('../platform/android');
+        const { addAndroidUpdateProgressListener, installAndroidUpdate } = await import('../platform/android');
+        const listener = await addAndroidUpdateProgressListener(setDownloadProgress);
+        removeProgressListener = () => listener.remove();
         const result = await installAndroidUpdate(`v${state.version}`);
         setNotice(result.needsPermission ? 'permission' : 'installer');
       }
     } catch {
       setNotice('install-error');
     } finally {
+      if (removeProgressListener) void removeProgressListener().catch(() => {});
       activeAction.current = false;
       setAction(null);
+      setDownloadProgress(null);
     }
   }
 
-  return { state, action, notice, automatic, saving, check, install, saveAutomatic };
+  return { state, action, notice, automatic, saving, downloadProgress, check, install, saveAutomatic };
 }

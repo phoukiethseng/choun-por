@@ -26,7 +26,7 @@ export function AppSettingsPage({ section, onSectionChange, updates, playMotionD
   const { t, lang, setLang } = useI18n();
   const heading = useRef<HTMLHeadingElement>(null);
   const [linkError, setLinkError] = useState(false);
-  const { state, action, notice, automatic, saving } = updates;
+  const { state, action, notice, automatic, saving, downloadProgress } = updates;
   const phase = state.phase;
   const busy = action !== null || phase === 'checking' || phase === 'downloading' || phase === 'applying';
   const hasUpdate = phase === 'available' || phase === 'ready';
@@ -35,6 +35,9 @@ export function AppSettingsPage({ section, onSectionChange, updates, playMotionD
   const isAbout = section === 'about';
   const version = (isAbout ? APP_VERSION : state.currentVersion) || APP_VERSION;
   const versionLabel = `v${version}${isAndroidDevBuild ? ' · DEV' : ''}`;
+  const downloadPercent = downloadProgress && downloadProgress.total > 0
+    ? Math.min(100, Math.round((downloadProgress.downloaded / downloadProgress.total) * 100))
+    : null;
   const headingTitle = isGeneral ? t('General') : isAbout ? t('About Choun Por') : t('Updates');
   const headingSub = isGeneral
     ? t('Language and motion preferences')
@@ -164,9 +167,17 @@ export function AppSettingsPage({ section, onSectionChange, updates, playMotionD
                   <strong>{t('Check for updates')}</strong>
                   <span role="status">
                     {action === 'check' && phase !== 'downloading' ? t('Checking for updates…')
-                      : action === 'install' && phase !== 'applying' ? t('Downloading update…')
+                      : action === 'install' && phase !== 'applying'
+                        ? downloadPercent !== null
+                          ? t('Downloading update… {percent}%', { percent: downloadPercent })
+                          : t('Downloading update…')
                         : status}
                   </span>
+                  {action === 'install' && downloadPercent !== null ? (
+                    <div className="app-settings__progress" aria-hidden="true">
+                      <span style={{ width: `${downloadPercent}%` }} />
+                    </div>
+                  ) : null}
                 </div>
                 {canCheck ? (
                   <div className="app-settings__actions">

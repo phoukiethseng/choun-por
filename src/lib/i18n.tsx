@@ -738,6 +738,7 @@ const KM: Record<string, string> = {
   'Install update': 'ដំឡើងបច្ចុប្បន្នភាព',
   'Restart to update': 'ចាប់ផ្តើមឡើងវិញដើម្បីធ្វើបច្ចុប្បន្នភាព',
   'Downloading update…': 'កំពុងទាញយកបច្ចុប្បន្នភាព…',
+  'Downloading update… {percent}%': 'កំពុងទាញយកបច្ចុប្បន្នភាព… {percent}%',
   'Restarting…': 'កំពុងចាប់ផ្តើមឡើងវិញ…',
 
   // Cinema billboard shell

@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import androidx.core.content.pm.PackageInfoCompat;
@@ -30,6 +31,8 @@ import javax.net.ssl.HttpsURLConnection;
 public class AppUpdatePlugin extends Plugin {
     private static final String DOWNLOAD_ROOT =
         "https://github.com/phoukiethseng/choun-por/releases/download/";
+    private static final String EVENT_DOWNLOAD_PROGRESS = "downloadProgress";
+    private static final long PROGRESS_INTERVAL_MS = 150;
 
     private boolean isDebugBuild() {
         return (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
@@ -105,6 +108,13 @@ public class AppUpdatePlugin extends Plugin {
         return connection;
     }
 
+    private void notifyDownloadProgress(long downloaded, long total) {
+        JSObject progress = new JSObject();
+        progress.put("downloaded", downloaded);
+        progress.put("total", Math.max(0, total));
+        notifyListeners(EVENT_DOWNLOAD_PROGRESS, progress);
+    }
+
     private void download(String tag, File apk) throws IOException {
         String filename = "chounpor-android-" + tag.substring(1) + ".apk";
         String expected = fetchChecksum(tag, filename);
@@ -112,15 +122,29 @@ public class AppUpdatePlugin extends Plugin {
         File temporary = File.createTempFile("download-", ".part", apk.getParentFile());
         try {
             if (connection.getResponseCode() != 200) throw new IOException("APK download failed.");
+            long total = connection.getContentLengthLong();
+            if (total < 0) total = 0;
             MessageDigest digest = sha256();
+            long downloaded = 0;
+            long lastReportedBytes = -1;
+            long lastReportedAt = SystemClock.elapsedRealtime();
+            notifyDownloadProgress(0, total);
             try (InputStream input = connection.getInputStream(); FileOutputStream output = new FileOutputStream(temporary)) {
                 byte[] buffer = new byte[32768];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
                     output.write(buffer, 0, count);
                     digest.update(buffer, 0, count);
+                    downloaded += count;
+                    long now = SystemClock.elapsedRealtime();
+                    if (now - lastReportedAt >= PROGRESS_INTERVAL_MS || (total > 0 && downloaded >= total)) {
+                        notifyDownloadProgress(downloaded, total);
+                        lastReportedBytes = downloaded;
+                        lastReportedAt = now;
+                    }
                 }
             }
+            if (downloaded != lastReportedBytes) notifyDownloadProgress(downloaded, total);
             if (expected != null && !expected.equals(hex(digest.digest()))) {
                 throw new IOException("The downloaded APK failed its checksum.");
             }
