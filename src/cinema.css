@@ -2508,13 +2508,38 @@ input[type='checkbox']:indeterminate::before {
   background: #f7fbf8;
 }
 
+/* styles.css still paints the hovered row's icon, count and chevron in the
+   light-on-dark colours of the old dark hover fill. The redesigned hover is a
+   light surface, so keep those accents dark and readable. */
+.control-group:hover:not(.is-active) .control-group__icon {
+  background: var(--cobalt);
+  color: var(--paper);
+}
+
+.control-group:hover:not(.is-active) .control-group__copy small {
+  color: var(--muted);
+}
+
+.control-group:hover:not(.is-active) .control-group__count {
+  border-color: var(--cobalt);
+  background: var(--gold);
+  color: var(--cobalt);
+}
+
+.control-group:hover:not(.is-active) > svg {
+  color: var(--cobalt);
+}
+
 .control-group-item.is-active .control-group {
   flex: none;
+  position: relative;
+  z-index: 2;
   border: 0;
   border-radius: 0;
   background: var(--cobalt);
   color: var(--cream);
-  box-shadow: none;
+  /* Lift the pinned header off the scrolling panel content beneath it. */
+  box-shadow: 0 5px 12px -7px rgba(0, 0, 0, 0.65);
 }
 
 .control-group.is-active .control-group__copy strong {
@@ -2909,7 +2934,9 @@ input[type='checkbox']:indeterminate::before {
   border-radius: 6px;
   border: 1px solid var(--line);
   overflow: hidden;
-  background: var(--cream);
+  /* No background here: each .thumb--* preset paints its own theme colour.
+     A cream fill here out-ranked the preset backgrounds and washed the
+     style previews out. */
 }
 
 .template-card__name {
@@ -3274,9 +3301,12 @@ input[type='checkbox']:indeterminate::before {
 .font-preview {
   margin-top: 10px;
   padding: 12px;
-  border: 1.5px solid var(--cobalt);
+  /* Slightly deeper than the cobalt panel header with a gold hairline, so the
+     preview still reads as its own card when it scrolls under the pinned
+     group header instead of merging into one crooked block. */
+  border: 1.5px solid rgba(232, 167, 43, 0.6);
   border-radius: 11px;
-  background: var(--cobalt);
+  background: #102d2b;
   color: var(--paper);
   display: flex;
   flex-direction: column;
@@ -3296,6 +3326,9 @@ input[type='checkbox']:indeterminate::before {
   font-family: var(--font-display, 'Khand'), 'Bayon', 'Kantumruy Pro', sans-serif;
   font-size: 1.45rem;
   line-height: 1.45;
+  /* styles.css gives this line a dark ink colour for the old light preview;
+     on the dark preview card it must use the light foreground. */
+  color: var(--paper);
 }
 
 .font-preview__body {
@@ -3326,6 +3359,10 @@ input[type='checkbox']:indeterminate::before {
 .text-size-control {
   display: flex;
   flex-direction: column;
+  /* styles.css centres this row for its old two-column grid; in the stacked
+     layout that centres the whole stepper and shrinks it to its content.
+     Stretch keeps the label and slider row full width. */
+  align-items: stretch;
   gap: 3px;
 }
 
@@ -3467,6 +3504,16 @@ input[type='checkbox']:indeterminate::before {
   border-bottom: 3px solid var(--cobalt);
 }
 
+.info-hero__title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.info-hero__title-row .info-title {
+  margin-right: auto;
+}
+
 .info-title {
   margin: 0;
   font-family: var(--display);
@@ -3575,23 +3622,8 @@ input[type='checkbox']:indeterminate::before {
   min-width: 10.5rem;
 }
 
-.info-directory__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 20px 0 10px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--cobalt);
-}
-
-.info-directory__head h2 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cobalt);
+#info-panel {
+  margin-top: 16px;
 }
 
 .info-directory__count {
@@ -3606,7 +3638,7 @@ input[type='checkbox']:indeterminate::before {
 }
 
 .info-directory__results {
-  margin: 0 0 0 auto;
+  margin: 0;
   color: var(--muted);
   font-size: 0.74rem;
 }
@@ -6167,10 +6199,6 @@ input[type='checkbox']:indeterminate::before {
   .info-toolbar > .btn svg {
     width: 24px;
     height: 24px;
-  }
-
-  .info-directory__head {
-    margin-top: 14px;
   }
 
   .info-grid {

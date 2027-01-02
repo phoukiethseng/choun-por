@@ -156,7 +156,6 @@ export function InfoManagementPage({
   const needle = searchable(query.trim());
   const visibleItems = listItems.filter((item) => searchable(`${item.name} ${item.searchableDetails}`).includes(needle));
   const SectionIcon = isSignoffs ? PenLine : UserRound;
-  const listTitle = isSignoffs ? t('Saved sign-offs') : t('Saved recipients');
   const searchLabel = isSignoffs ? t('Search sign-off messages') : t('Search recipients');
 
   return (
@@ -165,7 +164,14 @@ export function InfoManagementPage({
         {!activeId && (
           <>
             <header className="info-hero">
-              <h1 className="info-title">{t('Info management')}</h1>
+              <div className="info-hero__title-row">
+                <h1 className="info-title">{t('Info management')}</h1>
+                <p className="info-directory__results" role="status">
+                  {needle && count > 0 && t('Showing {count} of {total}', { count: visibleItems.length, total: count })}
+                </p>
+                <span className="info-directory__count" aria-hidden="true">{count} / {limit}</span>
+                <span className="visually-hidden">{t('Showing {count} of {total}', { count, total: limit })}</span>
+              </div>
               <p className="info-sub">
                 {t('Manage sign-off messages and recipients once, then use them on any poster.')}
               </p>
@@ -242,14 +248,6 @@ export function InfoManagementPage({
             </div>
 
             <section role="tabpanel" id="info-panel" aria-labelledby={`info-tab-${section}`}>
-              <div className="info-directory__head">
-                <h2>{listTitle}</h2>
-                <span className="info-directory__count" aria-hidden="true">{count} / {limit}</span>
-                <span className="visually-hidden">{t('Showing {count} of {total}', { count, total: limit })}</span>
-                <p className="info-directory__results" role="status">
-                  {needle && count > 0 && t('Showing {count} of {total}', { count: visibleItems.length, total: count })}
-                </p>
-              </div>
               {count === 0 ? (
                 <div className="info-empty">
                   <span className="info-empty__icon"><SectionIcon size={22} aria-hidden="true" /></span>
