@@ -15,7 +15,7 @@ export default {
 	app: {
 		name: "Choun Por",
 		identifier: "com.chounpor.studio",
-		version: "0.1.3",
+		version: "0.2.0",
 	},
 	release: {
 		baseUrl: updateBaseUrl,
