@@ -102,10 +102,7 @@ The [user guide](docs/user-guide.md) covers every panel, style preset, typeface,
 | [SECURITY.md](SECURITY.md) | Private vulnerability reporting and scope |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community expectations and enforcement |
 | [docs/ui-design-rules.md](docs/ui-design-rules.md) | Stable-controls rule for UI state and language changes |
-| [docs/poster-motion.md](docs/poster-motion.md) | Preview animation presets and GIF export implementation |
-| [docs/poster-design-research.md](docs/poster-design-research.md) | Visual research behind the decorative styles |
-| [docs/poster-artwork-provenance.md](docs/poster-artwork-provenance.md) | Provenance of ornaments, seals and sample artwork |
-| [docs/market-research.md](docs/market-research.md), [round 2](docs/market-research-round2.md) | Competitive landscape and prioritised ideas |
+
 
 ## Project structure
 
